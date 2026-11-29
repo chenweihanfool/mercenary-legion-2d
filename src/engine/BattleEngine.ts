@@ -98,9 +98,9 @@ interface Particle {
   kind: 'dust' | 'spark';
 }
 
-function spriteToSheet(spritePath: string): string {
+function spriteToRig(spritePath: string): string {
   const filename = spritePath.split('/').pop() || '';
-  return `/assets/sheets/sheet_${filename}?v=31`;
+  return `/assets/rigs/rig_${filename}?v=32`;
 }
 
 export interface HeroHudInfo {
@@ -195,7 +195,7 @@ export class BattleEngine {
         if (!t) return;
         const level = owned ? owned.level : 1;
         const stats = getHeroStats(heroId, level);
-        const sheet = spriteToSheet(t.sprite);
+        const sheet = spriteToRig(t.sprite);
         this.loadImage(t.portrait);
         this.loadImage(t.sprite);
         this.loadImage(sheet);
@@ -241,7 +241,7 @@ export class BattleEngine {
 
       // Spawn soldiers assigned to this squad (grid formation)
       const st = SOLDIER_TEMPLATES[squad.soldierType];
-      const stSheet = spriteToSheet(st.sprite);
+      const stSheet = spriteToRig(st.sprite);
       this.loadImage(st.sprite);
       this.loadImage(stSheet);
       const isFrontSoldier = squad.soldierType !== 'archer';
@@ -301,7 +301,7 @@ export class BattleEngine {
           : wave.attackRange > 100
           ? '/assets/sprites/chibi_enemy_ranged.png'
           : '/assets/sprites/chibi_enemy_melee.png');
-      const sheet = spriteToSheet(sprite);
+      const sheet = spriteToRig(sprite);
       this.loadImage(sprite);
       this.loadImage(sheet);
 
@@ -609,7 +609,7 @@ export class BattleEngine {
         const ny = dy / dist;
         u.x += nx * u.moveSpeed * dt;
         u.y = this.clampY(u.y + ny * u.moveSpeed * 0.62 * dt);
-        u.walkPhase += dt * 10;
+        u.walkPhase += dt * (u.moveSpeed * 0.19);
         u.animState = u.attackAnim > 0 ? 'attack' : 'walk';
         if (u.dustTimer <= 0 && this.particles.length < 180) {
           u.dustTimer = u.isHero ? 0.14 : 0.24;
@@ -1026,40 +1026,40 @@ export class BattleEngine {
     const isDying = u.hp <= 0 && u.deathTimer > 0;
     const deathProgress = isDying ? 1 - u.deathTimer / 0.55 : 0;
 
-    // Pick 8-frame sprite sheet index:
-    // 0: idle0, 1: idle1, 2..5: 4-beat cohesive run cycle, 6: attackWindup, 7: attackStrike
-    let frameIdx = 0;
-    let isStrikeFrame = false;
-    let isWalking = false;
-    let runBeat = 0;
-    if (!isDying) {
-      if (u.attackAnim > 0) {
-        if (u.attackAnim > 0.24) {
-          frameIdx = 6; // Windup
-        } else {
-          frameIdx = 7; // Strike
-          isStrikeFrame = true;
-        }
-      } else if (u.animState === 'walk') {
-        isWalking = true;
-        runBeat = Math.floor(u.animTime * 9.5) % 4; // 0: airborne, 1: landing, 2: airborne, 3: landing
-        frameIdx = 2 + runBeat;
-      } else {
-        frameIdx = Math.floor(u.animTime * 2.2) % 2 === 0 ? 0 : 1;
-      }
-    }
+    const isWalking = !isDying && u.animState === 'walk' && u.attackAnim <= 0;
+    const isAttacking = !isDying && u.attackAnim > 0;
+    const isWindup = isAttacking && u.attackAnim > 0.23;
+    const isStrike = isAttacking && u.attackAnim <= 0.23;
 
-    // Dynamic hop + forward lean + shadow shrink synced to the 4-beat run cycle
-    const isAirborne = isWalking && (runBeat === 0 || runBeat === 2);
-    const hop = isWalking ? (isAirborne ? 5.5 : 0) : 0;
-    const shadowScale = isWalking ? (isAirborne ? 0.78 : 1.06) : 1.0;
-    const tilt = isDying
-      ? -u.facing * deathProgress * 1.4
-      : isWalking
-      ? u.facing * (isAirborne ? 0.08 : 0.03)
-      : 0;
-    const lungeX =
-      !isDying && isStrikeFrame ? u.facing * (u.isHero ? 7 : 4) : 0;
+    // Smooth 60fps skeletal leg & torso angles (NO pogo-stick hopping!)
+    let backLegAngle = 0;
+    let frontLegAngle = 0;
+    let bodyAngle = 0;
+    let bodyBob = 0;
+    let breatheScaleY = 1;
+    let lungeX = 0;
+
+    if (isWalking) {
+      const stride = Math.sin(u.walkPhase);
+      frontLegAngle = stride * 0.54;       // ±31° smooth alternating stride
+      backLegAngle = -stride * 0.54;
+      bodyAngle = 0.075 + Math.sin(u.walkPhase * 2) * 0.02; // gentle forward sprint lean
+      bodyBob = Math.abs(stride) * 2.2;    // subtle natural 2.2px stride bob
+    } else if (isWindup) {
+      frontLegAngle = 0.18;
+      backLegAngle = -0.18;
+      bodyAngle = -0.16;
+      lungeX = -u.facing * 4;
+    } else if (isStrike) {
+      const strikeT = Math.sin((u.attackAnim / 0.23) * Math.PI);
+      frontLegAngle = 0.26;
+      backLegAngle = -0.26;
+      bodyAngle = 0.22 * strikeT;
+      lungeX = u.facing * (u.isHero ? 9 : 6) * strikeT;
+    } else if (!isDying) {
+      // Idle gentle breathing
+      breatheScaleY = 1 + Math.sin(u.animTime * 3.2) * 0.018;
+    }
 
     ctx.save();
     ctx.translate(u.x + lungeX, u.y);
@@ -1067,30 +1067,22 @@ export class BattleEngine {
       ctx.globalAlpha = Math.max(0, 1 - deathProgress);
     }
 
-    // Ground shadow (shrinks when feet leave the ground!)
+    // Ground shadow
     ctx.fillStyle = 'rgba(0,0,0,0.42)';
     ctx.beginPath();
-    ctx.ellipse(
-      0,
-      3,
-      drawSize * 0.26 * shadowScale,
-      drawSize * 0.1 * shadowScale,
-      0,
-      0,
-      Math.PI * 2
-    );
+    ctx.ellipse(0, 3, drawSize * 0.26, drawSize * 0.1, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hero / Boss glowing aura ring (pulses brighter on strike)
+    // Hero / Boss glowing aura ring
     if ((u.isHero || u.isBoss) && !isDying) {
       ctx.strokeStyle = u.isBoss ? '#ef4444' : u.color;
-      ctx.lineWidth = isStrikeFrame ? 3.2 : 2.2;
+      ctx.lineWidth = isStrike ? 3.2 : 2.2;
       ctx.beginPath();
       ctx.ellipse(
         0,
         3,
-        drawSize * (isStrikeFrame ? 0.39 : 0.34),
-        drawSize * (isStrikeFrame ? 0.15 : 0.13),
+        drawSize * (isStrike ? 0.39 : 0.34),
+        drawSize * (isStrike ? 0.15 : 0.13),
         0,
         0,
         Math.PI * 2
@@ -1098,51 +1090,64 @@ export class BattleEngine {
       ctx.stroke();
     }
 
-    // Sprite sheet transform
+    // 3-Part Skeletal Rig transform
     ctx.save();
-    ctx.translate(0, -hop);
-    ctx.rotate(tilt);
+    if (isDying) {
+      ctx.rotate(-u.facing * deathProgress * 1.4);
+    }
     ctx.scale(u.facing, 1);
 
-    const sheetImg = this.loadImage(u.sheet);
-    const frameW = 256;
-    if (sheetImg.complete && sheetImg.naturalWidth >= frameW * 8) {
-      // Hero strike motion afterimage ghost
-      if (u.isHero && isStrikeFrame && !isDying) {
-        ctx.save();
-        ctx.globalAlpha = 0.28;
-        ctx.drawImage(
-          sheetImg,
-          frameIdx * frameW,
-          0,
-          frameW,
-          frameW,
-          -drawSize * 0.5 - 10,
-          -drawSize + 8,
-          drawSize,
-          drawSize
-        );
-        ctx.restore();
-      }
-      if (u.hitFlash > 0) {
-        ctx.filter = 'brightness(2.2) contrast(1.1)';
-      }
+    const rigImg = this.loadImage(u.sheet);
+    const partW = 256;
+    const baseTop = -drawSize + 8;
+    const baseLeft = -drawSize * 0.5;
+    const hipY = baseTop + (189 / 256) * drawSize;
+
+    const drawRigPart = (partIdx: number, px: number, py: number, angle: number, sy = 1) => {
+      ctx.save();
+      ctx.translate(px, py - bodyBob);
+      ctx.rotate(angle);
+      if (sy !== 1) ctx.scale(1, sy);
       ctx.drawImage(
-        sheetImg,
-        frameIdx * frameW,
+        rigImg,
+        partIdx * partW,
         0,
-        frameW,
-        frameW,
-        -drawSize * 0.5,
-        -drawSize + 8,
+        partW,
+        partW,
+        baseLeft - px,
+        baseTop - py,
         drawSize,
         drawSize
       );
+      ctx.restore();
+    };
+
+    if (rigImg.complete && rigImg.naturalWidth >= partW * 3) {
+      if (u.hitFlash > 0) {
+        ctx.filter = 'brightness(2.2) contrast(1.1)';
+      }
+
+      // Hero strike motion afterimage ghost
+      if (u.isHero && isStrike && !isDying) {
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        ctx.translate(-8, 0);
+        drawRigPart(0, 0, hipY, bodyAngle * 0.6, 1);
+        ctx.restore();
+      }
+
+      // 1. Back leg (pivots from rear hip)
+      drawRigPart(1, -drawSize * 0.04, hipY, backLegAngle, 1);
+      // 2. Front leg (pivots from front hip)
+      drawRigPart(2, drawSize * 0.04, hipY, frontLegAngle, 1);
+      // 3. Upper body + head + weapon (pivots smoothly from waist/hip)
+      drawRigPart(0, 0, hipY, bodyAngle, breatheScaleY);
+
       ctx.filter = 'none';
     } else {
       const img = this.loadImage(u.sprite);
       if (img.complete && img.naturalWidth > 0) {
-        ctx.drawImage(img, -drawSize * 0.5, -drawSize + 8, drawSize, drawSize);
+        ctx.drawImage(img, baseLeft, baseTop - bodyBob, drawSize, drawSize);
       } else {
         ctx.fillStyle = u.color;
         ctx.beginPath();
