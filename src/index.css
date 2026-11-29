@@ -426,8 +426,9 @@ button:disabled {
 }
 
 .battle-canvas {
-  width: 100%;
-  height: auto;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1080 / 600;
   display: block;
   overscroll-behavior: contain;
   touch-action: none;

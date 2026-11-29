@@ -15,7 +15,8 @@ import {
   SquadOrderStance,
 } from '../types/game';
 import { BattleAudio } from './BattleAudio';
-import { getRadarRect, renderBattleScene } from './BattleRenderer';
+import { RenderContextState, getRadarRect, renderBattleScene } from './BattleRenderer';
+import { SpatialGrid } from './SpatialGrid';
 import {
   BattlePhase,
   BattleUnit,
@@ -51,13 +52,13 @@ const STANCE_DEFAULT_BY_SOLDIER: Record<string, SquadOrderStance> = {
 export class BattleEngine {
   readonly viewWidth = 1080;
   readonly viewHeight = 600;
-  readonly worldWidth = 1800;
-  readonly worldHeight = 1040;
+  worldWidth = 1800;
+  worldHeight = 1040;
 
-  readonly deployMinX = 105;
-  readonly deployMaxX = 445;
-  readonly deployMinY = 135;
-  readonly deployMaxY = 905;
+  deployMinX = 105;
+  deployMaxX = 445;
+  deployMinY = 135;
+  deployMaxY = 905;
 
   phase: BattlePhase = 'planning';
   autoCamera = true;
@@ -112,10 +113,28 @@ export class BattleEngine {
   private statMap: StatMap = {};
   private draggingSquadId: number | null = null;
   private moraleTickTimer = 0;
+  private spatialGrid: SpatialGrid;
+  private unitIdxMap = new Map<BattleUnit, number>();
+  private isLargeBattle = false;
 
   constructor(player: PlayerState, quest: Quest) {
     this.playerState = player;
     this.quest = quest;
+
+    if (quest.largeScale) {
+      this.worldWidth = 2800;
+      this.worldHeight = 1520;
+      this.deployMinX = 105;
+      this.deployMaxX = 760;
+      this.deployMinY = 150;
+      this.deployMaxY = 1360;
+      this.camCenterX = 1400;
+      this.camCenterY = 760;
+      this.cameraZoom = 0.39;
+      this.isLargeBattle = true;
+    }
+
+    this.spatialGrid = new SpatialGrid(this.worldWidth, this.worldHeight, 64);
 
     this.initControlPoints(quest);
     this.initAllyPlansAndUnits(player);
@@ -199,13 +218,44 @@ export class BattleEngine {
   }
 
   private initAllyPlansAndUnits(player: PlayerState) {
-    const activeSquads = getActiveSquads(player);
+    const stressTotal = this.quest.allyStressCount ?? 0;
+    const activeSquads =
+      stressTotal > 0
+        ? (() => {
+            const allHeroIds = Object.keys(HERO_TEMPLATES);
+            const hPerSquad: [string[], string[], string[]] = [
+              allHeroIds.slice(0, 3),
+              allHeroIds.slice(3, 5),
+              allHeroIds.slice(5, 7),
+            ];
+            const solBudget = Math.max(0, stressTotal - allHeroIds.length);
+            const s0 = Math.floor(solBudget / 3);
+            const s1 = Math.floor(solBudget / 3);
+            const s2 = solBudget - s0 - s1;
+            return [
+              { id: 0, name: '北翼破陣軍團', lane: 'top' as const, heroIds: hPerSquad[0], soldierType: 'cavalry' as const, soldierCount: s0 },
+              { id: 1, name: '中軍主力方陣', lane: 'mid' as const, heroIds: hPerSquad[1], soldierType: 'shield' as const, soldierCount: s1 },
+              { id: 2, name: '南翼遠程聯軍', lane: 'bot' as const, heroIds: hPerSquad[2], soldierType: 'archer' as const, soldierCount: s2 },
+            ];
+          })()
+        : getActiveSquads(player);
+
     const sortedCps = [...this.controlPoints].sort((a, b) => a.y - b.y);
+    const laneTopY = this.worldHeight * 0.21;
+    const laneMidY = this.worldHeight * 0.5;
+    const laneBotY = this.worldHeight * 0.79;
 
     activeSquads.forEach((squad, idx) => {
       const laneY =
-        squad.lane === 'top' ? 235 : squad.lane === 'bot' ? 805 : 520;
-      const defaultSpawnX = squad.soldierType === 'archer' ? 210 : 335;
+        squad.lane === 'top' ? laneTopY : squad.lane === 'bot' ? laneBotY : laneMidY;
+      const defaultSpawnX =
+        stressTotal > 0
+          ? squad.soldierType === 'archer'
+            ? 380
+            : 580
+          : squad.soldierType === 'archer'
+          ? 210
+          : 335;
       const defaultStance = STANCE_DEFAULT_BY_SOLDIER[squad.soldierType] ?? 'assault';
 
       let targetCp = sortedCps[Math.min(idx, sortedCps.length - 1)] || null;
@@ -297,23 +347,32 @@ export class BattleEngine {
       });
 
       // Spawn soldiers
-      const st = SOLDIER_TEMPLATES[squad.soldierType];
-      const stStats = getSoldierStats(squad.soldierType, player);
-      const stSheet = this.spriteToRig(st.sprite);
-      this.loadImage(st.sprite);
-      this.loadImage(stSheet);
-
-      const statKey = `sol_${squad.soldierType}`;
-      this.ensureStat(statKey, st.name, false, st.color, st.sprite);
-
+      const stressClasses: ('shield' | 'spear' | 'sword' | 'cavalry' | 'archer')[] = [
+        'shield',
+        'spear',
+        'sword',
+        'cavalry',
+        'archer',
+      ];
       for (let i = 0; i < squad.soldierCount; i++) {
+        const sType =
+          stressTotal > 0 ? stressClasses[(i + squad.id) % stressClasses.length] : squad.soldierType;
+        const st = SOLDIER_TEMPLATES[sType];
+        const stStats = getSoldierStats(sType, player);
+        const stSheet = this.spriteToRig(st.sprite);
+        this.loadImage(st.sprite);
+        this.loadImage(stSheet);
+
+        const statKey = `sol_${sType}`;
+        this.ensureStat(statKey, st.name, false, st.color, st.sprite);
+
         this.units.push({
           uid: this.nextId('ally_sol'),
           statKey,
           team: 'ally',
           name: st.name,
           isHero: false,
-          soldierType: squad.soldierType,
+          soldierType: sType,
           squadId: squad.id,
           sprite: st.sprite,
           sheet: stSheet,
@@ -346,7 +405,7 @@ export class BattleEngine {
           dead: false,
           waypointIdx: 0,
           reachedTargetPoint: false,
-          shieldRaised: squad.soldierType === 'shield',
+          shieldRaised: sType === 'shield',
           blockRecoil: 0,
           chargeSpeed: 0,
           chargeCooldown: 0,
@@ -385,16 +444,16 @@ export class BattleEngine {
       h.facingAngle = 0;
     });
 
-    const cols = 4;
+    const cols = soldiers.length > 40 ? 9 : 4;
     const isRanged = soldiers[0]?.soldierType === 'archer';
     soldiers.forEach((s, i) => {
       const row = Math.floor(i / cols);
       const col = i % cols;
-      const spacingY = s.soldierType === 'cavalry' ? 42 : 34;
-      const spacingX = s.soldierType === 'cavalry' ? 44 : 34;
+      const spacingY = soldiers.length > 40 ? 27 : s.soldierType === 'cavalry' ? 42 : 34;
+      const spacingX = soldiers.length > 40 ? 27 : s.soldierType === 'cavalry' ? 44 : 34;
       const baseX = isRanged ? plan.spawnX - 38 : plan.spawnX + 12;
       s.x = this.clampWorldX(baseX - row * spacingX);
-      s.y = this.clampWorldY(plan.spawnY + (col - 1.5) * spacingY);
+      s.y = this.clampWorldY(plan.spawnY + (col - (cols - 1) / 2) * spacingY);
       s.facing = 1;
       s.facingAngle = 0;
     });
@@ -405,17 +464,18 @@ export class BattleEngine {
     spawnY: number,
     targetCp: ControlPointState
   ): { x: number; y: number }[] {
-    const goNorth = spawnY <= 520;
-    const flankY = goNorth ? 135 : 905;
+    const goNorth = spawnY <= this.worldHeight * 0.5;
+    const flankY = goNorth ? this.deployMinY : this.deployMaxY;
     return [
-      { x: Math.max(spawnX + 220, 620), y: flankY },
-      { x: Math.min(1500, targetCp.x + 120), y: flankY },
+      { x: Math.max(spawnX + 220, this.worldWidth * 0.34), y: flankY },
+      { x: Math.min(this.worldWidth - 300, targetCp.x + 120), y: flankY },
     ];
   }
 
   private spawnEnemies(quest: Quest) {
-    const laneYs = [520, 235, 805];
+    const laneYs = [this.worldHeight * 0.5, this.worldHeight * 0.21, this.worldHeight * 0.79];
     let laneCursor = 0;
+    const isLarge = Boolean(quest.largeScale);
 
     for (const wave of quest.waves) {
       const sprite =
@@ -430,13 +490,21 @@ export class BattleEngine {
       this.loadImage(sheet);
 
       const isRanged = wave.attackRange > 100;
+      const cols = isLarge ? 9 : 4;
+      const stepX = isLarge ? 27 : 38;
+      const stepY = isLarge ? 27 : 34;
       for (let i = 0; i < wave.count; i++) {
-        const baseLaneY = wave.isBoss ? 520 : laneYs[laneCursor % laneYs.length];
-        const row = Math.floor(i / 4);
-        const col = i % 4;
-        const baseX = wave.isBoss ? 1560 : isRanged ? 1590 : 1430;
-        const x = this.clampWorldX(baseX + row * 38 + (col % 2) * 10);
-        const y = this.clampWorldY(baseLaneY + (col - 1.5) * 34);
+        const baseLaneY = wave.isBoss && wave.count === 1 ? laneYs[0] : laneYs[laneCursor % laneYs.length];
+        const waveLaneCount = Math.ceil(i / laneYs.length);
+        const row = Math.floor((isLarge ? waveLaneCount : i) / cols);
+        const col = (isLarge ? waveLaneCount : i) % cols;
+        const baseX = wave.isBoss
+          ? this.worldWidth - 260
+          : isRanged
+          ? this.worldWidth - 220
+          : this.worldWidth - (isLarge ? 720 : 370);
+        const x = this.clampWorldX(baseX + row * stepX + (col % 2) * 8);
+        const y = this.clampWorldY(baseLaneY + (col - (cols - 1) / 2) * stepY);
 
         this.units.push({
           uid: this.nextId('enemy'),
@@ -515,7 +583,8 @@ export class BattleEngine {
 
   zoomAt(deltaZoom: number, sx: number, sy: number) {
     const before = this.screenToWorld(sx, sy);
-    this.cameraZoom = Math.max(0.52, Math.min(1.45, this.cameraZoom + deltaZoom));
+    const minZoom = this.isLargeBattle ? 0.34 : 0.52;
+    this.cameraZoom = Math.max(minZoom, Math.min(1.45, this.cameraZoom + deltaZoom));
     const after = this.screenToWorld(sx, sy);
     this.camCenterX = Math.max(
       200,
@@ -531,9 +600,9 @@ export class BattleEngine {
   setAutoCamera(enabled: boolean) {
     this.autoCamera = enabled;
     if (enabled && this.phase === 'planning') {
-      this.camCenterX = 900;
-      this.camCenterY = 520;
-      this.cameraZoom = 0.57;
+      this.camCenterX = this.worldWidth * 0.5;
+      this.camCenterY = this.worldHeight * 0.5;
+      this.cameraZoom = this.isLargeBattle ? 0.39 : 0.57;
     }
   }
 
@@ -702,6 +771,14 @@ export class BattleEngine {
     const buffState = this.computeTeamBuffs();
     const aliveUnits = this.units.filter((u) => u.hp > 0);
 
+    this.spatialGrid.clear();
+    this.unitIdxMap.clear();
+    for (let i = 0; i < aliveUnits.length; i++) {
+      const u = aliveUnits[i];
+      this.spatialGrid.insert(u);
+      this.unitIdxMap.set(u, i);
+    }
+
     for (const u of this.units) {
       if (u.hp <= 0) {
         if (u.deathTimer > 0) {
@@ -754,10 +831,13 @@ export class BattleEngine {
         if (u.skillCooldown > 0) {
           u.skillTimer = Math.min(u.skillCooldown, u.skillTimer + dt);
           if (u.skillTimer >= u.skillCooldown) {
-            const nearbyAllies = aliveUnits.filter(
-              (a) => a.team === 'ally' && Math.hypot(a.x - u.x, a.y - u.y) <= 170
-            );
-            if (nearbyAllies.length >= 2) {
+            let nearbyCount = 0;
+            this.spatialGrid.queryRadius(u.x, u.y, 170, (a) => {
+              if (a.team === 'ally' && Math.hypot(a.x - u.x, a.y - u.y) <= 170) {
+                nearbyCount += 1;
+              }
+            });
+            if (nearbyCount >= 2) {
               u.skillTimer = 0;
               u.bossSkillPending = true;
               u.bossTelegraphTimer = 1.0;
@@ -784,9 +864,9 @@ export class BattleEngine {
     for (let i = 0; i < count; i++) {
       const a = aliveUnits[i];
       if (a.z > 12) continue;
-      for (let j = i + 1; j < count; j++) {
-        const b = aliveUnits[j];
-        if (b.z > 12) continue;
+      this.spatialGrid.queryRadius(a.x, a.y, 34, (b) => {
+        const j = this.unitIdxMap.get(b) ?? -1;
+        if (j <= i || b.z > 12) return;
         const minDist =
           a.isHero || b.isHero
             ? 30
@@ -806,7 +886,7 @@ export class BattleEngine {
           a.y = this.clampWorldY(a.y - pushY);
           b.y = this.clampWorldY(b.y + pushY);
         }
-      }
+      });
     }
 
     this.updateProjectiles(aliveUnits, dt);
@@ -978,8 +1058,8 @@ export class BattleEngine {
     let best: BattleUnit | null = null;
     let bestScore = Infinity;
 
-    for (const other of aliveUnits) {
-      if (other.team === u.team || other.hp <= 0) continue;
+    const scoreCandidate = (other: BattleUnit) => {
+      if (other.team === u.team || other.hp <= 0) return;
       const dist = Math.hypot(other.x - u.x, other.y - u.y);
       let score = dist;
 
@@ -1010,6 +1090,16 @@ export class BattleEngine {
         bestScore = score;
         best = other;
       }
+    };
+
+    const localRadius = Math.max(280, u.attackRange + 90);
+    this.spatialGrid.queryRadius(u.x, u.y, localRadius, scoreCandidate);
+    if (best) return best;
+
+    const stride = aliveUnits.length > 220 ? 3 : 1;
+    const offset = stride > 1 ? Math.floor(Math.random() * stride) : 0;
+    for (let i = offset; i < aliveUnits.length; i += stride) {
+      scoreCandidate(aliveUnits[i]);
     }
     return best;
   }
@@ -1234,9 +1324,11 @@ export class BattleEngine {
   }
 
   private emitDustIfReady(u: BattleUnit) {
-    if (u.dustTimer > 0 || this.particles.length >= 260) return;
+    const maxParticles = this.isLargeBattle ? 350 : 260;
+    if (u.dustTimer > 0 || this.particles.length >= maxParticles) return;
     const isCav = this.isCavalryUnit(u);
     u.dustTimer = isCav ? 0.08 : u.isHero ? 0.14 : 0.24;
+    if (this.isLargeBattle && !u.isHero && Math.random() > 0.25) return;
     this.particles.push({
       x: u.x - u.facing * 10 + (Math.random() - 0.5) * 8,
       y: u.y + 2,
@@ -2015,8 +2107,16 @@ export class BattleEngine {
       }
     }
 
-    const pCount = opts.isSkill || opts.isCrit ? 7 : 3;
+    const pCount = this.isLargeBattle
+      ? opts.isSkill || opts.isCrit
+        ? 4
+        : 1
+      : opts.isSkill || opts.isCrit
+      ? 7
+      : 3;
+    const maxParticles = this.isLargeBattle ? 350 : 300;
     for (let s = 0; s < pCount; s++) {
+      if (this.particles.length >= maxParticles) break;
       const ang = Math.random() * Math.PI * 2;
       const spd = 45 + Math.random() * 95;
       const isBlood = !opts.isProjectile && Math.random() < 0.55;
@@ -2052,16 +2152,20 @@ export class BattleEngine {
         : '#ffffff'
       : '#f87171';
 
-    this.texts.push({
-      x: target.x + (Math.random() - 0.5) * 16,
-      y: target.y,
-      z: target.isHero ? 62 : 44,
-      text: label,
-      color,
-      life: 0.72,
-      maxLife: 0.72,
-      big: opts.isCrit || opts.isSkill,
-    });
+    const showText =
+      !this.isLargeBattle || target.isHero || target.isBoss || Boolean(opts.isCrit) || Boolean(opts.isSkill);
+    if (showText) {
+      this.texts.push({
+        x: target.x + (Math.random() - 0.5) * 16,
+        y: target.y,
+        z: target.isHero ? 62 : 44,
+        text: label,
+        color,
+        life: 0.72,
+        maxLife: 0.72,
+        big: opts.isCrit || opts.isSkill,
+      });
+    }
   }
 
   private updateProjectiles(aliveUnits: BattleUnit[], dt: number) {
@@ -2075,15 +2179,15 @@ export class BattleEngine {
       const projAngle = Math.atan2(p.vy, p.vx);
 
       if (p.z <= 34 && p.z >= -4) {
-        for (const t of aliveUnits) {
-          if (t.team === p.team || t.hp <= 0) continue;
-          if (p.hitUids?.has(t.uid)) continue;
+        this.spatialGrid.queryRadius(p.x, p.y, 40, (t) => {
+          if (!p.alive || t.team === p.team || t.hp <= 0) return;
+          if (p.hitUids?.has(t.uid)) return;
           const hitRadius = t.isBoss ? 36 : t.isHero ? 28 : 22;
           if (Math.hypot(t.x - p.x, t.y - p.y) <= hitRadius) {
             if (p.aoeRadius) {
               this.explodeAoe(p, aliveUnits);
               p.alive = false;
-              break;
+              return;
             }
             this.applyDamage(p.attackerUid, p.attackerStatKey, p.team, 'archer', t, p.damage, {
               isProjectile: true,
@@ -2096,10 +2200,9 @@ export class BattleEngine {
               p.hitUids?.add(t.uid);
             } else {
               p.alive = false;
-              break;
             }
           }
-        }
+        });
       }
 
       if (p.alive && p.z <= 0) {
@@ -2511,7 +2614,13 @@ export class BattleEngine {
     const alliesAlive = this.units.filter((u) => u.team === 'ally' && u.hp > 0).length;
     const enemiesAlive = this.units.filter((u) => u.team === 'enemy' && u.hp > 0).length;
 
-    const activeSquads = getActiveSquads(this.playerState);
+    const activeSquads = this.isLargeBattle
+      ? [
+          { id: 0, name: '北翼破陣軍團', soldierType: 'cavalry' as const, heroIds: Object.keys(HERO_TEMPLATES).slice(0, 3) },
+          { id: 1, name: '中軍主力方陣', soldierType: 'shield' as const, heroIds: Object.keys(HERO_TEMPLATES).slice(3, 5) },
+          { id: 2, name: '南翼遠程聯軍', soldierType: 'archer' as const, heroIds: Object.keys(HERO_TEMPLATES).slice(5, 7) },
+        ]
+      : getActiveSquads(this.playerState);
     const squadHud: SquadHudInfo[] = activeSquads.map((sq) => {
       const plan = this.plans[sq.id];
       const members = this.units.filter((u) => u.team === 'ally' && u.squadId === sq.id);
@@ -2596,8 +2705,8 @@ export class BattleEngine {
     };
   }
 
-  render(ctx: CanvasRenderingContext2D) {
-    renderBattleScene(ctx, {
+  getRenderState(): RenderContextState {
+    return {
       viewWidth: this.viewWidth,
       viewHeight: this.viewHeight,
       worldWidth: this.worldWidth,
@@ -2628,6 +2737,10 @@ export class BattleEngine {
       outroProgress: this.phase === 'outro' ? 1 - this.outroTimer / this.outroDuration : 0,
       elapsedSec: this.elapsedSec,
       loadImage: this.loadImage,
-    });
+    };
+  }
+
+  render(ctx: CanvasRenderingContext2D) {
+    renderBattleScene(ctx, this.getRenderState());
   }
 }

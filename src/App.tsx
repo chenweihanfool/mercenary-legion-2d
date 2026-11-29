@@ -961,6 +961,21 @@ export function App() {
                           <span style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700 }}>
                             📍 {q.regionName}
                           </span>
+                          {q.largeScale && (
+                            <span
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 800,
+                                padding: '2px 8px',
+                                borderRadius: 999,
+                                background: 'rgba(16, 185, 129, 0.18)',
+                                border: '1px solid rgba(52, 211, 153, 0.5)',
+                                color: '#6ee7b7',
+                              }}
+                            >
+                              ⚡ PixiJS WebGPU 500 vs 500 壓測戰役（免費體驗千人同屏）
+                            </span>
+                          )}
                           {q.capturableHeroId &&
                             HERO_TEMPLATES[q.capturableHeroId] &&
                             !player.heroes.some((h) => h.id === q.capturableHeroId) && (
@@ -1029,7 +1044,13 @@ export function App() {
                           onClick={() => setActiveQuest(q)}
                         >
                           <Swords size={16} />
-                          {isCleared ? '再次掃蕩資源' : powerOk ? '出征佔領據點' : '強行出征'}
+                          {q.largeScale
+                            ? '出動千人會戰 (500v500)'
+                            : isCleared
+                            ? '再次掃蕩資源'
+                            : powerOk
+                            ? '出征佔領據點'
+                            : '強行出征'}
                         </button>
                       </div>
                     </div>

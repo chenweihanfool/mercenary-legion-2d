@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { BattleEngine } from '../engine/BattleEngine';
 import { EngineSnapshot } from '../engine/BattleTypes';
+import { PixiBattleRenderer, RenderBackendType } from '../engine/PixiBattleRenderer';
 import { BattleResult, PlayerState, Quest, SquadOrderStance } from '../types/game';
 
 interface BattleViewProps {
@@ -39,8 +40,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
   onComplete,
   onRetreat,
 }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageHostRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<BattleEngine | null>(null);
+  const rendererRef = useRef<PixiBattleRenderer | null>(null);
   const isPanningRef = useRef(false);
   const lastPanPosRef = useRef({ x: 0, y: 0 });
 
@@ -48,8 +50,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(0.5);
   const [muted, setMuted] = useState(false);
   const [result, setResult] = useState<BattleResult | null>(null);
+  const [renderBackend, setRenderBackend] = useState<RenderBackendType | 'Init'>('Init');
+  const [fps, setFps] = useState<number>(60);
 
   useEffect(() => {
+    const hostEl = stageHostRef.current;
+    if (!hostEl) return;
+
     const engine = new BattleEngine(player, quest);
     engine.audio.setMuted(muted);
     engine.speedMultiplier = speed;
@@ -57,21 +64,36 @@ export const BattleView: React.FC<BattleViewProps> = ({
     setSnapshot(engine.getSnapshot());
     setResult(null);
 
+    const pixiRenderer = new PixiBattleRenderer();
+    rendererRef.current = pixiRenderer;
+    let disposed = false;
+
+    pixiRenderer.init(hostEl, engine.viewWidth, engine.viewHeight).then((backend) => {
+      if (!disposed) {
+        setRenderBackend(backend);
+      }
+    });
+
     let animId = 0;
     let lastTime = performance.now();
     let hudTimer = 0;
+    let fpsTimer = 0;
+    let frameCount = 0;
 
     const loop = (now: number) => {
+      if (disposed) return;
       const dt = (now - lastTime) / 1000;
       lastTime = now;
 
       engine.update(dt);
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          engine.render(ctx);
-        }
+      pixiRenderer.render(engine.getRenderState());
+
+      frameCount += 1;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.45) {
+        setFps(Math.round(frameCount / fpsTimer));
+        frameCount = 0;
+        fpsTimer = 0;
       }
 
       hudTimer += dt;
@@ -90,38 +112,42 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
     animId = requestAnimationFrame(loop);
 
-    const canvasEl = canvasRef.current;
     const onNativeWheel = (e: WheelEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      if (!canvasEl || !engineRef.current) return;
-      const rect = canvasEl.getBoundingClientRect();
-      const sx = ((e.clientX - rect.left) / rect.width) * canvasEl.width;
-      const sy = ((e.clientY - rect.top) / rect.height) * canvasEl.height;
+      if (!engineRef.current) return;
+      const rect = hostEl.getBoundingClientRect();
+      const sx = ((e.clientX - rect.left) / rect.width) * engineRef.current.viewWidth;
+      const sy = ((e.clientY - rect.top) / rect.height) * engineRef.current.viewHeight;
       engineRef.current.zoomAt(e.deltaY < 0 ? 0.08 : -0.08, sx, sy);
       setSnapshot(engineRef.current.getSnapshot());
     };
-    canvasEl?.addEventListener('wheel', onNativeWheel, { passive: false });
+    hostEl.addEventListener('wheel', onNativeWheel, { passive: false });
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(animId);
-      canvasEl?.removeEventListener('wheel', onNativeWheel);
+      hostEl.removeEventListener('wheel', onNativeWheel);
+      pixiRenderer.destroy();
+      rendererRef.current = null;
     };
   }, [player, quest]);
 
-  const toCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { sx: 0, sy: 0 };
-    const rect = canvas.getBoundingClientRect();
+  const toCanvasCoords = (e: React.PointerEvent<HTMLDivElement>) => {
+    const host = stageHostRef.current;
+    const engine = engineRef.current;
+    if (!host || !engine) return { sx: 0, sy: 0 };
+    const rect = host.getBoundingClientRect();
     return {
-      sx: ((e.clientX - rect.left) / rect.width) * canvas.width,
-      sy: ((e.clientY - rect.top) / rect.height) * canvas.height,
+      sx: ((e.clientX - rect.left) / rect.width) * engine.viewWidth,
+      sy: ((e.clientY - rect.top) / rect.height) * engine.viewHeight,
     };
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const engine = engineRef.current;
     if (!engine) return;
+    if ((e.target as HTMLElement).closest('button')) return;
     const { sx, sy } = toCanvasCoords(e);
 
     if (e.button === 1 || e.button === 2) {
@@ -139,12 +165,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
     }
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const engine = engineRef.current;
     if (!engine) return;
     if (isPanningRef.current) {
-      const canvas = canvasRef.current;
-      const scale = canvas ? canvas.width / canvas.getBoundingClientRect().width : 1;
+      const host = stageHostRef.current;
+      const scale = host ? engine.viewWidth / host.getBoundingClientRect().width : 1;
       const dx = (e.clientX - lastPanPosRef.current.x) * scale;
       const dy = (e.clientY - lastPanPosRef.current.y) * scale;
       lastPanPosRef.current = { x: e.clientX, y: e.clientY };
@@ -233,6 +259,26 @@ export const BattleView: React.FC<BattleViewProps> = ({
               }}
             >
               我方 {snapshot?.alliesAlive ?? 0} vs 敵軍 {snapshot?.enemiesAlive ?? 0}
+            </span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                padding: '2px 10px',
+                borderRadius: 999,
+                background:
+                  renderBackend === 'WebGPU'
+                    ? 'rgba(16, 185, 129, 0.2)'
+                    : 'rgba(56, 189, 248, 0.16)',
+                border:
+                  renderBackend === 'WebGPU'
+                    ? '1px solid rgba(52, 211, 153, 0.5)'
+                    : '1px solid rgba(56, 189, 248, 0.4)',
+                color: renderBackend === 'WebGPU' ? '#6ee7b7' : '#7dd3fc',
+              }}
+              title="PixiJS v8 GPU 渲染後端與即時幀率"
+            >
+              ⚡ PixiJS {renderBackend} • {fps} FPS
             </span>
           </div>
 
@@ -323,20 +369,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
         </div>
       </div>
 
-      {/* Tactical 2.5D Battlefield Canvas */}
-      <div className="battle-canvas-wrap">
-        <canvas
-          ref={canvasRef}
-          width={1080}
-          height={600}
-          className="battle-canvas"
-          style={{ cursor: phase === 'planning' ? 'crosshair' : 'grab' }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerUp}
-          onContextMenu={(e) => e.preventDefault()}
-        />
+      {/* Tactical 2.5D Battlefield (PixiJS v8 WebGPU / WebGL2) */}
+      <div
+        ref={stageHostRef}
+        className="battle-canvas-wrap"
+        style={{ cursor: phase === 'planning' ? 'crosshair' : 'grab', minHeight: 340 }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerUp}
+        onContextMenu={(e) => e.preventDefault()}
+      >
 
         {/* Skip Outro Button */}
         {phase === 'outro' && (

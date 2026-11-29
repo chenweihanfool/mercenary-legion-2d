@@ -5,9 +5,20 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.6.0';
+export const APP_VERSION = 'v0.7.0';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.7.0',
+    date: '2026-11-29',
+    title: 'PixiJS v8 WebGPU 引擎重構 ＋ 500 vs 500 千人同屏壓測底座',
+    highlights: [
+      '戰鬥渲染全面升級為 PixiJS v8（WebGPU 優先、環境不支援時自動降級 WebGL2），改用 GPU Sprite 物件池與純 GPU tint 受擊閃白，戰場頂部即時顯示渲染後端與 FPS。',
+      '實裝 SpatialGrid 空間雜湊網格，將單位防重疊推擠、索敵與投射物碰撞從 O(N²) 降為 O(N)，大幅突破千人同屏演算瓶頸。',
+      '新增特殊壓測關卡【500 vs 500 千人軍團大決戰】：免湊滿編隊即可直接出動 7 位女英雄 ＋ 493 名聯軍正面對決 500 敵軍。',
+      '更新長期開發路線圖 ROADMAP：確立「傭兵起家 → 個性 AI ＋ 官爵分封 → 三國志式 SLG 攻城掠地統一大陸」演進藍圖。',
+    ],
+  },
   {
     version: 'v0.6.0',
     date: '2026-11-29',

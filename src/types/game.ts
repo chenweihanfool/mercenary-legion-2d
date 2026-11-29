@@ -7,6 +7,15 @@ export type HeroClass =
   | 'assassin'
   | 'frost';
 
+export type HeroPersonality =
+  | 'guardian'
+  | 'nuker'
+  | 'sniper'
+  | 'charger'
+  | 'medic'
+  | 'assassin'
+  | 'commander';
+
 export type SoldierType = 'shield' | 'spear' | 'sword' | 'cavalry' | 'archer';
 
 export type SquadLane = 'top' | 'mid' | 'bot';
@@ -96,6 +105,7 @@ export interface HeroTemplate {
   skillDesc: string;
   skillCooldown: number; // seconds
   accentColor: string;
+  personality: HeroPersonality;
   captureQuestId?: string;
 }
 
@@ -163,6 +173,8 @@ export interface Quest {
   controlPoints: ControlPointConfig[];
   arenaTheme: 'plains' | 'ruins' | 'volcano';
   capturableHeroId?: string;
+  largeScale?: boolean;
+  allyStressCount?: number;
 }
 
 export interface PlayerState {
