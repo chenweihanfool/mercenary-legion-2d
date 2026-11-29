@@ -102,7 +102,7 @@ interface Particle {
 
 function spriteToRig(spritePath: string): string {
   const filename = spritePath.split('/').pop() || '';
-  return `/assets/rigs/rig_${filename}?v=40`;
+  return `/assets/rigs/rig_${filename}?v=41`;
 }
 
 export interface HeroHudInfo {
@@ -1139,7 +1139,7 @@ export class BattleEngine {
     const partW = 256;
     const baseTop = -drawSize + 8;
     const baseLeft = -drawSize * 0.5;
-    const hipY = baseTop + (189 / 256) * drawSize;
+    const hipY = baseTop + (203 / 256) * drawSize;
 
     const drawRigPart = (
       partIdx: number,

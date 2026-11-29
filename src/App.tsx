@@ -17,7 +17,10 @@ import {
   Gem,
   Zap,
   Flag,
+  History,
+  X,
 } from 'lucide-react';
+import { APP_VERSION, CHANGELOG } from './data/changelog';
 import {
   BUILDING_TEMPLATES,
   HERO_TEMPLATES,
@@ -71,6 +74,7 @@ export function App() {
   const [activeQuest, setActiveQuest] = useState<Quest | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
+  const [showChangelog, setShowChangelog] = useState(false);
 
   useEffect(() => {
     try {
@@ -366,6 +370,165 @@ export function App() {
 
   return (
     <div className="app-shell">
+      {/* Changelog Modal */}
+      {showChangelog && (
+        <div
+          onClick={() => setShowChangelog(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 60,
+            background: 'rgba(2, 6, 23, 0.85)',
+            backdropFilter: 'blur(6px)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: 20,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 660,
+              maxHeight: '82vh',
+              display: 'flex',
+              flexDirection: 'column',
+              background: '#111827',
+              border: '1.5px solid rgba(251, 191, 36, 0.5)',
+              borderRadius: 18,
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.8)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                padding: '16px 20px',
+                borderBottom: '1px solid rgba(148, 163, 184, 0.18)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                background: 'rgba(15, 23, 42, 0.9)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <History size={20} color="#fbbf24" />
+                <div>
+                  <h2 style={{ fontSize: 18, fontWeight: 900, color: '#fef08a' }}>
+                    版本更新歷程（目前：{APP_VERSION}）
+                  </h2>
+                  <p style={{ fontSize: 12, color: '#94a3b8' }}>
+                    持續圍繞「系統天賦 → 美女戰隊 → 60v60軍團戰 → 領地建設擴張」疊代更新
+                  </p>
+                </div>
+              </div>
+              <button
+                className="btn btn-ghost"
+                onClick={() => setShowChangelog(false)}
+                style={{ padding: '6px 8px' }}
+                aria-label="關閉版本歷程"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div
+              style={{
+                padding: '16px 20px',
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              {CHANGELOG.map((entry, idx) => (
+                <div
+                  key={entry.version}
+                  style={{
+                    padding: 14,
+                    borderRadius: 12,
+                    background:
+                      idx === 0 ? 'rgba(245, 158, 11, 0.1)' : 'rgba(15, 23, 42, 0.78)',
+                    border:
+                      idx === 0
+                        ? '1px solid rgba(251, 191, 36, 0.5)'
+                        : '1px solid rgba(148, 163, 184, 0.18)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginBottom: 6,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span
+                        style={{
+                          padding: '2px 9px',
+                          borderRadius: 999,
+                          fontSize: 12,
+                          fontWeight: 900,
+                          background: idx === 0 ? '#fbbf24' : 'rgba(56, 189, 248, 0.2)',
+                          color: idx === 0 ? '#0f172a' : '#7dd3fc',
+                        }}
+                      >
+                        {entry.version}
+                      </span>
+                      <span style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc' }}>
+                        {entry.title}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: 11, color: '#94a3b8' }}>{entry.date}</span>
+                  </div>
+                  <ul
+                    style={{
+                      paddingLeft: 18,
+                      fontSize: 13,
+                      color: '#cbd5e1',
+                      lineHeight: 1.65,
+                    }}
+                  >
+                    {entry.highlights.map((item, hIdx) => (
+                      <li key={hIdx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+
+            <div
+              style={{
+                padding: '12px 20px',
+                borderTop: '1px solid rgba(148, 163, 184, 0.18)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                background: 'rgba(15, 23, 42, 0.9)',
+                fontSize: 12,
+              }}
+            >
+              <a
+                href="https://github.com/chenweihanfool/mercenary-legion-2d/releases"
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: '#38bdf8', textDecoration: 'underline', fontWeight: 700 }}
+              >
+                前往 GitHub Releases 查看完整發行紀錄
+              </a>
+              <button
+                className="btn btn-primary"
+                onClick={() => setShowChangelog(false)}
+                style={{ padding: '7px 16px', fontSize: 13 }}
+              >
+                關閉
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* System Awakening Modal (Opening Golden Finger 3-choose-1) */}
       {!player.systemTalent && (
         <div
@@ -465,7 +628,29 @@ export function App() {
         <div className="brand">
           <div className="brand-badge">女</div>
           <div>
-            <h1>女神領主・60v60 軍團征戰錄</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <h1>女神領主・60v60 軍團征戰錄</h1>
+              <button
+                type="button"
+                onClick={() => setShowChangelog(true)}
+                title="點擊查看版本更新歷程"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(251, 191, 36, 0.16)',
+                  border: '1px solid rgba(251, 191, 36, 0.5)',
+                  color: '#fde68a',
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                <History size={13} />
+                {APP_VERSION} ・ 版本歷程
+              </button>
+            </div>
             <p>
               🏰 {territoryTitle}
               {activeTalent ? ` ・ ⚡ ${activeTalent.name}` : ''}
