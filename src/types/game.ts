@@ -24,6 +24,16 @@ export type ControlPointType = 'banner' | 'watchtower' | 'supply' | 'stronghold'
 
 export type SquadOrderStance = 'assault' | 'hold' | 'flank' | 'volley';
 
+export type WaypointAction = 'assault' | 'feint' | 'flank' | 'hold';
+
+export interface SquadWaypoint {
+  x: number;
+  y: number;
+  action: WaypointAction;
+  cpId?: string;
+  label?: string;
+}
+
 export interface ControlPointConfig {
   id: string;
   name: string;
@@ -39,7 +49,7 @@ export interface SquadBattlePlan {
   squadId: number;
   spawnX: number;
   spawnY: number;
-  waypoints: { x: number; y: number }[];
+  waypoints: SquadWaypoint[];
   targetPointId: string | null;
   stance: SquadOrderStance;
 }

@@ -328,7 +328,7 @@ export const SOLDIER_TEMPLATES: Record<SoldierType, SoldierTemplate> = {
     id: 'cavalry',
     name: '鐵騎突擊隊',
     role: '衝鋒破陣・繞翼奇襲',
-    sprite: '/assets/sprites/chibi_soldier_cavalry.svg',
+    sprite: '/assets/sprites/chibi_soldier_cavalry.png',
     hireCost: 65,
     hp: 190,
     atk: 26,
@@ -725,7 +725,7 @@ export const QUESTS: Quest[] = [
       {
         unitName: '血焰突襲騎兵',
         soldierType: 'cavalry',
-        sprite: '/assets/sprites/chibi_soldier_cavalry.svg',
+        sprite: '/assets/sprites/chibi_soldier_cavalry.png',
         count: 5,
         hp: 225,
         atk: 29,
@@ -846,7 +846,7 @@ export const QUESTS: Quest[] = [
       {
         unitName: '冥界鐵騎隊',
         soldierType: 'cavalry',
-        sprite: '/assets/sprites/chibi_soldier_cavalry.svg',
+        sprite: '/assets/sprites/chibi_soldier_cavalry.png',
         count: 8,
         hp: 270,
         atk: 34,
@@ -1073,7 +1073,7 @@ export const QUESTS: Quest[] = [
       {
         unitName: '黑鐵重裝騎團',
         soldierType: 'cavalry',
-        sprite: '/assets/sprites/chibi_soldier_cavalry.svg',
+        sprite: '/assets/sprites/chibi_soldier_cavalry.png',
         count: 75,
         hp: 205,
         atk: 27,

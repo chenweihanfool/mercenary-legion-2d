@@ -9,12 +9,16 @@ import {
 import {
   BattleResult,
   BattleUnitStatSummary,
+  ControlPointType,
   PlayerState,
   Quest,
   SquadBattlePlan,
   SquadOrderStance,
+  SquadWaypoint,
+  WaypointAction,
 } from '../types/game';
 import { BattleAudio } from './BattleAudio';
+import { COMBAT_BALANCE, calculateCombatDamage } from './CombatFormula';
 import { RenderContextState, getRadarRect, renderBattleScene } from './BattleRenderer';
 import { SpatialGrid } from './SpatialGrid';
 import {
@@ -81,6 +85,7 @@ export class BattleEngine {
   controlPoints: ControlPointState[] = [];
   plans: Record<number, SquadBattlePlan> = {};
   selectedSquadId: number | null = null;
+  activeWaypointAction: WaypointAction = 'assault';
 
   projectiles: Projectile[] = [];
   deflectedArrows: DeflectedArrow[] = [];
@@ -115,7 +120,9 @@ export class BattleEngine {
   private moraleTickTimer = 0;
   private spatialGrid: SpatialGrid;
   private unitIdxMap = new Map<BattleUnit, number>();
+  private uidUnitMap = new Map<string, BattleUnit>();
   private isLargeBattle = false;
+  private shakeCooldown = 0;
 
   constructor(player: PlayerState, quest: Quest) {
     this.playerState = player;
@@ -194,21 +201,105 @@ export class BattleEngine {
     }
   }
 
+  private triggerShake(amount: number, source: 'soldier' | 'hero' | 'boss' | 'meteor') {
+    const aliveApprox = this.units.length;
+    if (this.isLargeBattle || aliveApprox > 120) {
+      if (source === 'soldier') return;
+      if (this.shakeCooldown > 0) return;
+      this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(2.6, amount * 0.32));
+      this.shakeCooldown = 0.65;
+      return;
+    }
+    if (source === 'soldier') {
+      if (this.shakeCooldown > 0) return;
+      this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(1.4, amount * 0.4));
+      this.shakeCooldown = 0.35;
+      return;
+    }
+    this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(5.0, amount * 0.65));
+  }
+
+  private triggerHitstop(duration: number, source: 'soldier' | 'hero' | 'boss') {
+    if (this.isLargeBattle || this.units.length > 120) return;
+    if (source === 'soldier') return;
+    this.hitstopTimer = Math.max(this.hitstopTimer, Math.min(0.045, duration));
+  }
+
   private initControlPoints(quest: Quest) {
-    this.controlPoints = quest.controlPoints.map((cp) => ({
-      id: cp.id,
-      name: cp.name,
-      type: cp.type,
-      x: cp.x,
-      y: cp.y,
-      radius: cp.radius,
-      owner: cp.initialOwner,
-      captureProgress: cp.initialOwner === 'ally' ? 100 : cp.initialOwner === 'enemy' ? -100 : 0,
-      effectDesc: cp.effectDesc,
-      fireTimer: 1.5,
-      healTimer: 1.0,
-      pulseTime: 0,
-    }));
+    this.randomizeControlPoints(quest);
+  }
+
+  private randomizeControlPoints(quest: Quest) {
+    const isLarge = Boolean(quest.largeScale);
+    const count = isLarge ? 5 : 4;
+    const minX = this.deployMaxX + (isLarge ? 260 : 190);
+    const maxX = this.worldWidth - (isLarge ? 780 : 450);
+    const minY = isLarge ? 220 : 170;
+    const maxY = this.worldHeight - (isLarge ? 220 : 170);
+    const minSpacing = isLarge ? 360 : 230;
+    const radius = isLarge ? 120 : 88;
+
+    const templates: { type: ControlPointType; names: string[]; desc: string }[] = [
+      { type: 'banner', names: ['中央軍旗', '高地戰旗', '先鋒軍旗'], desc: '佔領後大幅提升全軍攻擊與士氣' },
+      { type: 'watchtower', names: ['北翼箭樓', '斥候哨塔', '高台箭樓'], desc: '自動射擊周邊敵軍並強化遠程射程' },
+      { type: 'supply', names: ['野戰補給營', '軍需糧站', '醫療帳篷'], desc: '持續為周圍友軍恢復生命' },
+      { type: 'stronghold', names: ['磐石要塞', '鐵壁關隘', '前線碉堡'], desc: '佔領後提升全軍防禦與士氣' },
+    ];
+
+    const points: ControlPointState[] = [];
+    for (let i = 0; i < count; i++) {
+      const tpl = templates[i % templates.length];
+      let px = (minX + maxX) * 0.5;
+      let py = (minY + maxY) * 0.5;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const candX = minX + Math.random() * Math.max(80, maxX - minX);
+        const candY = minY + Math.random() * Math.max(80, maxY - minY);
+        const ok = points.every((p) => Math.hypot(p.x - candX, p.y - candY) >= minSpacing);
+        if (ok || attempt === 29) {
+          px = Math.round(candX);
+          py = Math.round(candY);
+          if (ok) break;
+        }
+      }
+
+      const initialOwner: ControlPointState['owner'] =
+        !isLarge && i === 0 && (quest.difficulty === '極難' || quest.difficulty === '首領')
+          ? 'enemy'
+          : 'neutral';
+
+      points.push({
+        id: `${quest.id}_rcp_${i}_${Math.floor(Math.random() * 9999)}`,
+        name: tpl.names[Math.floor(Math.random() * tpl.names.length)],
+        type: tpl.type,
+        x: px,
+        y: py,
+        radius,
+        owner: initialOwner,
+        captureProgress: initialOwner === 'enemy' ? -100 : 0,
+        effectDesc: tpl.desc,
+        fireTimer: 1.5,
+        healTimer: 1.0,
+        pulseTime: 0,
+      });
+    }
+
+    this.controlPoints = points.sort((a, b) => a.y - b.y);
+  }
+
+  rerollControlPoints() {
+    if (this.phase !== 'planning') return;
+    this.randomizeControlPoints(this.quest);
+    const sortedCps = [...this.controlPoints].sort((a, b) => a.y - b.y);
+    for (const plan of Object.values(this.plans)) {
+      plan.waypoints = [];
+      const closest = [...sortedCps].sort(
+        (a, b) => Math.hypot(a.x - plan.spawnX, a.y - plan.spawnY) - Math.hypot(b.x - plan.spawnX, b.y - plan.spawnY)
+      )[0];
+      plan.targetPointId = closest ? closest.id : null;
+      if (plan.stance === 'flank' && closest) {
+        plan.waypoints = this.computeAutoFlankWaypoints(plan.spawnX, plan.spawnY, closest);
+      }
+    }
   }
 
   private spriteToRig(spritePath: string): string {
@@ -343,6 +434,10 @@ export class BattleEngine {
           stunTimer: 0,
           bossTelegraphTimer: 0,
           bossSkillPending: false,
+          feintTimer: -1,
+          encircled: false,
+          encircledTimer: 0,
+          engagedBy: {},
         });
       });
 
@@ -412,6 +507,10 @@ export class BattleEngine {
           stunTimer: 0,
           bossTelegraphTimer: 0,
           bossSkillPending: false,
+          feintTimer: -1,
+          encircled: false,
+          encircledTimer: 0,
+          engagedBy: {},
         });
       }
 
@@ -463,12 +562,12 @@ export class BattleEngine {
     spawnX: number,
     spawnY: number,
     targetCp: ControlPointState
-  ): { x: number; y: number }[] {
+  ): SquadWaypoint[] {
     const goNorth = spawnY <= this.worldHeight * 0.5;
     const flankY = goNorth ? this.deployMinY : this.deployMaxY;
     return [
-      { x: Math.max(spawnX + 220, this.worldWidth * 0.34), y: flankY },
-      { x: Math.min(this.worldWidth - 300, targetCp.x + 120), y: flankY },
+      { x: Math.max(spawnX + 220, this.worldWidth * 0.34), y: flankY, action: 'flank', label: '包圍繞翼' },
+      { x: Math.min(this.worldWidth - 300, targetCp.x + 120), y: flankY, action: 'flank', label: '側翼切入' },
     ];
   }
 
@@ -554,6 +653,10 @@ export class BattleEngine {
           stunTimer: 0,
           bossTelegraphTimer: 0,
           bossSkillPending: false,
+          feintTimer: -1,
+          encircled: false,
+          encircledTimer: 0,
+          engagedBy: {},
         });
         laneCursor += 1;
       }
@@ -610,16 +713,36 @@ export class BattleEngine {
     this.selectedSquadId = squadId;
   }
 
+  setActiveWaypointAction(action: WaypointAction) {
+    this.activeWaypointAction = action;
+  }
+
+  addSquadWaypoint(squadId: number, wp: SquadWaypoint) {
+    if (this.phase !== 'planning') return;
+    const plan = this.plans[squadId];
+    if (!plan) return;
+    if (plan.waypoints.length >= 5) {
+      plan.waypoints.shift();
+    }
+    plan.waypoints.push(wp);
+  }
+
+  removeLastWaypoint(squadId: number) {
+    if (this.phase !== 'planning') return;
+    const plan = this.plans[squadId];
+    if (plan && plan.waypoints.length > 0) {
+      plan.waypoints.pop();
+    }
+  }
+
   setSquadStance(squadId: number, stance: SquadOrderStance) {
     if (this.phase !== 'planning') return;
     const plan = this.plans[squadId];
     if (!plan) return;
     plan.stance = stance;
     const cp = this.controlPoints.find((c) => c.id === plan.targetPointId);
-    if (stance === 'flank' && cp) {
+    if (stance === 'flank' && cp && plan.waypoints.length === 0) {
       plan.waypoints = this.computeAutoFlankWaypoints(plan.spawnX, plan.spawnY, cp);
-    } else if (stance !== 'flank') {
-      plan.waypoints = [];
     }
   }
 
@@ -629,7 +752,7 @@ export class BattleEngine {
     const cp = this.controlPoints.find((c) => c.id === pointId);
     if (!plan || !cp) return;
     plan.targetPointId = pointId;
-    if (plan.stance === 'flank') {
+    if (plan.stance === 'flank' && plan.waypoints.length === 0) {
       plan.waypoints = this.computeAutoFlankWaypoints(plan.spawnX, plan.spawnY, cp);
     }
   }
@@ -669,10 +792,20 @@ export class BattleEngine {
     const activePlan = this.plans[this.selectedSquadId];
     if (!activePlan) return false;
 
-    // 2. Click a Control Point -> set as targetPointId
+    // 2. Click a Control Point -> feint/flank chains a waypoint; assault/hold sets targetPointId
     for (const cp of this.controlPoints) {
       if (Math.hypot(wx - cp.x, wy - cp.y) <= cp.radius + 20) {
-        this.assignSquadTargetPoint(this.selectedSquadId, cp.id);
+        if (this.activeWaypointAction === 'feint' || this.activeWaypointAction === 'flank') {
+          this.addSquadWaypoint(this.selectedSquadId, {
+            x: cp.x,
+            y: cp.y,
+            action: this.activeWaypointAction,
+            cpId: cp.id,
+            label: cp.name,
+          });
+        } else {
+          this.assignSquadTargetPoint(this.selectedSquadId, cp.id);
+        }
         return true;
       }
     }
@@ -686,12 +819,13 @@ export class BattleEngine {
       return true;
     }
 
-    // 4. Outside deploy zone -> add tactical waypoint
+    // 4. Outside deploy zone -> add tactical waypoint with active action
     if (wx > this.deployMaxX + 20 && wx < this.worldWidth - 70 && wy > 90 && wy < this.worldHeight - 90) {
-      if (activePlan.waypoints.length >= 3) {
-        activePlan.waypoints.shift();
-      }
-      activePlan.waypoints.push({ x: wx, y: wy });
+      this.addSquadWaypoint(this.selectedSquadId, {
+        x: wx,
+        y: wy,
+        action: this.activeWaypointAction,
+      });
       return true;
     }
 
@@ -773,10 +907,12 @@ export class BattleEngine {
 
     this.spatialGrid.clear();
     this.unitIdxMap.clear();
+    this.uidUnitMap.clear();
     for (let i = 0; i < aliveUnits.length; i++) {
       const u = aliveUnits[i];
       this.spatialGrid.insert(u);
       this.unitIdxMap.set(u, i);
+      this.uidUnitMap.set(u.uid, u);
     }
 
     for (const u of this.units) {
@@ -796,6 +932,43 @@ export class BattleEngine {
       u.attackTimer += dt;
       u.animTime += dt;
       u.dustTimer -= dt;
+
+      // Update encirclement engagement timers
+      const activeEngKeys: number[] = [];
+      for (const kStr of Object.keys(u.engagedBy)) {
+        const k = Number(kStr);
+        const rec = u.engagedBy[k];
+        rec.timer -= dt;
+        if (rec.timer <= 0) {
+          delete u.engagedBy[k];
+        } else {
+          activeEngKeys.push(k);
+        }
+      }
+      let flankAngleTriggered = false;
+      if (activeEngKeys.length >= 2) {
+        flankAngleTriggered = true;
+      }
+      const wasEncircled = u.encircled;
+      if (flankAngleTriggered) {
+        u.encircled = true;
+        u.encircledTimer = 2.2;
+        if (!wasEncircled && (!this.isLargeBattle || u.isHero || u.isBoss || Math.random() < 0.15)) {
+          this.texts.push({
+            x: u.x,
+            y: u.y,
+            z: u.isHero ? 74 : 54,
+            text: '被包圍!',
+            color: '#f97316',
+            life: 0.95,
+            maxLife: 0.95,
+            big: true,
+          });
+        }
+      } else if (u.encircledTimer > 0) {
+        u.encircledTimer = Math.max(0, u.encircledTimer - dt);
+        if (u.encircledTimer === 0) u.encircled = false;
+      }
 
       if (u.z > 0 || Math.abs(u.vz) > 0.1 || Math.abs(u.vx) > 0.5 || Math.abs(u.vy) > 0.5) {
         u.x = this.clampWorldX(u.x + u.vx * dt);
@@ -861,6 +1034,9 @@ export class BattleEngine {
     }
 
     const count = aliveUnits.length;
+    const minHeroDist = this.isLargeBattle ? 32 : 30;
+    const minCavDist = this.isLargeBattle ? 22 : 28;
+    const minSolDist = this.isLargeBattle ? 17 : 22;
     for (let i = 0; i < count; i++) {
       const a = aliveUnits[i];
       if (a.z > 12) continue;
@@ -869,10 +1045,10 @@ export class BattleEngine {
         if (j <= i || b.z > 12) return;
         const minDist =
           a.isHero || b.isHero
-            ? 30
+            ? minHeroDist
             : this.isCavalryUnit(a) || this.isCavalryUnit(b)
-            ? 28
-            : 22;
+            ? minCavDist
+            : minSolDist;
         const dx = b.x - a.x;
         const dy = (b.y - a.y) * 1.25;
         const distSq = dx * dx + dy * dy;
@@ -1051,6 +1227,29 @@ export class BattleEngine {
         }
       }
     }
+
+    if (doMoraleTick) {
+      let allyAlive = 0;
+      let allyEnc = 0;
+      let enemyAlive = 0;
+      let enemyEnc = 0;
+      for (const u of this.units) {
+        if (u.hp <= 0) continue;
+        if (u.team === 'ally') {
+          allyAlive += 1;
+          if (u.encircled) allyEnc += 1;
+        } else {
+          enemyAlive += 1;
+          if (u.encircled) enemyEnc += 1;
+        }
+      }
+      if (allyAlive > 0 && allyEnc / allyAlive > 0.2) {
+        this.allyMorale = Math.max(8, this.allyMorale - COMBAT_BALANCE.encircled.moraleDrainPerSec * 3);
+      }
+      if (enemyAlive > 0 && enemyEnc / enemyAlive > 0.2) {
+        this.enemyMorale = Math.max(8, this.enemyMorale - COMBAT_BALANCE.encircled.moraleDrainPerSec * 3);
+      }
+    }
   }
 
   private findBestTarget(u: BattleUnit, aliveUnits: BattleUnit[]): BattleUnit | null {
@@ -1085,6 +1284,9 @@ export class BattleEngine {
       if (u.soldierType === 'archer' && other.soldierType !== 'shield') {
         score -= 40;
       }
+      if (other.feintTimer > 0) {
+        score -= 70;
+      }
 
       if (score < bestScore) {
         bestScore = score;
@@ -1113,7 +1315,9 @@ export class BattleEngine {
     const isAlly = u.team === 'ally';
     const atkMult = isAlly ? buff.allyAtkMult : buff.enemyAtkMult;
     const cdMult = isAlly ? buff.allyCdMult : buff.enemyCdMult;
-    const moveMult = isAlly ? buff.allyMoveMult : buff.enemyMoveMult;
+    const moveMult =
+      (isAlly ? buff.allyMoveMult : buff.enemyMoveMult) *
+      (u.encircled ? COMBAT_BALANCE.encircled.moveMult : 1.0);
     const isRanged = u.attackRange > 100;
     const effRange = u.attackRange * (isRanged ? (isAlly ? buff.allyRangeMult : buff.enemyRangeMult) : 1);
 
@@ -1145,11 +1349,27 @@ export class BattleEngine {
     if (plan) {
       if (u.waypointIdx < plan.waypoints.length) {
         const wp = plan.waypoints[u.waypointIdx];
-        if (Math.hypot(wp.x - u.x, wp.y - u.y) <= 65) {
+        const distToWp = Math.hypot(wp.x - u.x, wp.y - u.y);
+        if (wp.action === 'feint') {
+          if (distToWp <= 145) {
+            if (u.feintTimer < 0) {
+              u.feintTimer = 4.5;
+            }
+            u.feintTimer -= dt;
+            engageDistThreshold = 230;
+            if (u.feintTimer <= 0) {
+              u.feintTimer = -1;
+              u.waypointIdx += 1;
+            }
+          } else {
+            marchGoal = wp;
+            engageDistThreshold = 135;
+          }
+        } else if (distToWp <= 68) {
           u.waypointIdx += 1;
         } else {
           marchGoal = wp;
-          engageDistThreshold = plan.stance === 'flank' ? 95 : 150;
+          engageDistThreshold = wp.action === 'flank' ? 75 : plan.stance === 'flank' ? 95 : 155;
         }
       }
 
@@ -1407,8 +1627,8 @@ export class BattleEngine {
     if (isSword) {
       this.audio.playSwordHit(isCrit);
       if (isCrit) {
-        this.hitstopTimer = Math.max(this.hitstopTimer, 0.025);
-        this.shakeIntensity = Math.max(this.shakeIntensity, 3.8);
+        this.triggerHitstop(0.025, u.isHero ? 'hero' : 'soldier');
+        this.triggerShake(3.8, u.isHero ? 'hero' : 'soldier');
       }
     } else if (isSpear) {
       this.audio.playSpearThrust();
@@ -1464,7 +1684,7 @@ export class BattleEngine {
     cav.vz = 75;
 
     this.audio.playSpearThrust();
-    this.shakeIntensity = Math.max(this.shakeIntensity, 4.5);
+    this.triggerShake(4.5, 'soldier');
     this.texts.push({
       x: cav.x,
       y: cav.y,
@@ -1495,8 +1715,8 @@ export class BattleEngine {
     cav.attackAnim = 0.42;
 
     this.audio.playCavalryImpact();
-    this.shakeIntensity = Math.max(this.shakeIntensity, 8.5);
-    this.hitstopTimer = Math.max(this.hitstopTimer, 0.042);
+    this.triggerShake(8.5, cav.isHero ? 'hero' : 'soldier');
+    this.triggerHitstop(0.042, cav.isHero ? 'hero' : 'soldier');
 
     this.shockwaves.push({
       x: primaryTarget.x,
@@ -1637,8 +1857,8 @@ export class BattleEngine {
         maxLife: 0.5,
         lineWidth: 6,
       });
-      this.shakeIntensity = Math.max(this.shakeIntensity, 8);
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+      this.triggerShake(8, 'hero');
+      this.triggerHitstop(0.045, 'hero');
 
       for (const e of enemies) {
         const d = Math.hypot(e.x - hero.x, e.y - hero.y);
@@ -1718,8 +1938,8 @@ export class BattleEngine {
 
       this.allyMorale = Math.min(100, this.allyMorale + 8);
       this.audio.playCavalryImpact();
-      this.shakeIntensity = Math.max(this.shakeIntensity, 9);
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+      this.triggerShake(9, 'hero');
+      this.triggerHitstop(0.045, 'hero');
 
       for (const ratio of [0.25, 0.65, 1.0]) {
         const px = sx + (ex - sx) * ratio;
@@ -1837,8 +2057,8 @@ export class BattleEngine {
         hero.facingAngle = Math.atan2(target.y - hero.y, target.x - hero.x);
 
         this.audio.playSwordHit(true);
-        this.shakeIntensity = Math.max(this.shakeIntensity, 8);
-        this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+        this.triggerShake(8, 'hero');
+        this.triggerHitstop(0.05, 'hero');
         this.shockwaves.push({
           x: target.x,
           y: target.y,
@@ -1877,8 +2097,8 @@ export class BattleEngine {
     } else if (hero.heroId === 'frost') {
       this.enemyMorale = Math.max(0, this.enemyMorale - 10);
       this.audio.playCavalryImpact();
-      this.shakeIntensity = Math.max(this.shakeIntensity, 9);
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+      this.triggerShake(9, 'hero');
+      this.triggerHitstop(0.05, 'hero');
       this.shockwaves.push({
         x: hero.x + Math.cos(hero.facingAngle) * 40,
         y: hero.y + Math.sin(hero.facingAngle) * 40,
@@ -1919,7 +2139,7 @@ export class BattleEngine {
   private executeBossSlam(boss: BattleUnit) {
     boss.attackAnim = 0.45;
     this.audio.playCavalryImpact();
-    this.shakeIntensity = Math.max(this.shakeIntensity, 9);
+    this.triggerShake(9, 'boss');
     this.shockwaves.push({
       x: boss.x,
       y: boss.y,
@@ -2036,39 +2256,42 @@ export class BattleEngine {
       }
     }
 
-    // Class counters & flanking bonus
-    let mult = opts.isCrit ? 1.75 : 1.0;
-    let counterTag = false;
-
-    if (attackerSoldierType === 'spear' && target.soldierType === 'shield') {
-      mult *= 1.28;
-      counterTag = true;
-    } else if (
-      attackerSoldierType === 'sword' &&
-      (target.soldierType === 'spear' || target.soldierType === 'archer')
-    ) {
-      mult *= 1.25;
-      counterTag = true;
-    } else if (
-      attackerSoldierType === 'cavalry' &&
-      (target.soldierType === 'archer' || target.heroClass === 'mage')
-    ) {
-      mult *= 1.35;
-      counterTag = true;
+    const attacker = this.uidUnitMap.get(_attackerUid);
+    if (attacker && opts.incomingAngle !== undefined) {
+      const groupId =
+        attacker.squadId !== undefined
+          ? attacker.squadId
+          : (attackerTeam === 'ally' ? 0 : 100) +
+            Math.max(0, Math.min(2, Math.floor(attacker.y / (this.worldHeight / 3))));
+      target.engagedBy[groupId] = { angle: opts.incomingAngle, timer: 2.8 };
     }
 
+    // Check rear flank & use unified CombatFormula
+    let isRearFlank = false;
     if (opts.incomingAngle !== undefined) {
       const fromOriginX = -Math.cos(opts.incomingAngle);
       const fromOriginY = -Math.sin(opts.incomingAngle);
       const frontDot =
         fromOriginX * Math.cos(target.facingAngle) + fromOriginY * Math.sin(target.facingAngle);
       if (frontDot < -0.2) {
-        mult *= 1.22;
+        isRearFlank = true;
       }
     }
 
-    const effDef = target.def * defMult * (1 - (opts.armorPierce ?? 0));
-    const dmg = Math.max(4, Math.round(rawDmg * mult * 0.76 - effDef * 0.42));
+    const { damage: dmg, isCounter: counterTag } = calculateCombatDamage({
+      attackerTeam,
+      rawAtk: rawDmg,
+      attackerEncircled: attacker?.encircled ?? false,
+      targetDef: target.def,
+      targetDefMult: defMult,
+      targetEncircled: target.encircled,
+      armorPierce: opts.armorPierce,
+      isCrit: opts.isCrit,
+      isRearFlank,
+      attackerSoldierType,
+      targetSoldierType: target.soldierType,
+      targetHeroClass: target.heroClass,
+    });
 
     target.hp = Math.max(0, target.hp - dmg);
     target.hitFlash = 0.15;
@@ -2262,7 +2485,7 @@ export class BattleEngine {
       if (m.z <= 0) {
         m.exploded = true;
         this.audio.playCavalryImpact();
-        this.shakeIntensity = Math.max(this.shakeIntensity, 6.5);
+        this.triggerShake(6.5, 'meteor');
         this.scorchMarks.push({
           x: m.x,
           y: m.y,
@@ -2367,10 +2590,11 @@ export class BattleEngine {
   }
 
   private updateCameraAndShake(dtReal: number) {
+    this.shakeCooldown = Math.max(0, this.shakeCooldown - dtReal);
     if (this.shakeIntensity > 0.1) {
       this.shakeX = (Math.random() - 0.5) * 2 * this.shakeIntensity;
       this.shakeY = (Math.random() - 0.5) * 2 * this.shakeIntensity;
-      this.shakeIntensity *= Math.exp(-12 * dtReal);
+      this.shakeIntensity *= Math.exp(-14 * dtReal);
     } else {
       this.shakeIntensity = 0;
       this.shakeX = 0;
@@ -2399,7 +2623,7 @@ export class BattleEngine {
         const tx = Math.max(260, Math.min(this.worldWidth - 260, sumX / count));
         const ty = Math.max(180, Math.min(this.worldHeight - 180, sumY / count));
         const lerp = Math.min(1, dtReal * 3.5);
-        const targetZoom = this.phase === 'outro' ? 0.94 : 0.86;
+        const targetZoom = this.phase === 'outro' ? 0.92 : this.isLargeBattle ? 0.58 : 0.86;
         this.camCenterX += (tx - this.camCenterX) * lerp;
         this.camCenterY += (ty - this.camCenterY) * lerp;
         this.cameraZoom += (targetZoom - this.cameraZoom) * Math.min(1, dtReal * 2.4);
@@ -2523,7 +2747,7 @@ export class BattleEngine {
       this.cheerTickTimer = 0.25;
       this.autoCamera = true;
       this.bannerMessage = null;
-      this.shakeIntensity = Math.max(this.shakeIntensity, 6.0);
+      this.triggerShake(4.0, 'boss');
       this.audio.playBattleEnd(victory);
     }
   }
@@ -2651,6 +2875,8 @@ export class BattleEngine {
         statusLabel = '推進掃蕩中';
       }
 
+      const encircledCount = aliveMembers.filter((u) => u.encircled).length;
+
       return {
         squadId: sq.id,
         name: sq.name,
@@ -2664,6 +2890,8 @@ export class BattleEngine {
         targetPointId: plan?.targetPointId ?? null,
         targetPointName: targetCp?.name ?? '未指定',
         waypointCount: plan?.waypoints.length ?? 0,
+        waypoints: plan?.waypoints ?? [],
+        encircledCount,
         statusLabel,
         heroPortraits: sq.heroIds.map((id) => HERO_TEMPLATES[id]?.portrait).filter(Boolean),
       };
@@ -2679,6 +2907,7 @@ export class BattleEngine {
       allyMorale: Math.round(this.allyMorale),
       enemyMorale: Math.round(this.enemyMorale),
       selectedSquadId: this.selectedSquadId,
+      activeWaypointAction: this.activeWaypointAction,
       autoCamera: this.autoCamera,
       cameraZoom: this.cameraZoom,
       elapsedSec: Math.round(this.elapsedSec),

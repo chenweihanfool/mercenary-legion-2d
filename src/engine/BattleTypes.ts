@@ -5,6 +5,8 @@ import {
   SoldierType,
   SquadBattlePlan,
   SquadOrderStance,
+  SquadWaypoint,
+  WaypointAction,
 } from '../types/game';
 
 export type BattlePhase = 'planning' | 'fighting' | 'outro' | 'finished';
@@ -59,6 +61,10 @@ export interface BattleUnit {
   stunTimer: number;
   bossTelegraphTimer: number;
   bossSkillPending: boolean;
+  feintTimer: number;
+  encircled: boolean;
+  encircledTimer: number;
+  engagedBy: Record<number, { angle: number; timer: number }>;
 }
 
 export interface ControlPointState {
@@ -230,6 +236,8 @@ export interface SquadHudInfo {
   targetPointId: string | null;
   targetPointName: string;
   waypointCount: number;
+  waypoints: SquadWaypoint[];
+  encircledCount: number;
   statusLabel: string;
   heroPortraits: string[];
 }
@@ -251,6 +259,7 @@ export interface EngineSnapshot {
   allyMorale: number;
   enemyMorale: number;
   selectedSquadId: number | null;
+  activeWaypointAction: WaypointAction;
   autoCamera: boolean;
   cameraZoom: number;
   elapsedSec: number;

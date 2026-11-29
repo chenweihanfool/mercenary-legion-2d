@@ -10,7 +10,7 @@ import {
   TextStyle,
   Texture,
 } from 'pixi.js';
-import { SquadOrderStance } from '../types/game';
+import { SquadOrderStance, WaypointAction } from '../types/game';
 import { RenderContextState, getRadarRect } from './BattleRenderer';
 import { BattleUnit } from './BattleTypes';
 
@@ -21,6 +21,20 @@ const STANCE_LABELS: Record<SquadOrderStance, string> = {
   hold: '鐵壁固守',
   flank: '側翼包抄',
   volley: '齊射壓制',
+};
+
+const WAYPOINT_COLORS: Record<WaypointAction, number> = {
+  assault: 0xfacc15,
+  feint: 0xf97316,
+  flank: 0xc084fc,
+  hold: 0x38bdf8,
+};
+
+const WAYPOINT_SHORT: Record<WaypointAction, string> = {
+  assault: '攻',
+  feint: '佯',
+  flank: '圍',
+  hold: '守',
 };
 
 const SQUAD_COLORS = [0x38bdf8, 0xfbbf24, 0x34d399];
@@ -619,15 +633,25 @@ export class PixiBattleRenderer {
         const lineCol = isSelected ? 0xfde047 : col;
         const alpha = isSelected ? 0.95 : 0.45;
 
-        const pts: { x: number; y: number }[] = [{ x: plan.spawnX, y: plan.spawnY }];
-        for (const wp of plan.waypoints) pts.push(wp);
+        const pts: { x: number; y: number; color: number }[] = [
+          { x: plan.spawnX, y: plan.spawnY, color: lineCol },
+        ];
+        for (const wp of plan.waypoints) {
+          pts.push({ x: wp.x, y: wp.y, color: WAYPOINT_COLORS[wp.action] ?? lineCol });
+        }
         const targetCp = state.controlPoints.find((c) => c.id === plan.targetPointId);
-        if (targetCp) pts.push({ x: targetCp.x, y: targetCp.y });
+        if (targetCp) pts.push({ x: targetCp.x, y: targetCp.y, color: lineCol });
 
         if (pts.length >= 2) {
-          g.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
-          g.stroke({ color: lineCol, width: isSelected ? 5 : 3, alpha });
+          for (let i = 1; i < pts.length; i++) {
+            g.moveTo(pts[i - 1].x, pts[i - 1].y)
+              .lineTo(pts[i].x, pts[i].y)
+              .stroke({
+                color: isSelected ? pts[i].color : col,
+                width: isSelected ? 5 : 3,
+                alpha,
+              });
+          }
 
           const last = pts[pts.length - 1];
           const prev = pts[pts.length - 2];
@@ -639,17 +663,18 @@ export class PixiBattleRenderer {
             last.y - Math.sin(ang - 0.4) * 20,
             last.x - Math.cos(ang + 0.4) * 20,
             last.y - Math.sin(ang + 0.4) * 20,
-          ]).fill({ color: lineCol, alpha });
+          ]).fill({ color: isSelected ? last.color : col, alpha });
 
           for (let i = 0; i < plan.waypoints.length; i++) {
             const wp = plan.waypoints[i];
-            g.circle(wp.x, wp.y, 11).fill({ color: 0x0f172a, alpha });
-            g.circle(wp.x, wp.y, 11).stroke({ color: lineCol, width: 3, alpha });
+            const wpCol = WAYPOINT_COLORS[wp.action] ?? lineCol;
+            g.circle(wp.x, wp.y, 14).fill({ color: 0x0f172a, alpha: Math.max(0.75, alpha) });
+            g.circle(wp.x, wp.y, 14).stroke({ color: wpCol, width: 3, alpha });
 
             while (this.waypointTexts.length <= wpTextIdx) {
               const wt = new Text({
                 text: '',
-                style: new TextStyle({ fontFamily: 'sans-serif', fontSize: 12, fontWeight: 'bold', fill: 0xffffff }),
+                style: new TextStyle({ fontFamily: 'sans-serif', fontSize: 11, fontWeight: 'bold', fill: 0xffffff }),
               });
               wt.anchor.set(0.5);
               this.worldContainer.addChild(wt);
@@ -657,7 +682,8 @@ export class PixiBattleRenderer {
             }
             const wt = this.waypointTexts[wpTextIdx++];
             wt.visible = true;
-            wt.text = `${i + 1}`;
+            wt.text = `${i + 1}${WAYPOINT_SHORT[wp.action]}`;
+            wt.style.fill = wpCol;
             wt.position.set(wp.x, wp.y);
           }
         }
@@ -760,7 +786,8 @@ export class PixiBattleRenderer {
     eg.clear();
 
     const activeUids = new Set<string>();
-    const largeCount = state.units.length > 260;
+    const largeCount = state.units.length > 200;
+    const heroNameScale = state.cameraZoom < 0.65 ? Math.min(1.65, 0.78 / Math.max(0.3, state.cameraZoom)) : 1;
 
     for (let i = 0; i < state.units.length; i++) {
       const u = state.units[i];
@@ -768,8 +795,25 @@ export class PixiBattleRenderer {
 
       activeUids.add(u.uid);
       const isCavalry = u.soldierType === 'cavalry' || u.heroClass === 'cavalry';
-      const baseSize = u.isBoss ? 86 : u.isHero ? (isCavalry ? 84 : 74) : isCavalry ? 70 : 52;
-      const drawSize = largeCount && !u.isHero && !u.isBoss ? baseSize * 0.88 : baseSize;
+      const drawSize = largeCount
+        ? u.isBoss
+          ? 98
+          : u.isHero
+          ? isCavalry
+            ? 94
+            : 84
+          : isCavalry
+          ? 46
+          : 34
+        : u.isBoss
+        ? 90
+        : u.isHero
+        ? isCavalry
+          ? 86
+          : 76
+        : isCavalry
+        ? 68
+        : 50;
 
       const isDying = u.hp <= 0 && u.deathTimer > 0;
       const deathProgress = isDying ? 1 - u.deathTimer / 0.5 : 0;
@@ -822,12 +866,38 @@ export class PixiBattleRenderer {
         drawSize * 0.11 * shadowScale
       ).fill({ color: 0x000000, alpha: isDying ? 0.42 * (1 - deathProgress) : 0.42 });
 
-      // Hero / Boss ground aura ring
+      // Encircled debuff pulsing ring
+      if (u.encircled && !isDying && u.z < 12) {
+        const pulse = 1 + Math.sin(state.elapsedSec * 9) * 0.14;
+        sg.ellipse(u.x, u.y + 2, drawSize * 0.48 * pulse, drawSize * 0.21 * pulse).stroke({
+          color: 0xf97316,
+          width: 2.2,
+          alpha: 0.88,
+        });
+        sg.ellipse(u.x, u.y + 2, drawSize * 0.34, drawSize * 0.14).stroke({
+          color: 0xef4444,
+          width: 1.5,
+          alpha: 0.72,
+        });
+      }
+
+      // Hero / Boss double pulsing ground aura ring
       if ((u.isHero || u.isBoss) && !isDying && u.z < 5) {
-        sg.ellipse(u.x, u.y + 3, drawSize * 0.35, drawSize * 0.14).stroke({
-          color: u.isBoss ? 0xef4444 : hexToNumber(u.color, 0xfbbf24),
-          width: isStrike ? 3.2 : 2.2,
-          alpha: 0.9,
+        const heroColor = u.isBoss ? 0xef4444 : hexToNumber(u.color, 0xfbbf24);
+        const auraPulse = 1 + Math.sin(state.elapsedSec * 4.5 + (u.isHero ? 1.2 : 0)) * 0.1;
+        sg.ellipse(u.x, u.y + 3, drawSize * 0.42 * auraPulse, drawSize * 0.17 * auraPulse).fill({
+          color: heroColor,
+          alpha: 0.16,
+        });
+        sg.ellipse(u.x, u.y + 3, drawSize * 0.44 * auraPulse, drawSize * 0.18 * auraPulse).stroke({
+          color: heroColor,
+          width: isStrike ? 3.6 : 2.6,
+          alpha: 0.92,
+        });
+        sg.ellipse(u.x, u.y + 3, drawSize * 0.32, drawSize * 0.12).stroke({
+          color: 0xffffff,
+          width: 1.4,
+          alpha: 0.55,
         });
       }
 
@@ -914,13 +984,32 @@ export class PixiBattleRenderer {
             node.lastSprite = u.sprite;
           }
           const scale = drawSize / Math.max(1, Math.max(fullTex.width, fullTex.height));
-          const tilt = isWalking ? Math.sin(u.walkPhase * 1.4) * 0.08 : bodyAngle;
-          const bounce = isWalking
-            ? Math.abs(Math.sin(u.walkPhase * 1.4)) * (isCavalry ? 4 : 2.5)
-            : 0;
+          let sx = scale;
+          let sy = scale;
+          let tilt = bodyAngle;
+          let bounce = 0;
+
+          if (isCavalry && isWalking) {
+            const phase = u.walkPhase * 1.15;
+            const sinP = Math.sin(phase);
+            bounce = Math.pow(Math.abs(sinP), 0.72) * (6.5 + u.chargeSpeed * 6.5);
+            tilt = Math.sin(phase - 0.55) * (0.14 + u.chargeSpeed * 0.08) + u.chargeSpeed * 0.1;
+            sx = scale * (1 + sinP * 0.065);
+            sy = scale * (1 - sinP * 0.065);
+          } else if (isCavalry && !isDying) {
+            const idleBreathe = Math.sin(u.animTime * 3.4) * 0.025;
+            sx = scale * (1 - idleBreathe * 0.5);
+            sy = scale * (1 + idleBreathe);
+            tilt = isStrike ? bodyAngle * 1.15 : isWindup ? -0.14 : 0;
+            bounce = isStrike ? 3.5 : 0;
+          } else if (isWalking) {
+            tilt = Math.sin(u.walkPhase * 1.4) * 0.08;
+            bounce = Math.abs(Math.sin(u.walkPhase * 1.4)) * 2.5;
+          }
+
           node.fullSprite.position.set(0, 6 - bounce);
           node.fullSprite.rotation = tilt;
-          node.fullSprite.scale.set(scale, scale);
+          node.fullSprite.scale.set(sx, sy);
           node.fullSprite.tint = tintColor;
         } else {
           node.fullSprite.visible = false;
@@ -972,7 +1061,19 @@ export class PixiBattleRenderer {
 
         if (node.nameText) {
           node.nameText.visible = true;
-          node.nameText.position.set(0, -drawSize - 4);
+          node.nameText.text = u.isBoss ? `☠️ ${u.name}` : `★ ${u.name}`;
+          node.nameText.scale.set(heroNameScale);
+          node.nameText.position.set(0, -drawSize - 5);
+          const pillW = Math.max(54, node.nameText.width + 12);
+          const pillH = 16 * heroNameScale;
+          const pillX = u.x + lungeX - pillW / 2;
+          const pillY = barY - pillH - 4;
+          eg.roundRect(pillX, pillY, pillW, pillH, 5).fill({ color: 0x020617, alpha: 0.78 });
+          eg.roundRect(pillX, pillY, pillW, pillH, 5).stroke({
+            color: u.isBoss ? 0xef4444 : hexToNumber(u.color, 0xfbbf24),
+            width: 1.2,
+            alpha: 0.9,
+          });
         }
       } else if (node.nameText) {
         node.nameText.visible = false;
