@@ -1048,8 +1048,9 @@ export class BattleEngine {
       frontLegAngle = -s * 0.52;
       backLegAngle = s * 0.52;
       // Lift foot while swinging forward (c > 0 for front leg, c < 0 for back leg); plant flat while pushing backward!
-      frontLegLift = c > 0 ? c * 4.8 : 0;
-      backLegLift = c < 0 ? -c * 4.8 : 0;
+      const liftAmp = drawSize * 0.085;
+      frontLegLift = c > 0 ? c * liftAmp : 0;
+      backLegLift = c < 0 ? -c * liftAmp : 0;
       bodyAngle = 0.08 + Math.abs(s) * 0.025; // forward sprint lean
       bodyBob = Math.abs(s) * 2.0;            // subtle natural stride bob
     } else if (isWindup) {
@@ -1110,9 +1111,16 @@ export class BattleEngine {
     const baseLeft = -drawSize * 0.5;
     const hipY = baseTop + (189 / 256) * drawSize;
 
-    const drawRigPart = (partIdx: number, px: number, py: number, angle: number, sy = 1) => {
+    const drawRigPart = (
+      partIdx: number,
+      px: number,
+      py: number,
+      angle: number,
+      sy = 1,
+      liftY = 0
+    ) => {
       ctx.save();
-      ctx.translate(px, py - bodyBob);
+      ctx.translate(px, py - bodyBob - liftY);
       ctx.rotate(angle);
       if (sy !== 1) ctx.scale(1, sy);
       ctx.drawImage(
@@ -1139,16 +1147,16 @@ export class BattleEngine {
         ctx.save();
         ctx.globalAlpha = 0.25;
         ctx.translate(-8, 0);
-        drawRigPart(0, 0, hipY, bodyAngle * 0.6, 1);
+        drawRigPart(0, 0, hipY, bodyAngle * 0.6, 1, 0);
         ctx.restore();
       }
 
-      // 1. Back leg (pivots from rear hip, lifts when swinging forward)
-      drawRigPart(1, -drawSize * 0.04, hipY - backLegLift, backLegAngle, 1);
-      // 2. Front leg (pivots from front hip, lifts when swinging forward)
-      drawRigPart(2, drawSize * 0.04, hipY - frontLegLift, frontLegAngle, 1);
+      // 1. Back leg (pivots from rear hip, genuinely lifts when swinging forward)
+      drawRigPart(1, -drawSize * 0.04, hipY, backLegAngle, 1, backLegLift);
+      // 2. Front leg (pivots from front hip, genuinely lifts when swinging forward)
+      drawRigPart(2, drawSize * 0.04, hipY, frontLegAngle, 1, frontLegLift);
       // 3. Upper body + head + weapon (pivots smoothly from waist/hip)
-      drawRigPart(0, 0, hipY, bodyAngle, breatheScaleY);
+      drawRigPart(0, 0, hipY, bodyAngle, breatheScaleY, 0);
 
       ctx.filter = 'none';
     } else {
