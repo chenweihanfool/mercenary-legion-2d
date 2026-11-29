@@ -2,12 +2,21 @@ export type HeroClass = 'vanguard' | 'mage' | 'ranger';
 
 export type SoldierType = 'shield' | 'spear' | 'archer';
 
+export type SquadLane = 'top' | 'mid' | 'bot';
+
+export const MAX_SQUADS = 3;
+export const MAX_HEROES_PER_SQUAD = 4;
+export const MAX_UNITS_PER_SQUAD = 20;
+export const MAX_TOTAL_HEROES = MAX_SQUADS * MAX_HEROES_PER_SQUAD; // 12
+export const MAX_TOTAL_UNITS = MAX_SQUADS * MAX_UNITS_PER_SQUAD; // 60
+
 export interface HeroTemplate {
   id: string;
   name: string;
   title: string;
   heroClass: HeroClass;
   portrait: string;
+  sprite: string;
   recruitCost: number;
   baseHp: number;
   baseAtk: number;
@@ -32,6 +41,7 @@ export interface SoldierTemplate {
   id: SoldierType;
   name: string;
   role: string;
+  sprite: string;
   hireCost: number;
   hp: number;
   atk: number;
@@ -42,11 +52,21 @@ export interface SoldierTemplate {
   color: string;
 }
 
+export interface SquadConfig {
+  id: number;
+  name: string;
+  lane: SquadLane;
+  heroIds: string[]; // max 4 per squad
+  soldierType: SoldierType;
+  soldierCount: number; // heroIds.length + soldierCount <= maxUnitsPerSquad
+}
+
 export interface QuestEnemyWave {
   unitName: string;
   isBoss?: boolean;
   heroClass?: HeroClass;
   soldierType?: SoldierType;
+  sprite?: string;
   count: number;
   hp: number;
   atk: number;
@@ -76,6 +96,9 @@ export interface PlayerState {
   heroes: OwnedHero[];
   soldiers: Record<SoldierType, number>;
   maxSquadSoldiers: number;
+  unlockedSquads: number; // 1..3
+  maxUnitsPerSquad: number; // 10..20
+  squads: SquadConfig[];
 }
 
 export interface BattleResult {

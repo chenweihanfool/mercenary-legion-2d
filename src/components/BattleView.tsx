@@ -89,6 +89,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
     engineRef.current?.triggerHeroSkill(heroId);
   };
 
+  const handleCastAllSkills = () => {
+    engineRef.current?.triggerAllReadySkills();
+  };
+
+  const readyCount = heroHud.filter((h) => h.skillReady).length;
+
   return (
     <div className="battle-container">
       <div className="battle-header">
@@ -112,6 +118,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {readyCount > 0 && (
+            <button
+              className="btn btn-rose"
+              onClick={handleCastAllSkills}
+              style={{ padding: '8px 12px', fontSize: 13 }}
+            >
+              <Sparkles size={15} />
+              全軍奧義 ({readyCount})
+            </button>
+          )}
           <button
             className={`btn ${autoSkill ? 'btn-emerald' : 'btn-ghost'}`}
             onClick={toggleAutoSkill}

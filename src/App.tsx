@@ -12,6 +12,7 @@ import {
   Minus,
   RotateCcw,
   ArrowUpCircle,
+  Lock,
 } from 'lucide-react';
 import {
   HERO_TEMPLATES,
@@ -21,8 +22,18 @@ import {
   calculateSquadPower,
   expToNextLevel,
   getHeroStats,
+  getTotalDeployedCount,
+  normalizePlayerState,
 } from './data/gameData';
-import { BattleResult, PlayerState, Quest, SoldierType } from './types/game';
+import {
+  BattleResult,
+  MAX_HEROES_PER_SQUAD,
+  MAX_SQUADS,
+  MAX_UNITS_PER_SQUAD,
+  PlayerState,
+  Quest,
+  SoldierType,
+} from './types/game';
 import { BattleView } from './components/BattleView';
 
 const STORAGE_KEY = 'mercenary_legion_save_v1';
@@ -34,7 +45,7 @@ export function App() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return JSON.parse(saved) as PlayerState;
+        return normalizePlayerState(JSON.parse(saved) as Partial<PlayerState>);
       }
     } catch {
       // ignore storage errors
@@ -59,9 +70,15 @@ export function App() {
     setTimeout(() => setToast(null), 2600);
   };
 
-  const totalSoldiers =
-    player.soldiers.shield + player.soldiers.spear + player.soldiers.archer;
+  const deployedInfo = getTotalDeployedCount(player);
   const squadPower = calculateSquadPower(player);
+
+  const findHeroSquadId = (heroId: string): number | null => {
+    for (let i = 0; i < player.unlockedSquads; i++) {
+      if (player.squads[i]?.heroIds.includes(heroId)) return i;
+    }
+    return null;
+  };
 
   const handleRecruitHero = (heroId: string) => {
     const t = HERO_TEMPLATES[heroId];
@@ -69,28 +86,79 @@ export function App() {
       showToast('金幣不足，先去接委託賺取賞金吧！');
       return;
     }
-    setPlayer((prev) => ({
-      ...prev,
-      gold: prev.gold - t.recruitCost,
-      heroes: [...prev.heroes, { id: heroId, level: 1, exp: 0, deployed: true }],
-    }));
+    setPlayer((prev) => {
+      // Auto-assign to first unlocked squad with hero slot & unit room
+      const nextSquads = prev.squads.map((sq) => ({ ...sq, heroIds: [...sq.heroIds] }));
+      let assigned = false;
+      for (let i = 0; i < prev.unlockedSquads; i++) {
+        const sq = nextSquads[i];
+        if (sq.heroIds.length < MAX_HEROES_PER_SQUAD) {
+          sq.heroIds.push(heroId);
+          // Trim 1 soldier if squad was full
+          if (sq.heroIds.length + sq.soldierCount > prev.maxUnitsPerSquad && sq.soldierCount > 0) {
+            sq.soldierCount -= 1;
+          }
+          assigned = true;
+          break;
+        }
+      }
+      return {
+        ...prev,
+        gold: prev.gold - t.recruitCost,
+        heroes: [...prev.heroes, { id: heroId, level: 1, exp: 0, deployed: assigned }],
+        squads: nextSquads,
+      };
+    });
     showToast(`成功招募「${t.name}」加入女神戰隊！`);
   };
 
-  const handleToggleDeploy = (heroId: string) => {
-    const deployedCount = player.heroes.filter((h) => h.deployed).length;
-    const target = player.heroes.find((h) => h.id === heroId);
-    if (!target) return;
-    if (target.deployed && deployedCount <= 1) {
-      showToast('至少必須保留一名英雄出戰！');
-      return;
-    }
-    setPlayer((prev) => ({
-      ...prev,
-      heroes: prev.heroes.map((h) =>
-        h.id === heroId ? { ...h, deployed: !h.deployed } : h
-      ),
-    }));
+  const handleAssignHeroToSquad = (heroId: string, targetSquadId: number | null) => {
+    setPlayer((prev) => {
+      const totalAssignedHeroes = prev.squads
+        .slice(0, prev.unlockedSquads)
+        .reduce((acc, s) => acc + s.heroIds.length, 0);
+      const currentSquadId = prev.squads
+        .slice(0, prev.unlockedSquads)
+        .findIndex((s) => s.heroIds.includes(heroId));
+
+      if (targetSquadId === null && currentSquadId !== -1 && totalAssignedHeroes <= 1) {
+        showToast('至少必須保留一名女英雄出戰！');
+        return prev;
+      }
+
+      if (targetSquadId !== null) {
+        const target = prev.squads[targetSquadId];
+        if (target.heroIds.length >= MAX_HEROES_PER_SQUAD && !target.heroIds.includes(heroId)) {
+          showToast(`每支小隊最多編入 ${MAX_HEROES_PER_SQUAD} 位女英雄！`);
+          return prev;
+        }
+      }
+
+      const nextSquads = prev.squads.map((sq, idx) => {
+        const filtered = sq.heroIds.filter((id) => id !== heroId);
+        if (idx === targetSquadId) {
+          const nextHeroIds = [...filtered, heroId];
+          const maxSoldiers = Math.max(0, prev.maxUnitsPerSquad - nextHeroIds.length);
+          return {
+            ...sq,
+            heroIds: nextHeroIds,
+            soldierCount: Math.min(sq.soldierCount, maxSoldiers),
+          };
+        }
+        return { ...sq, heroIds: filtered };
+      });
+
+      return {
+        ...prev,
+        squads: nextSquads,
+        heroes: prev.heroes.map((h) => ({
+          ...h,
+          deployed: nextSquads
+            .slice(0, prev.unlockedSquads)
+            .some((sq) => sq.heroIds.includes(h.id)),
+        })),
+      };
+    });
   };
 
   const handleTrainHero = (heroId: string) => {
@@ -111,50 +179,93 @@ export function App() {
     showToast(`${HERO_TEMPLATES[heroId].name} 升級至 Lv.${owned.level + 1}！`);
   };
 
-  const handleHireSoldier = (type: SoldierType, delta: 1 | -1) => {
-    const t = SOLDIER_TEMPLATES[type];
-    if (delta === 1) {
-      if (totalSoldiers >= player.maxSquadSoldiers) {
-        showToast('已達軍團兵力上限，請先擴編軍團！');
+  const handleChangeSquadSoldierType = (squadId: number, type: SoldierType) => {
+    setPlayer((prev) => ({
+      ...prev,
+      squads: prev.squads.map((sq) =>
+        sq.id === squadId ? { ...sq, soldierType: type } : sq
+      ),
+    }));
+  };
+
+  const handleAdjustSquadSoldiers = (squadId: number, delta: number) => {
+    const sq = player.squads[squadId];
+    if (!sq) return;
+    const st = SOLDIER_TEMPLATES[sq.soldierType];
+    const maxSoldiers = Math.max(0, player.maxUnitsPerSquad - sq.heroIds.length);
+
+    if (delta > 0) {
+      const canAdd = Math.min(delta, maxSoldiers - sq.soldierCount);
+      if (canAdd <= 0) {
+        showToast('此小隊已滿編，請先擴編單隊上限！');
         return;
       }
-      if (player.gold < t.hireCost) {
-        showToast('金幣不足！');
+      const totalCost = st.hireCost * canAdd;
+      if (player.gold < totalCost) {
+        showToast(`招募 ${canAdd} 名${st.name}需要 ${totalCost} 金幣！`);
         return;
       }
       setPlayer((prev) => ({
         ...prev,
-        gold: prev.gold - t.hireCost,
-        soldiers: { ...prev.soldiers, [type]: prev.soldiers[type] + 1 },
+        gold: prev.gold - totalCost,
+        squads: prev.squads.map((s) =>
+          s.id === squadId ? { ...s, soldierCount: s.soldierCount + canAdd } : s
+        ),
       }));
     } else {
-      if (player.soldiers[type] <= 0) return;
+      const canRemove = Math.min(-delta, sq.soldierCount);
+      if (canRemove <= 0) return;
+      const refund = Math.floor(st.hireCost * 0.5) * canRemove;
       setPlayer((prev) => ({
         ...prev,
-        gold: prev.gold + Math.floor(t.hireCost * 0.5),
-        soldiers: { ...prev.soldiers, [type]: prev.soldiers[type] - 1 },
+        gold: prev.gold + refund,
+        squads: prev.squads.map((s) =>
+          s.id === squadId ? { ...s, soldierCount: s.soldierCount - canRemove } : s
+        ),
       }));
     }
   };
 
-  const expandCost = 140 + (player.maxSquadSoldiers - 8) * 55;
-  const handleExpandArmy = () => {
-    if (player.gold < expandCost) {
-      showToast(`擴編需要 ${expandCost} 金幣！`);
+  const expandSquadCapCost = 160 + (player.maxUnitsPerSquad - 10) * 60;
+  const handleExpandSquadCap = () => {
+    if (player.maxUnitsPerSquad >= MAX_UNITS_PER_SQUAD) {
+      showToast(`單隊編制已達上限（${MAX_UNITS_PER_SQUAD} 人）！`);
+      return;
+    }
+    if (player.gold < expandSquadCapCost) {
+      showToast(`擴編單隊上限需要 ${expandSquadCapCost} 金幣！`);
       return;
     }
     setPlayer((prev) => ({
       ...prev,
-      gold: prev.gold - expandCost,
-      maxSquadSoldiers: prev.maxSquadSoldiers + 2,
+      gold: prev.gold - expandSquadCapCost,
+      maxUnitsPerSquad: Math.min(MAX_UNITS_PER_SQUAD, prev.maxUnitsPerSquad + 2),
     }));
-    showToast('軍團編制上限 +2！');
+    showToast('所有小隊編制上限 +2！');
+  };
+
+  const unlockSquadCost = player.unlockedSquads === 1 ? 320 : 680;
+  const handleUnlockSquad = () => {
+    if (player.unlockedSquads >= MAX_SQUADS) return;
+    if (player.gold < unlockSquadCost) {
+      showToast(`解鎖新小隊需要 ${unlockSquadCost} 金幣！`);
+      return;
+    }
+    setPlayer((prev) => ({
+      ...prev,
+      gold: prev.gold - unlockSquadCost,
+      unlockedSquads: Math.min(MAX_SQUADS, prev.unlockedSquads + 1),
+    }));
+    showToast(`成功解鎖第 ${player.unlockedSquads + 1} 支軍團小隊！`);
   };
 
   const handleBattleComplete = (result: BattleResult) => {
     setPlayer((prev) => {
+      const deployedSet = new Set(
+        prev.squads.slice(0, prev.unlockedSquads).flatMap((s) => s.heroIds)
+      );
       const updatedHeroes = prev.heroes.map((h) => {
-        if (!h.deployed) return h;
+        if (!deployedSet.has(h.id)) return h;
         let exp = h.exp + result.expEarned;
         let level = h.level;
         while (exp >= expToNextLevel(level)) {
@@ -201,7 +312,7 @@ export function App() {
           <div className="brand-badge">女</div>
           <div>
             <h1>女神傭兵團・2D 即時軍團戰記</h1>
-            <p>接受委託 → 招募美女英雄與士兵 → 即時軍團對決 → 成長壯大</p>
+            <p>3 小隊 × 20 人（最高 12 女英雄 + 48 士兵 = 60 vs 60 即時軍團對決）</p>
           </div>
         </div>
 
@@ -217,7 +328,7 @@ export function App() {
           <div className="stat-pill">
             <Users size={16} color="#38bdf8" />
             <span>
-              兵力 {totalSoldiers}/{player.maxSquadSoldiers}
+              出戰 {deployedInfo.total}/{deployedInfo.maxTotal}（英雄 {deployedInfo.heroes}/{deployedInfo.maxHeroes}）
             </span>
           </div>
           <div className="stat-pill">
@@ -275,14 +386,14 @@ export function App() {
               onClick={() => setTab('heroes')}
             >
               <Sparkles size={17} />
-              女神戰隊 & 酒館 ({player.heroes.length}/3)
+              女神戰隊 & 酒館 ({player.heroes.length}/{Object.keys(HERO_TEMPLATES).length})
             </button>
             <button
               className={`nav-tab ${tab === 'barracks' ? 'active' : ''}`}
               onClick={() => setTab('barracks')}
             >
               <Shield size={17} />
-              軍團兵營 ({totalSoldiers}/{player.maxSquadSoldiers})
+              小隊編制 & 兵營 ({player.unlockedSquads}/{MAX_SQUADS} 隊・{deployedInfo.total}/{deployedInfo.maxTotal} 人)
             </button>
           </nav>
 
@@ -292,6 +403,7 @@ export function App() {
               {QUESTS.map((q) => {
                 const isCleared = player.clearedQuests.includes(q.id);
                 const powerOk = squadPower >= q.recommendedPower;
+                const totalEnemies = q.waves.reduce((acc, w) => acc + w.count, 0);
                 return (
                   <div
                     key={q.id}
@@ -316,7 +428,7 @@ export function App() {
                             color: '#fda4af',
                           }}
                         >
-                          {q.difficulty}・推薦戰力 {q.recommendedPower}
+                          {q.difficulty}・敵軍 {totalEnemies} 人・推薦戰力 {q.recommendedPower}
                         </span>
                         {isCleared && (
                           <span
@@ -406,20 +518,47 @@ export function App() {
                 const stats = getHeroStats(t.id, level);
                 const nextExp = expToNextLevel(level);
                 const trainCost = 70 + level * 45;
+                const assignedSquadId = owned ? findHeroSquadId(t.id) : null;
 
                 return (
                   <div
                     key={t.id}
-                    className={`card ${owned?.deployed ? 'card-gold' : ''}`}
+                    className={`card ${assignedSquadId !== null ? 'card-gold' : ''}`}
                   >
                     <div className="hero-portrait-wrap">
                       <img src={t.portrait} alt={t.name} />
                       <span className="hero-overlay-badge">
                         {owned ? `Lv.${level}` : '酒館待招募'}
                       </span>
-                      {owned?.deployed && (
-                        <span className="hero-deployed-badge">出戰中</span>
+                      {assignedSquadId !== null && (
+                        <span className="hero-deployed-badge">
+                          第 {assignedSquadId + 1} 小隊
+                        </span>
                       )}
+                      {/* Chibi battle sprite preview badge */}
+                      <div
+                        title="戰場 Q 版小人預覽"
+                        style={{
+                          position: 'absolute',
+                          bottom: 10,
+                          right: 10,
+                          width: 68,
+                          height: 68,
+                          borderRadius: 12,
+                          background: 'rgba(15, 23, 42, 0.78)',
+                          border: `1px solid ${t.accentColor}`,
+                          display: 'grid',
+                          placeItems: 'center',
+                          padding: 4,
+                          backdropFilter: 'blur(4px)',
+                        }}
+                      >
+                        <img
+                          src={t.sprite}
+                          alt={`${t.name} Q版`}
+                          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                        />
+                      </div>
                     </div>
 
                     <div className="card-body">
@@ -508,12 +647,31 @@ export function App() {
                               <ArrowUpCircle size={15} />
                               訓練 ({trainCost}G)
                             </button>
-                            <button
-                              className={`btn ${owned.deployed ? 'btn-ghost' : 'btn-emerald'}`}
-                              onClick={() => handleToggleDeploy(t.id)}
+                            <select
+                              value={assignedSquadId === null ? '' : String(assignedSquadId)}
+                              onChange={(e) =>
+                                handleAssignHeroToSquad(
+                                  t.id,
+                                  e.target.value === '' ? null : Number(e.target.value)
+                                )
+                              }
+                              style={{
+                                background: '#1e293b',
+                                color: '#f1f5f9',
+                                border: '1px solid rgba(251, 191, 36, 0.45)',
+                                borderRadius: 10,
+                                padding: '0 10px',
+                                fontWeight: 700,
+                                fontSize: 13,
+                              }}
                             >
-                              {owned.deployed ? '撤下' : '出戰'}
-                            </button>
+                              <option value="">待命中</option>
+                              {player.squads.slice(0, player.unlockedSquads).map((sq) => (
+                                <option key={sq.id} value={sq.id}>
+                                  第 {sq.id + 1} 隊
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         </>
                       ) : (
@@ -533,101 +691,214 @@ export function App() {
             </div>
           )}
 
-          {/* Tab 3: Barracks */}
+          {/* Tab 3: 3-Squad Formation & Barracks (Up to 12 Heroes + 48 Soldiers = 60 vs 60) */}
           {tab === 'barracks' && (
             <div>
               <div
                 className="card card-gold"
-                style={{ marginBottom: 16, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}
+                style={{
+                  marginBottom: 16,
+                  padding: 16,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 12,
+                }}
               >
                 <div>
                   <h3 style={{ fontSize: 17, fontWeight: 800 }}>
-                    軍團兵力編制：{totalSoldiers} / {player.maxSquadSoldiers} 人
+                    軍團總編制：{player.unlockedSquads} / {MAX_SQUADS} 支小隊・單隊上限 {player.maxUnitsPerSquad} / {MAX_UNITS_PER_SQUAD} 人（最高 60 vs 60）
                   </h3>
                   <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 2 }}>
-                    擴編軍團上限能讓你帶領更多士兵衝鋒陷陣，輕鬆壓制高難度委託。
+                    每支小隊最多可編入 <strong>{MAX_HEROES_PER_SQUAD} 位女英雄</strong>（全軍最高 12 英雄），其餘席位配置精銳士兵。
                   </p>
                 </div>
-                <button className="btn btn-primary" onClick={handleExpandArmy}>
-                  <Plus size={16} />
-                  擴編軍團上限 +2 ({expandCost} 金幣)
-                </button>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  {player.unlockedSquads < MAX_SQUADS && (
+                    <button className="btn btn-rose" onClick={handleUnlockSquad}>
+                      <Plus size={16} />
+                      解鎖第 {player.unlockedSquads + 1} 小隊 ({unlockSquadCost}G)
+                    </button>
+                  )}
+                  <button
+                    className="btn btn-primary"
+                    disabled={player.maxUnitsPerSquad >= MAX_UNITS_PER_SQUAD}
+                    onClick={handleExpandSquadCap}
+                  >
+                    <Plus size={16} />
+                    {player.maxUnitsPerSquad >= MAX_UNITS_PER_SQUAD
+                      ? '單隊已達 20 人滿編'
+                      : `單隊上限 +2 (${expandSquadCapCost}G)`}
+                  </button>
+                </div>
               </div>
 
               <div className="grid-3">
-                {(['shield', 'spear', 'archer'] as SoldierType[]).map((type) => {
-                  const t = SOLDIER_TEMPLATES[type];
-                  const count = player.soldiers[type];
+                {player.squads.map((sq) => {
+                  const unlocked = sq.id < player.unlockedSquads;
+                  const st = SOLDIER_TEMPLATES[sq.soldierType];
+                  const usedUnits = sq.heroIds.length + sq.soldierCount;
+                  const maxSoldiers = Math.max(0, player.maxUnitsPerSquad - sq.heroIds.length);
+
                   return (
-                    <div key={type} className="card">
+                    <div
+                      key={sq.id}
+                      className={`card ${unlocked ? 'card-gold' : ''}`}
+                      style={{ opacity: unlocked ? 1 : 0.6 }}
+                    >
                       <div className="card-body">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <div>
+                            <span style={{ fontSize: 12, fontWeight: 700, color: '#fbbf24' }}>
+                              {sq.lane === 'top' ? '上路戰線' : sq.lane === 'mid' ? '中路主線' : '下路側翼'}
+                            </span>
+                            <h3 style={{ fontSize: 18, fontWeight: 800 }}>{sq.name}</h3>
+                          </div>
+                          {unlocked ? (
                             <span
                               style={{
-                                fontSize: 12,
-                                fontWeight: 700,
-                                color: t.color,
+                                fontSize: 14,
+                                fontWeight: 800,
+                                color: '#fde68a',
+                                padding: '3px 10px',
+                                borderRadius: 999,
+                                background: 'rgba(245, 158, 11, 0.16)',
                               }}
                             >
-                              {t.role}
+                              {usedUnits}/{player.maxUnitsPerSquad} 人
                             </span>
-                            <h3 style={{ fontSize: 19, fontWeight: 800 }}>{t.name}</h3>
+                          ) : (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#94a3b8' }}>
+                              <Lock size={14} /> 未解鎖
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Hero Slots (4 slots per squad) */}
+                        <div>
+                          <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 6 }}>
+                            小隊女英雄席位 ({sq.heroIds.length}/{MAX_HEROES_PER_SQUAD})
                           </div>
-                          <div
-                            style={{
-                              fontSize: 22,
-                              fontWeight: 800,
-                              color: '#fde68a',
-                            }}
-                          >
-                            ×{count}
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                            {Array.from({ length: MAX_HEROES_PER_SQUAD }).map((_, slotIdx) => {
+                              const hid = sq.heroIds[slotIdx];
+                              const ht = hid ? HERO_TEMPLATES[hid] : null;
+                              return (
+                                <div
+                                  key={slotIdx}
+                                  style={{
+                                    aspectRatio: '1 / 1',
+                                    borderRadius: 10,
+                                    background: 'rgba(15, 23, 42, 0.85)',
+                                    border: ht
+                                      ? `1px solid ${ht.accentColor}`
+                                      : '1px dashed rgba(148, 163, 184, 0.3)',
+                                    display: 'grid',
+                                    placeItems: 'center',
+                                    padding: 4,
+                                    position: 'relative',
+                                  }}
+                                  title={ht ? `${ht.name}（點擊移出小隊）` : '空英雄席位'}
+                                  onClick={() => {
+                                    if (unlocked && hid) handleAssignHeroToSquad(hid, null);
+                                  }}
+                                >
+                                  {ht ? (
+                                    <img
+                                      src={ht.sprite}
+                                      alt={ht.name}
+                                      style={{ width: '100%', height: '100%', objectFit: 'contain', cursor: 'pointer' }}
+                                    />
+                                  ) : (
+                                    <span style={{ fontSize: 11, color: '#64748b' }}>空位</span>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
 
+                        {/* Soldier Type Selector + Chibi Preview */}
                         <div
                           style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(3, 1fr)',
-                            gap: 6,
-                            padding: 9,
-                            borderRadius: 10,
-                            background: 'rgba(15, 23, 42, 0.75)',
-                            fontSize: 12,
-                            textAlign: 'center',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 10,
+                            padding: 10,
+                            borderRadius: 12,
+                            background: 'rgba(15, 23, 42, 0.78)',
                           }}
                         >
-                          <div>
-                            <div style={{ color: '#94a3b8' }}>生命</div>
-                            <div style={{ fontWeight: 800 }}>{t.hp}</div>
-                          </div>
-                          <div>
-                            <div style={{ color: '#94a3b8' }}>攻擊</div>
-                            <div style={{ fontWeight: 800 }}>{t.atk}</div>
-                          </div>
-                          <div>
-                            <div style={{ color: '#94a3b8' }}>射程</div>
-                            <div style={{ fontWeight: 800 }}>{t.attackRange}</div>
+                          <img
+                            src={st.sprite}
+                            alt={st.name}
+                            style={{ width: 58, height: 58, objectFit: 'contain' }}
+                          />
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontSize: 12, color: st.color, fontWeight: 700 }}>
+                              配屬兵種（{st.role}）
+                            </div>
+                            <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+                              {(['shield', 'spear', 'archer'] as SoldierType[]).map((type) => (
+                                <button
+                                  key={type}
+                                  disabled={!unlocked}
+                                  onClick={() => handleChangeSquadSoldierType(sq.id, type)}
+                                  style={{
+                                    flex: 1,
+                                    padding: '4px 6px',
+                                    borderRadius: 6,
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    background:
+                                      sq.soldierType === type
+                                        ? SOLDIER_TEMPLATES[type].color
+                                        : 'rgba(30, 41, 59, 0.9)',
+                                    color: sq.soldierType === type ? '#0f172a' : '#cbd5e1',
+                                  }}
+                                >
+                                  {type === 'shield' ? '盾兵' : type === 'spear' ? '槍兵' : '弓兵'}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+                        {/* Soldier Hire Controls */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                          <span style={{ color: '#94a3b8' }}>
+                            {st.name}（單價 {st.hireCost}G）
+                          </span>
+                          <span style={{ fontWeight: 800, color: '#fde68a' }}>
+                            {sq.soldierCount} / {maxSoldiers} 名
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
                           <button
                             className="btn btn-ghost"
-                            disabled={count <= 0}
-                            onClick={() => handleHireSoldier(type, -1)}
+                            disabled={!unlocked || sq.soldierCount <= 0}
+                            onClick={() => handleAdjustSquadSoldiers(sq.id, -1)}
+                            style={{ padding: '8px 10px', fontSize: 13 }}
                           >
-                            <Minus size={15} />
-                            遣散 (+{Math.floor(t.hireCost * 0.5)}G)
+                            <Minus size={14} /> 1
                           </button>
                           <button
                             className="btn btn-emerald"
-                            style={{ flex: 1 }}
-                            disabled={totalSoldiers >= player.maxSquadSoldiers}
-                            onClick={() => handleHireSoldier(type, 1)}
+                            style={{ flex: 1, padding: '8px 10px', fontSize: 13 }}
+                            disabled={!unlocked || sq.soldierCount >= maxSoldiers}
+                            onClick={() => handleAdjustSquadSoldiers(sq.id, 1)}
                           >
-                            <Plus size={15} />
-                            招募 ({t.hireCost}G)
+                            <Plus size={14} /> 招 1 名
+                          </button>
+                          <button
+                            className="btn btn-primary"
+                            style={{ padding: '8px 10px', fontSize: 13 }}
+                            disabled={!unlocked || sq.soldierCount >= maxSoldiers}
+                            onClick={() => handleAdjustSquadSoldiers(sq.id, 5)}
+                          >
+                            +5
                           </button>
                         </div>
                       </div>
