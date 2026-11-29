@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <linearGradient id="cloak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#be123c"/>
+    </linearGradient>
+    <linearGradient id="armor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <!-- Shadow -->
+  <ellipse cx="64" cy="115" rx="30" ry="7" fill="rgba(0,0,0,0.4)"/>
+  <!-- Flowing crimson cape -->
+  <path d="M40 62 C26 78, 22 98, 28 106 L52 100 L48 64 Z" fill="url(#cloak)" stroke="#881337" stroke-width="2"/>
+  <!-- Legs -->
+  <rect x="48" y="92" width="11" height="20" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+  <rect x="66" y="92" width="11" height="20" rx="4" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+  <!-- Torso armor -->
+  <rect x="43" y="58" width="38" height="38" rx="10" fill="url(#armor)" stroke="#0f172a" stroke-width="2.5"/>
+  <path d="M48 66 L62 76 L76 66" fill="none" stroke="#f43f5e" stroke-width="3" stroke-linecap="round"/>
+  <!-- Shoulder pauldrons -->
+  <ellipse cx="42" cy="64" rx="9" ry="7" fill="#64748b" stroke="#0f172a" stroke-width="2"/>
+  <ellipse cx="82" cy="64" rx="9" ry="7" fill="#64748b" stroke="#0f172a" stroke-width="2"/>
+  <!-- Helmet & Chibi Head -->
+  <circle cx="62" cy="39" r="21" fill="#fde68a" stroke="#0f172a" stroke-width="2.5"/>
+  <path d="M40 37 C40 18, 84 18, 84 37 L80 42 L44 42 Z" fill="#334155" stroke="#0f172a" stroke-width="2.5"/>
+  <!-- Crimson plume -->
+  <path d="M60 18 C52 6, 36 10, 32 22 C44 20, 52 22, 60 22 Z" fill="#f43f5e" stroke="#881337" stroke-width="2"/>
+  <!-- Determined eyes -->
+  <rect x="52" y="42" width="5" height="6" rx="2" fill="#0f172a"/>
+  <rect x="68" y="42" width="5" height="6" rx="2" fill="#0f172a"/>
+  <!-- Heavy Greatsword -->
+  <g transform="translate(82,66) rotate(-32)">
+    <rect x="-4" y="10" width="8" height="16" rx="2" fill="#78350f" stroke="#0f172a" stroke-width="2"/>
+    <rect x="-12" y="6" width="24" height="6" rx="2" fill="#fbbf24" stroke="#0f172a" stroke-width="2"/>
+    <path d="M-7 6 L-6 -42 L0 -54 L6 -42 L7 6 Z" fill="url(#blade)" stroke="#0f172a" stroke-width="2"/>
+    <line x1="0" y1="2" x2="0" y2="-40" stroke="#ffffff" stroke-width="1.5" opacity="0.8"/>
+  </g>
+</svg>

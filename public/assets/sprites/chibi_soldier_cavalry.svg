@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="warhorse" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <linearGradient id="purpleBarding" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#4c1d95"/>
+    </linearGradient>
+    <linearGradient id="helmMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Horse Tail -->
+  <path d="M26 92 C12 94, 10 112, 18 124 C24 116, 28 106, 32 96 Z" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+
+  <!-- Galloping Legs -->
+  <path d="M38 112 L24 137 L33 140 L48 114 Z" fill="#64748b" stroke="#0f172a" stroke-width="2"/>
+  <path d="M56 114 L50 142 L59 142 L66 114 Z" fill="#94a3b8" stroke="#0f172a" stroke-width="2"/>
+  <path d="M90 112 L108 134 L116 129 L99 108 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="2"/>
+  <path d="M84 114 L94 141 L103 139 L94 112 Z" fill="#94a3b8" stroke="#0f172a" stroke-width="2"/>
+
+  <!-- Armored Warhorse -->
+  <rect x="30" y="82" width="72" height="35" rx="16" fill="url(#warhorse)" stroke="#0f172a" stroke-width="2.5"/>
+  <path d="M34 86 L96 86 L91 112 L39 112 Z" fill="url(#purpleBarding)" stroke="#fbbf24" stroke-width="2"/>
+  <path d="M88 92 L106 58 L131 68 L123 82 L105 80 L98 102 Z" fill="url(#warhorse)" stroke="#0f172a" stroke-width="2.5"/>
+  <path d="M104 58 L123 63 L119 73 L100 68 Z" fill="#fbbf24" stroke="#78350f" stroke-width="1.8"/>
+
+  <!-- Rider Heavy Plate -->
+  <rect x="52" y="54" width="30" height="32" rx="9" fill="#3b0764" stroke="#0f172a" stroke-width="2.2"/>
+  <ellipse cx="52" cy="60" rx="8" ry="6" fill="url(#helmMetal)" stroke="#0f172a" stroke-width="1.8"/>
+  <ellipse cx="82" cy="60" rx="8" ry="6" fill="url(#helmMetal)" stroke="#0f172a" stroke-width="1.8"/>
+
+  <!-- Closed Visor Knight Helmet + Purple Plume -->
+  <path d="M66 18 C52 6, 34 12, 28 24 C42 22, 54 24, 66 24 Z" fill="#c084fc" stroke="#581c87" stroke-width="2"/>
+  <circle cx="68" cy="37" r="18" fill="url(#helmMetal)" stroke="#0f172a" stroke-width="2.5"/>
+  <path d="M54 36 L83 36 L79 43 L58 43 Z" fill="#0f172a"/>
+  <line x1="62" y1="45" x2="62" y2="51" stroke="#0f172a" stroke-width="2"/>
+  <line x1="68" y1="45" x2="68" y2="52" stroke="#0f172a" stroke-width="2"/>
+  <line x1="74" y1="45" x2="74" y2="51" stroke="#0f172a" stroke-width="2"/>
+
+  <!-- Couched Heavy Lance -->
+  <line x1="38" y1="69" x2="144" y2="62" stroke="#fbbf24" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M114 64 L96 76 L102 64 Z" fill="#c084fc"/>
+  <polygon points="154,61 134,54 136,69" fill="#f8fafc" stroke="#0f172a" stroke-width="1.8"/>
+</svg>

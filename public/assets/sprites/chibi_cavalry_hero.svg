@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="horseCoat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="65%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="royalBarding" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="silverHair" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#bae6fd"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Flowing Horse Tail -->
+  <path d="M28 92 C10 92, 6 112, 14 126 C22 118, 28 106, 32 96 Z" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+
+  <!-- Galloping Horse Legs -->
+  <path d="M38 112 L22 138 L31 141 L48 114 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="2"/>
+  <path d="M56 114 L48 143 L57 143 L66 114 Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/>
+  <path d="M90 112 L110 135 L118 130 L100 108 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+  <path d="M84 114 L94 142 L103 140 L94 112 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="2"/>
+
+  <!-- White Charger Body & Royal Blue-Gold Barding -->
+  <rect x="30" y="82" width="72" height="35" rx="16" fill="url(#horseCoat)" stroke="#0f172a" stroke-width="2.5"/>
+  <path d="M35 87 L96 87 L91 112 L40 112 Z" fill="url(#royalBarding)" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="65,92 73,99 65,106 57,99" fill="#fef08a"/>
+
+  <!-- Horse Neck, Head & Winged Chamfron -->
+  <path d="M88 92 L106 58 L132 68 L124 82 L106 80 L98 102 Z" fill="url(#horseCoat)" stroke="#0f172a" stroke-width="2.5"/>
+  <path d="M104 58 L124 63 L120 73 L100 68 Z" fill="#38bdf8" stroke="#fbbf24" stroke-width="1.8"/>
+
+  <!-- Flying Silver Ponytail -->
+  <path d="M56 32 C34 26, 20 42, 24 62 C34 56, 44 48, 56 44 Z" fill="url(#silverHair)" stroke="#475569" stroke-width="2"/>
+
+  <!-- Rider Royal Armor & Cape -->
+  <path d="M46 66 L30 88 L56 88 L64 68 Z" fill="#0284c7" stroke="#0f172a" stroke-width="2"/>
+  <rect x="52" y="54" width="30" height="32" rx="9" fill="#e0f2fe" stroke="#0f172a" stroke-width="2.2"/>
+  <path d="M55 62 L67 72 L79 62" fill="none" stroke="#0284c7" stroke-width="3"/>
+  <ellipse cx="52" cy="60" rx="8" ry="6" fill="#38bdf8" stroke="#fbbf24" stroke-width="1.8"/>
+  <ellipse cx="82" cy="60" rx="8" ry="6" fill="#38bdf8" stroke="#fbbf24" stroke-width="1.8"/>
+
+  <!-- Chibi Head & Sapphire Eyes -->
+  <circle cx="68" cy="36" r="19" fill="#fff1e6" stroke="#0f172a" stroke-width="2.2"/>
+  <path d="M48 34 C48 16, 88 16, 88 34 L82 28 L72 34 L62 28 L52 36 Z" fill="url(#silverHair)" stroke="#475569" stroke-width="1.8"/>
+  <path d="M58 17 L68 10 L78 17 Z" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/>
+  <circle cx="62" cy="40" r="3" fill="#0284c7"/>
+  <circle cx="75" cy="40" r="3" fill="#0284c7"/>
+  <circle cx="63" cy="39" r="1" fill="#ffffff"/>
+  <circle cx="76" cy="39" r="1" fill="#ffffff"/>
+
+  <!-- Silver-Winged Knight Lance -->
+  <line x1="38" y1="69" x2="146" y2="62" stroke="#fbbf24" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M118 64 L98 76 L104 64 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1"/>
+  <polygon points="156,61 134,53 136,70" fill="#f8fafc" stroke="#0284c7" stroke-width="1.8"/>
+</svg>

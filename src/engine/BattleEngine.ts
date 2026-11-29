@@ -6,166 +6,123 @@ import {
   getSoldierStats,
   getTerritoryPerBattleIncome,
 } from '../data/gameData';
-import { BattleResult, HeroClass, PlayerState, Quest, SoldierType, SquadLane } from '../types/game';
+import {
+  BattleResult,
+  BattleUnitStatSummary,
+  PlayerState,
+  Quest,
+  SquadBattlePlan,
+  SquadOrderStance,
+} from '../types/game';
+import { BattleAudio } from './BattleAudio';
+import { getRadarRect, renderBattleScene } from './BattleRenderer';
+import {
+  BattlePhase,
+  BattleUnit,
+  ControlPointState,
+  CorpseRemnant,
+  DeflectedArrow,
+  EngineSnapshot,
+  FloatingText,
+  GroundArrow,
+  HeroHudInfo,
+  MeteorVfx,
+  Particle,
+  Projectile,
+  ScorchMark,
+  Shockwave,
+  SkillCutIn,
+  SlashVfx,
+  SquadHudInfo,
+  StatMap,
+} from './BattleTypes';
 
-export interface BattleUnit {
-  uid: string;
-  team: 'ally' | 'enemy';
-  name: string;
-  isHero: boolean;
-  isBoss?: boolean;
-  heroId?: string;
-  heroClass?: HeroClass;
-  soldierType?: SoldierType;
-  squadId?: number;
-  sprite: string;
-  sheet: string;
-  animState: 'idle' | 'walk' | 'attack';
-  animTime: number;
-  dustTimer: number;
-  x: number;
-  y: number;
-  hp: number;
-  maxHp: number;
-  atk: number;
-  def: number;
-  attackRange: number;
-  moveSpeed: number;
-  attackCooldown: number;
-  attackTimer: number;
-  skillCooldown: number;
-  skillTimer: number;
-  color: string;
-  walkPhase: number;
-  hitFlash: number;
-  attackAnim: number;
-  deathTimer: number; // > 0 when dying
-  dead: boolean;
-  facing: 1 | -1;
-}
+const GRAVITY = 520;
+const BASE_BATTLE_PACE = 0.68;
 
-interface Projectile {
-  x: number;
-  y: number;
-  tx: number;
-  ty: number;
-  speed: number;
-  team: 'ally' | 'enemy';
-  damage: number;
-  kind: 'arrow' | 'fireball' | 'wind_arrow' | 'shadow_bolt';
-  color: string;
-  aoeRadius?: number;
-  alive: boolean;
-}
-
-interface FloatingText {
-  x: number;
-  y: number;
-  text: string;
-  color: string;
-  life: number;
-  maxLife: number;
-  big?: boolean;
-}
-
-interface Shockwave {
-  x: number;
-  y: number;
-  radius: number;
-  maxRadius: number;
-  color: string;
-  life: number;
-  maxLife: number;
-}
-
-interface SlashVfx {
-  x: number;
-  y: number;
-  facing: 1 | -1;
-  color: string;
-  radius: number;
-  life: number;
-  maxLife: number;
-}
-
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: string;
-  life: number;
-  maxLife: number;
-  kind: 'dust' | 'spark';
-}
-
-function spriteToRig(spritePath: string): string {
-  const filename = spritePath.split('/').pop() || '';
-  return `/assets/rigs/rig_${filename}?v=41`;
-}
-
-export interface HeroHudInfo {
-  heroId: string;
-  name: string;
-  portrait: string;
-  hp: number;
-  maxHp: number;
-  skillProgress: number; // 0..1
-  skillReady: boolean;
-  skillName: string;
-  alive: boolean;
-}
-
-export interface SkillCutIn {
-  heroName: string;
-  skillName: string;
-  portrait: string;
-  color: string;
-  timer: number;
-}
-
-const LANE_CENTER_Y: Record<SquadLane, number> = {
-  top: 255,
-  mid: 335,
-  bot: 415,
+const STANCE_DEFAULT_BY_SOLDIER: Record<string, SquadOrderStance> = {
+  shield: 'hold',
+  spear: 'assault',
+  sword: 'assault',
+  cavalry: 'flank',
+  archer: 'volley',
 };
 
 export class BattleEngine {
-  readonly viewWidth = 1040;
-  readonly viewHeight = 500;
+  readonly viewWidth = 1080;
+  readonly viewHeight = 600;
   readonly worldWidth = 1800;
-  readonly groundTop = 195;
-  readonly groundBottom = 468;
+  readonly worldHeight = 1040;
 
-  cameraX = 380;
+  readonly deployMinX = 105;
+  readonly deployMaxX = 445;
+  readonly deployMinY = 135;
+  readonly deployMaxY = 905;
+
+  phase: BattlePhase = 'planning';
+  autoCamera = true;
+  speedMultiplier: 0.5 | 1 | 2 = 0.5;
+  elapsedSec = 0;
+  totalDamageDealt = 0;
+  finished = false;
+  result: BattleResult | null = null;
+
+  // Camera state (world center + zoom)
+  camCenterX = 900;
+  camCenterY = 520;
+  cameraZoom = 0.57;
+  shakeIntensity = 0;
+  shakeX = 0;
+  shakeY = 0;
+  hitstopTimer = 0;
 
   units: BattleUnit[] = [];
+  controlPoints: ControlPointState[] = [];
+  plans: Record<number, SquadBattlePlan> = {};
+  selectedSquadId: number | null = null;
+
   projectiles: Projectile[] = [];
+  deflectedArrows: DeflectedArrow[] = [];
+  groundArrows: GroundArrow[] = [];
+  corpses: CorpseRemnant[] = [];
+  scorchMarks: ScorchMark[] = [];
+  meteors: MeteorVfx[] = [];
   texts: FloatingText[] = [];
   shockwaves: Shockwave[] = [];
   slashes: SlashVfx[] = [];
   particles: Particle[] = [];
   cutIn: SkillCutIn | null = null;
 
+  allyMorale = 50;
+  enemyMorale = 50;
+  bannerMessage: string | null = null;
+  private bannerTimer = 0;
+
+  outroVictory: boolean | null = null;
+  private outroTimer = 0;
+  private readonly outroDuration = 2.6;
+  private cheerTickTimer = 0;
+
   quest: Quest;
-  autoSkill = true;
-  speedMultiplier = 1;
-  elapsedSec = 0;
-  totalDamageDealt = 0;
-  finished = false;
-  result: BattleResult | null = null;
+  audio = new BattleAudio();
 
   private playerState: PlayerState;
   private imageCache: Record<string, HTMLImageElement> = {};
   private uidCounter = 0;
+  private statMap: StatMap = {};
+  private draggingSquadId: number | null = null;
+  private moraleTickTimer = 0;
 
   constructor(player: PlayerState, quest: Quest) {
     this.playerState = player;
     this.quest = quest;
-    this.spawnAllies(player);
+
+    this.initControlPoints(quest);
+    this.initAllyPlansAndUnits(player);
     this.spawnEnemies(quest);
-    this.cameraX = this.computeTargetCameraX();
+
+    const activeIds = Object.keys(this.plans).map(Number);
+    this.selectedSquadId = activeIds.length > 0 ? activeIds[0] : null;
   }
 
   private nextId(prefix: string): string {
@@ -173,43 +130,125 @@ export class BattleEngine {
     return `${prefix}_${this.uidCounter}`;
   }
 
-  private loadImage(src: string): HTMLImageElement {
+  private loadImage = (src: string): HTMLImageElement => {
     if (!this.imageCache[src]) {
       const img = new Image();
       img.src = src;
       this.imageCache[src] = img;
     }
     return this.imageCache[src];
+  };
+
+  private clampWorldX(x: number): number {
+    return Math.max(70, Math.min(this.worldWidth - 70, x));
   }
 
-  private clampY(y: number): number {
-    return Math.min(this.groundBottom - 14, Math.max(this.groundTop + 18, y));
+  private clampWorldY(y: number): number {
+    return Math.max(90, Math.min(this.worldHeight - 90, y));
   }
 
-  private spawnAllies(player: PlayerState) {
+  private showBanner(msg: string, duration = 2.6) {
+    this.bannerMessage = msg;
+    this.bannerTimer = duration;
+  }
+
+  private ensureStat(
+    statKey: string,
+    name: string,
+    isHero: boolean,
+    color: string,
+    portrait?: string
+  ) {
+    if (!this.statMap[statKey]) {
+      this.statMap[statKey] = {
+        id: statKey,
+        name,
+        isHero,
+        portrait,
+        color,
+        damageDealt: 0,
+        damageTaken: 0,
+        damageBlocked: 0,
+        kills: 0,
+        chargesLanded: 0,
+      };
+    }
+  }
+
+  private initControlPoints(quest: Quest) {
+    this.controlPoints = quest.controlPoints.map((cp) => ({
+      id: cp.id,
+      name: cp.name,
+      type: cp.type,
+      x: cp.x,
+      y: cp.y,
+      radius: cp.radius,
+      owner: cp.initialOwner,
+      captureProgress: cp.initialOwner === 'ally' ? 100 : cp.initialOwner === 'enemy' ? -100 : 0,
+      effectDesc: cp.effectDesc,
+      fireTimer: 1.5,
+      healTimer: 1.0,
+      pulseTime: 0,
+    }));
+  }
+
+  private spriteToRig(spritePath: string): string {
+    if (spritePath.endsWith('.svg')) return spritePath;
+    const filename = spritePath.split('/').pop() || '';
+    return `/assets/rigs/rig_${filename}?v=41`;
+  }
+
+  private initAllyPlansAndUnits(player: PlayerState) {
     const activeSquads = getActiveSquads(player);
+    const sortedCps = [...this.controlPoints].sort((a, b) => a.y - b.y);
 
-    activeSquads.forEach((squad) => {
-      const laneY = LANE_CENTER_Y[squad.lane];
+    activeSquads.forEach((squad, idx) => {
+      const laneY =
+        squad.lane === 'top' ? 235 : squad.lane === 'bot' ? 805 : 520;
+      const defaultSpawnX = squad.soldierType === 'archer' ? 210 : 335;
+      const defaultStance = STANCE_DEFAULT_BY_SOLDIER[squad.soldierType] ?? 'assault';
 
-      // Spawn up to 4 heroes in this squad
+      let targetCp = sortedCps[Math.min(idx, sortedCps.length - 1)] || null;
+      if (squad.lane === 'top' && sortedCps.length > 0) targetCp = sortedCps[0];
+      else if (squad.lane === 'bot' && sortedCps.length > 0) targetCp = sortedCps[sortedCps.length - 1];
+      else if (squad.lane === 'mid') {
+        targetCp =
+          this.controlPoints.find((c) => c.type === 'banner') ||
+          sortedCps[Math.floor(sortedCps.length / 2)] ||
+          null;
+      }
+
+      const plan: SquadBattlePlan = {
+        squadId: squad.id,
+        spawnX: defaultSpawnX,
+        spawnY: laneY,
+        waypoints: [],
+        targetPointId: targetCp ? targetCp.id : null,
+        stance: defaultStance,
+      };
+      if (plan.stance === 'flank' && targetCp) {
+        plan.waypoints = this.computeAutoFlankWaypoints(plan.spawnX, plan.spawnY, targetCp);
+      }
+      this.plans[squad.id] = plan;
+
+      // Spawn heroes
       squad.heroIds.forEach((heroId, hIdx) => {
         const owned = player.heroes.find((h) => h.id === heroId);
         const t = HERO_TEMPLATES[heroId];
         if (!t) return;
         const level = owned ? owned.level : 1;
         const stats = getHeroStats(heroId, level, player);
-        const sheet = spriteToRig(t.sprite);
+        const sheet = this.spriteToRig(t.sprite);
         this.loadImage(t.portrait);
         this.loadImage(t.sprite);
         this.loadImage(sheet);
 
-        const isFront = t.heroClass === 'vanguard';
-        const baseX = isFront ? 380 : 240;
-        const offsetY = (hIdx - (squad.heroIds.length - 1) / 2) * 28;
+        const statKey = `hero_${heroId}`;
+        this.ensureStat(statKey, t.name, true, t.accentColor, t.portrait);
 
         this.units.push({
           uid: this.nextId('ally_hero'),
+          statKey,
           team: 'ally',
           name: t.name,
           isHero: true,
@@ -219,10 +258,16 @@ export class BattleEngine {
           sprite: t.sprite,
           sheet,
           animState: 'idle',
-          animTime: hIdx * 0.27,
+          animTime: hIdx * 0.25,
           dustTimer: 0,
-          x: baseX - (hIdx % 2) * 28,
-          y: this.clampY(laneY + offsetY),
+          x: plan.spawnX,
+          y: plan.spawnY,
+          z: 0,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          facing: 1,
+          facingAngle: 0,
           hp: stats.hp,
           maxHp: stats.hp,
           atk: stats.atk,
@@ -232,34 +277,39 @@ export class BattleEngine {
           attackCooldown: t.attackCooldown,
           attackTimer: 0.15 * hIdx,
           skillCooldown: t.skillCooldown,
-          skillTimer: t.skillCooldown * 0.45,
+          skillTimer: t.skillCooldown * 0.35,
           color: t.accentColor,
           walkPhase: hIdx * 1.1,
           hitFlash: 0,
           attackAnim: 0,
           deathTimer: 0,
           dead: false,
-          facing: 1,
+          waypointIdx: 0,
+          reachedTargetPoint: false,
+          shieldRaised: t.heroClass === 'vanguard',
+          blockRecoil: 0,
+          chargeSpeed: 0,
+          chargeCooldown: 0,
+          stunTimer: 0,
+          bossTelegraphTimer: 0,
+          bossSkillPending: false,
         });
       });
 
-      // Spawn soldiers assigned to this squad (grid formation)
+      // Spawn soldiers
       const st = SOLDIER_TEMPLATES[squad.soldierType];
       const stStats = getSoldierStats(squad.soldierType, player);
-      const stSheet = spriteToRig(st.sprite);
+      const stSheet = this.spriteToRig(st.sprite);
       this.loadImage(st.sprite);
       this.loadImage(stSheet);
-      const isFrontSoldier = squad.soldierType !== 'archer';
-      const cols = 4;
-      for (let i = 0; i < squad.soldierCount; i++) {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const baseX = isFrontSoldier ? 355 : 195;
-        const x = baseX - row * 34 + (col % 2) * 10;
-        const y = this.clampY(laneY - 36 + col * 24 + (row % 2) * 6);
 
+      const statKey = `sol_${squad.soldierType}`;
+      this.ensureStat(statKey, st.name, false, st.color, st.sprite);
+
+      for (let i = 0; i < squad.soldierCount; i++) {
         this.units.push({
           uid: this.nextId('ally_sol'),
+          statKey,
           team: 'ally',
           name: st.name,
           isHero: false,
@@ -269,9 +319,15 @@ export class BattleEngine {
           sheet: stSheet,
           animState: 'idle',
           animTime: Math.random() * 1.2,
-          dustTimer: Math.random() * 0.25,
-          x,
-          y,
+          dustTimer: Math.random() * 0.2,
+          x: plan.spawnX,
+          y: plan.spawnY,
+          z: 0,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          facing: 1,
+          facingAngle: 0,
           hp: stStats.hp,
           maxHp: stStats.hp,
           atk: stStats.atk,
@@ -279,7 +335,7 @@ export class BattleEngine {
           attackRange: st.attackRange,
           moveSpeed: st.moveSpeed,
           attackCooldown: st.attackCooldown,
-          attackTimer: Math.random() * 0.45,
+          attackTimer: Math.random() * 0.25,
           skillCooldown: 0,
           skillTimer: 0,
           color: st.color,
@@ -288,15 +344,74 @@ export class BattleEngine {
           attackAnim: 0,
           deathTimer: 0,
           dead: false,
-          facing: 1,
+          waypointIdx: 0,
+          reachedTargetPoint: false,
+          shieldRaised: squad.soldierType === 'shield',
+          blockRecoil: 0,
+          chargeSpeed: 0,
+          chargeCooldown: 0,
+          stunTimer: 0,
+          bossTelegraphTimer: 0,
+          bossSkillPending: false,
         });
       }
+
+      this.rebuildSquadFormation(squad.id);
     });
   }
 
+  private isCavalryUnit(u: BattleUnit): boolean {
+    return u.soldierType === 'cavalry' || u.heroClass === 'cavalry';
+  }
+
+  private rebuildSquadFormation(squadId: number) {
+    const plan = this.plans[squadId];
+    if (!plan) return;
+
+    const squadUnits = this.units.filter((u) => u.team === 'ally' && u.squadId === squadId);
+    const heroes = squadUnits.filter((u) => u.isHero);
+    const soldiers = squadUnits.filter((u) => !u.isHero);
+
+    heroes.forEach((h, idx) => {
+      const offsetY = (idx - (heroes.length - 1) / 2) * 38;
+      const isFront = h.heroClass === 'vanguard' || h.heroClass === 'cavalry';
+      h.x = this.clampWorldX(plan.spawnX + (isFront ? 28 : -16));
+      h.y = this.clampWorldY(plan.spawnY + offsetY);
+      h.facing = 1;
+      h.facingAngle = 0;
+    });
+
+    const cols = 4;
+    const isRanged = soldiers[0]?.soldierType === 'archer';
+    soldiers.forEach((s, i) => {
+      const row = Math.floor(i / cols);
+      const col = i % cols;
+      const spacingY = s.soldierType === 'cavalry' ? 42 : 34;
+      const spacingX = s.soldierType === 'cavalry' ? 44 : 34;
+      const baseX = isRanged ? plan.spawnX - 38 : plan.spawnX + 12;
+      s.x = this.clampWorldX(baseX - row * spacingX);
+      s.y = this.clampWorldY(plan.spawnY + (col - 1.5) * spacingY);
+      s.facing = 1;
+      s.facingAngle = 0;
+    });
+  }
+
+  private computeAutoFlankWaypoints(
+    spawnX: number,
+    spawnY: number,
+    targetCp: ControlPointState
+  ): { x: number; y: number }[] {
+    const goNorth = spawnY <= 520;
+    const flankY = goNorth ? 135 : 905;
+    return [
+      { x: Math.max(spawnX + 220, 620), y: flankY },
+      { x: Math.min(1500, targetCp.x + 120), y: flankY },
+    ];
+  }
+
   private spawnEnemies(quest: Quest) {
-    const lanes: SquadLane[] = ['mid', 'top', 'bot'];
-    let idx = 0;
+    const laneYs = [520, 235, 805];
+    let laneCursor = 0;
 
     for (const wave of quest.waves) {
       const sprite =
@@ -306,28 +421,29 @@ export class BattleEngine {
           : wave.attackRange > 100
           ? '/assets/sprites/chibi_enemy_ranged.png'
           : '/assets/sprites/chibi_enemy_melee.png');
-      const sheet = spriteToRig(sprite);
+      const sheet = this.spriteToRig(sprite);
       this.loadImage(sprite);
       this.loadImage(sheet);
 
       const isRanged = wave.attackRange > 100;
       for (let i = 0; i < wave.count; i++) {
-        const lane = lanes[idx % lanes.length];
-        const laneY = LANE_CENTER_Y[lane];
+        const baseLaneY = wave.isBoss ? 520 : laneYs[laneCursor % laneYs.length];
         const row = Math.floor(i / 4);
         const col = i % 4;
-        const baseX = wave.isBoss ? 1480 : isRanged ? 1520 : 1380;
-        const x = Math.min(this.worldWidth - 60, baseX + row * 34 + (col % 2) * 10);
-        const y = this.clampY(laneY - 36 + col * 24 + (row % 2) * 6);
+        const baseX = wave.isBoss ? 1560 : isRanged ? 1590 : 1430;
+        const x = this.clampWorldX(baseX + row * 38 + (col % 2) * 10);
+        const y = this.clampWorldY(baseLaneY + (col - 1.5) * 34);
 
         this.units.push({
           uid: this.nextId('enemy'),
+          statKey: `enemy_${wave.unitName}`,
           team: 'enemy',
           name: wave.unitName,
           isHero: Boolean(wave.isBoss),
           isBoss: wave.isBoss,
           heroClass: wave.heroClass,
           soldierType: wave.soldierType,
+          squadId: 100 + (laneCursor % laneYs.length),
           sprite,
           sheet,
           animState: 'idle',
@@ -335,232 +451,253 @@ export class BattleEngine {
           dustTimer: Math.random() * 0.25,
           x,
           y,
+          z: 0,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          facing: -1,
+          facingAngle: Math.PI,
           hp: wave.hp,
           maxHp: wave.hp,
           atk: wave.atk,
           def: wave.def,
           attackRange: wave.attackRange,
           moveSpeed: wave.moveSpeed,
-          attackCooldown: isRanged ? 1.25 : 1.05,
-          attackTimer: Math.random() * 0.5,
-          skillCooldown: wave.isBoss ? 8 : 0,
-          skillTimer: wave.isBoss ? 4 : 0,
+          attackCooldown: isRanged ? 1.25 : wave.soldierType === 'sword' ? 0.85 : 1.08,
+          attackTimer: Math.random() * 0.45,
+          skillCooldown: wave.isBoss ? 8.5 : 0,
+          skillTimer: wave.isBoss ? 4.0 : 0,
           color: wave.color,
           walkPhase: Math.random() * Math.PI * 2,
           hitFlash: 0,
           attackAnim: 0,
           deathTimer: 0,
           dead: false,
-          facing: -1,
+          waypointIdx: 0,
+          reachedTargetPoint: false,
+          shieldRaised: wave.soldierType === 'shield',
+          blockRecoil: 0,
+          chargeSpeed: 0,
+          chargeCooldown: 0,
+          stunTimer: 0,
+          bossTelegraphTimer: 0,
+          bossSkillPending: false,
         });
-        idx += 1;
+        laneCursor += 1;
       }
     }
   }
 
-  triggerHeroSkill(heroId: string): boolean {
-    const hero = this.units.find(
-      (u) => u.team === 'ally' && u.isHero && u.heroId === heroId && u.hp > 0
-    );
-    if (!hero || hero.skillTimer < hero.skillCooldown) return false;
-    this.castHeroSkill(hero);
-    return true;
-  }
+  // ===== Planning & Camera API =====
 
-  triggerAllReadySkills(): number {
-    let count = 0;
-    for (const u of this.units) {
-      if (u.team === 'ally' && u.isHero && u.hp > 0 && u.skillTimer >= u.skillCooldown) {
-        this.castHeroSkill(u);
-        count += 1;
-      }
-    }
-    return count;
-  }
-
-  private castHeroSkill(hero: BattleUnit) {
-    if (!hero.heroId) return;
-    const t = HERO_TEMPLATES[hero.heroId];
-    hero.skillTimer = 0;
-    hero.attackAnim = 0.45;
-
-    this.cutIn = {
-      heroName: t.name,
-      skillName: t.skillName,
-      portrait: t.portrait,
-      color: t.accentColor,
-      timer: 1.45,
+  screenToWorld(sx: number, sy: number): { x: number; y: number } {
+    return {
+      x: (sx - this.viewWidth * 0.5) / this.cameraZoom + this.camCenterX,
+      y: (sy - this.viewHeight * 0.5) / this.cameraZoom + this.camCenterY,
     };
+  }
 
-    const enemies = this.units.filter((u) => u.team === 'enemy' && u.hp > 0);
+  panBy(dsx: number, dsy: number) {
+    this.autoCamera = false;
+    this.camCenterX = Math.max(
+      200,
+      Math.min(this.worldWidth - 200, this.camCenterX - dsx / this.cameraZoom)
+    );
+    this.camCenterY = Math.max(
+      140,
+      Math.min(this.worldHeight - 140, this.camCenterY - dsy / this.cameraZoom)
+    );
+  }
 
-    if (hero.heroId === 'valkyrie') {
-      const heal = Math.round(hero.maxHp * 0.2);
-      hero.hp = Math.min(hero.maxHp, hero.hp + heal);
-      this.texts.push({
-        x: hero.x,
-        y: hero.y - 64,
-        text: `+${heal}`,
-        color: '#4ade80',
-        life: 0.9,
-        maxLife: 0.9,
-        big: true,
-      });
-      this.shockwaves.push({
-        x: hero.x + 40,
-        y: hero.y,
-        radius: 14,
-        maxRadius: 170,
-        color: '#fb7185',
-        life: 0.45,
-        maxLife: 0.45,
-      });
+  zoomAt(deltaZoom: number, sx: number, sy: number) {
+    const before = this.screenToWorld(sx, sy);
+    this.cameraZoom = Math.max(0.52, Math.min(1.45, this.cameraZoom + deltaZoom));
+    const after = this.screenToWorld(sx, sy);
+    this.camCenterX = Math.max(
+      200,
+      Math.min(this.worldWidth - 200, this.camCenterX + (before.x - after.x))
+    );
+    this.camCenterY = Math.max(
+      140,
+      Math.min(this.worldHeight - 140, this.camCenterY + (before.y - after.y))
+    );
+    if (this.phase === 'fighting') this.autoCamera = false;
+  }
 
-      for (const e of enemies) {
-        const dist = Math.hypot(e.x - hero.x, e.y - hero.y);
-        if (dist <= 180) {
-          this.applyDamage(hero, e, hero.atk * 2.4, true);
-          e.x = Math.min(this.worldWidth - 36, e.x + 46);
-        }
-      }
-    } else if (hero.heroId === 'mage') {
-      const target = this.findNearestEnemy(hero) || enemies[0];
-      const cx = target ? target.x : hero.x + 220;
-      const cy = target ? target.y : hero.y;
-      this.shockwaves.push({
-        x: cx,
-        y: cy,
-        radius: 16,
-        maxRadius: 190,
-        color: '#f97316',
-        life: 0.55,
-        maxLife: 0.55,
-      });
-      for (const e of enemies) {
-        if (Math.hypot(e.x - cx, e.y - cy) <= 195) {
-          this.applyDamage(hero, e, hero.atk * 2.9, true);
-        }
-      }
-    } else if (hero.heroId === 'archer') {
-      const sorted = [...enemies].sort(
-        (a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y)
-      );
-      for (let i = 0; i < 5; i++) {
-        const target = sorted[i % Math.max(1, sorted.length)];
-        if (!target) break;
-        this.projectiles.push({
-          x: hero.x + 22,
-          y: hero.y - 32 + (i - 2) * 8,
-          tx: target.x,
-          ty: target.y - 24,
-          speed: 580,
-          team: 'ally',
-          damage: hero.atk * 0.72,
-          kind: 'wind_arrow',
-          color: '#34d399',
-          alive: true,
-        });
-      }
+  setAutoCamera(enabled: boolean) {
+    this.autoCamera = enabled;
+    if (enabled && this.phase === 'planning') {
+      this.camCenterX = 900;
+      this.camCenterY = 520;
+      this.cameraZoom = 0.57;
     }
   }
 
-  private findNearestEnemy(unit: BattleUnit): BattleUnit | null {
-    let best: BattleUnit | null = null;
-    let bestDist = Infinity;
-    for (const other of this.units) {
-      if (other.team === unit.team || other.hp <= 0) continue;
-      const dx = other.x - unit.x;
-      const dy = (other.y - unit.y) * 1.35; // slight lane affinity
-      const d = Math.hypot(dx, dy);
-      if (d < bestDist) {
-        bestDist = d;
-        best = other;
-      }
-    }
-    return best;
+  selectSquad(squadId: number | null) {
+    this.selectedSquadId = squadId;
   }
 
-  private applyDamage(attacker: BattleUnit, target: BattleUnit, rawDmg: number, isSkill = false) {
-    if (target.hp <= 0) return;
-    const dmg = Math.max(4, Math.round(rawDmg - target.def * 0.45));
-    target.hp = Math.max(0, target.hp - dmg);
-    target.hitFlash = 0.16;
-    if (target.hp <= 0) {
-      target.deathTimer = 0.55;
+  setSquadStance(squadId: number, stance: SquadOrderStance) {
+    if (this.phase !== 'planning') return;
+    const plan = this.plans[squadId];
+    if (!plan) return;
+    plan.stance = stance;
+    const cp = this.controlPoints.find((c) => c.id === plan.targetPointId);
+    if (stance === 'flank' && cp) {
+      plan.waypoints = this.computeAutoFlankWaypoints(plan.spawnX, plan.spawnY, cp);
+    } else if (stance !== 'flank') {
+      plan.waypoints = [];
     }
-    if (attacker.team === 'ally') {
-      this.totalDamageDealt += dmg;
-    }
-    // Hit spark burst
-    const sparkCount = isSkill ? 7 : 3;
-    for (let s = 0; s < sparkCount; s++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * 95;
-      this.particles.push({
-        x: target.x + (Math.random() - 0.5) * 14,
-        y: target.y - 26 + (Math.random() - 0.5) * 14,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 20,
-        size: isSkill ? 3.5 : 2.2,
-        color: isSkill ? '#fde047' : attacker.team === 'ally' ? '#f8fafc' : '#f87171',
-        life: 0.24 + Math.random() * 0.14,
-        maxLife: 0.38,
-        kind: 'spark',
-      });
-    }
-    this.texts.push({
-      x: target.x + (Math.random() - 0.5) * 18,
-      y: target.y - (target.isHero ? 64 : 46),
-      text: isSkill ? `-${dmg}!` : `-${dmg}`,
-      color: isSkill ? '#fde047' : attacker.team === 'ally' ? '#ffffff' : '#f87171',
-      life: 0.75,
-      maxLife: 0.75,
-      big: isSkill,
-    });
   }
 
-  private computeTargetCameraX(): number {
-    let allyFront = 0;
-    let allyCount = 0;
-    let enemyFront = this.worldWidth;
-    let enemyCount = 0;
+  assignSquadTargetPoint(squadId: number, pointId: string) {
+    if (this.phase !== 'planning') return;
+    const plan = this.plans[squadId];
+    const cp = this.controlPoints.find((c) => c.id === pointId);
+    if (!plan || !cp) return;
+    plan.targetPointId = pointId;
+    if (plan.stance === 'flank') {
+      plan.waypoints = this.computeAutoFlankWaypoints(plan.spawnX, plan.spawnY, cp);
+    }
+  }
 
-    for (const u of this.units) {
-      if (u.hp <= 0) continue;
-      if (u.team === 'ally') {
-        allyCount += 1;
-        if (u.x > allyFront) allyFront = u.x;
-      } else {
-        enemyCount += 1;
-        if (u.x < enemyFront) enemyFront = u.x;
+  clearSquadWaypoints(squadId: number) {
+    if (this.phase !== 'planning') return;
+    const plan = this.plans[squadId];
+    if (plan) plan.waypoints = [];
+  }
+
+  handleCanvasPointerDown(sx: number, sy: number): boolean {
+    const radar = getRadarRect(this.viewWidth);
+    if (sx >= radar.x && sx <= radar.x + radar.w && sy >= radar.y && sy <= radar.y + radar.h) {
+      this.autoCamera = false;
+      this.camCenterX = ((sx - radar.x) / radar.w) * this.worldWidth;
+      this.camCenterY = ((sy - radar.y) / radar.h) * this.worldHeight;
+      return true;
+    }
+
+    if (this.phase !== 'planning') return false;
+
+    const { x: wx, y: wy } = this.screenToWorld(sx, sy);
+
+    // 1. Click near any squad spawn badge / cluster
+    for (const plan of Object.values(this.plans)) {
+      if (
+        Math.hypot(wx - plan.spawnX, wy - (plan.spawnY - 40)) <= 68 ||
+        Math.hypot(wx - plan.spawnX, wy - plan.spawnY) <= 62
+      ) {
+        this.selectedSquadId = plan.squadId;
+        this.draggingSquadId = plan.squadId;
+        return true;
       }
     }
 
-    let focusX = this.worldWidth * 0.5;
-    if (allyCount > 0 && enemyCount > 0) {
-      focusX = (allyFront + enemyFront) * 0.5;
-    } else if (allyCount > 0) {
-      focusX = allyFront;
-    } else if (enemyCount > 0) {
-      focusX = enemyFront;
+    if (this.selectedSquadId === null) return false;
+    const activePlan = this.plans[this.selectedSquadId];
+    if (!activePlan) return false;
+
+    // 2. Click a Control Point -> set as targetPointId
+    for (const cp of this.controlPoints) {
+      if (Math.hypot(wx - cp.x, wy - cp.y) <= cp.radius + 20) {
+        this.assignSquadTargetPoint(this.selectedSquadId, cp.id);
+        return true;
+      }
     }
 
-    return Math.max(0, Math.min(this.worldWidth - this.viewWidth, focusX - this.viewWidth * 0.5));
+    // 3. Inside ally deployment zone -> quick relocate squad spawn
+    if (wx >= 70 && wx <= this.deployMaxX + 20 && wy >= 90 && wy <= this.worldHeight - 90) {
+      activePlan.spawnX = Math.max(this.deployMinX, Math.min(this.deployMaxX, wx));
+      activePlan.spawnY = Math.max(this.deployMinY, Math.min(this.deployMaxY, wy));
+      this.rebuildSquadFormation(activePlan.squadId);
+      this.draggingSquadId = activePlan.squadId;
+      return true;
+    }
+
+    // 4. Outside deploy zone -> add tactical waypoint
+    if (wx > this.deployMaxX + 20 && wx < this.worldWidth - 70 && wy > 90 && wy < this.worldHeight - 90) {
+      if (activePlan.waypoints.length >= 3) {
+        activePlan.waypoints.shift();
+      }
+      activePlan.waypoints.push({ x: wx, y: wy });
+      return true;
+    }
+
+    return false;
   }
+
+  handleCanvasPointerMove(sx: number, sy: number) {
+    if (this.phase !== 'planning' || this.draggingSquadId === null) return;
+    const plan = this.plans[this.draggingSquadId];
+    if (!plan) return;
+    const { x: wx, y: wy } = this.screenToWorld(sx, sy);
+    plan.spawnX = Math.max(this.deployMinX, Math.min(this.deployMaxX, wx));
+    plan.spawnY = Math.max(this.deployMinY, Math.min(this.deployMaxY, wy));
+    this.rebuildSquadFormation(plan.squadId);
+  }
+
+  handleCanvasPointerUp() {
+    this.draggingSquadId = null;
+  }
+
+  startBattle() {
+    if (this.phase !== 'planning') return;
+    this.phase = 'fighting';
+    this.draggingSquadId = null;
+    this.autoCamera = true;
+    this.audio.playHorn();
+    this.showBanner('全軍出擊！奪取戰略據點・擊潰敵陣！', 2.8);
+  }
+
+  skipOutro() {
+    if (this.phase === 'outro' && !this.finished) {
+      this.finalizeBattleResult();
+    }
+  }
+
+  // ===== Simulation Update =====
 
   update(rawDt: number) {
+    const dtReal = Math.min(0.05, rawDt);
+
+    if (this.phase === 'planning') {
+      this.elapsedSec += dtReal;
+      for (const u of this.units) {
+        u.animTime += dtReal;
+      }
+      return;
+    }
+
     if (this.finished) return;
-    const dt = Math.min(0.05, rawDt) * this.speedMultiplier;
+
+    if (this.phase === 'outro') {
+      this.updateOutro(dtReal);
+      return;
+    }
+
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dtReal);
+      this.updateCameraAndShake(dtReal);
+      return;
+    }
+
+    const dt = dtReal * BASE_BATTLE_PACE * this.speedMultiplier;
     this.elapsedSec += dt;
 
+    if (this.bannerTimer > 0) {
+      this.bannerTimer -= dtReal;
+      if (this.bannerTimer <= 0) this.bannerMessage = null;
+    }
+
     if (this.cutIn) {
-      this.cutIn.timer -= dt;
+      this.cutIn.timer -= dtReal;
       if (this.cutIn.timer <= 0) this.cutIn = null;
     }
 
-    const aliveUnits: BattleUnit[] = [];
+    this.updateControlPoints(dt);
 
-    // Update units
+    const buffState = this.computeTeamBuffs();
+    const aliveUnits = this.units.filter((u) => u.hp > 0);
+
     for (const u of this.units) {
       if (u.hp <= 0) {
         if (u.deathTimer > 0) {
@@ -569,205 +706,1313 @@ export class BattleEngine {
         }
         continue;
       }
-      aliveUnits.push(u);
 
       u.hitFlash = Math.max(0, u.hitFlash - dt);
       u.attackAnim = Math.max(0, u.attackAnim - dt);
+      u.blockRecoil = Math.max(0, u.blockRecoil - dt);
+      u.chargeCooldown = Math.max(0, u.chargeCooldown - dt);
+      u.stunTimer = Math.max(0, u.stunTimer - dt);
       u.attackTimer += dt;
       u.animTime += dt;
       u.dustTimer -= dt;
 
-      if (u.isHero && u.skillCooldown > 0) {
-        u.skillTimer = Math.min(u.skillCooldown, u.skillTimer + dt);
-        if (u.team === 'ally' && this.autoSkill && u.skillTimer >= u.skillCooldown) {
-          this.castHeroSkill(u);
-        } else if (u.team === 'enemy' && u.isBoss && u.skillTimer >= u.skillCooldown) {
-          u.skillTimer = 0;
-          u.attackAnim = 0.42;
-          this.shockwaves.push({
-            x: u.x,
-            y: u.y,
-            radius: 12,
-            maxRadius: 140,
-            color: '#ef4444',
-            life: 0.42,
-            maxLife: 0.42,
-          });
-          for (const ally of this.units) {
-            if (ally.team === 'ally' && ally.hp > 0 && Math.hypot(ally.x - u.x, ally.y - u.y) <= 145) {
-              this.applyDamage(u, ally, u.atk * 1.7, true);
+      if (u.z > 0 || Math.abs(u.vz) > 0.1 || Math.abs(u.vx) > 0.5 || Math.abs(u.vy) > 0.5) {
+        u.x = this.clampWorldX(u.x + u.vx * dt);
+        u.y = this.clampWorldY(u.y + u.vy * dt);
+        u.vx *= Math.exp(-5.5 * dt);
+        u.vy *= Math.exp(-5.5 * dt);
+
+        if (u.z > 0 || u.vz !== 0) {
+          u.vz -= GRAVITY * dt;
+          u.z += u.vz * dt;
+          if (u.z <= 0) {
+            u.z = 0;
+            u.vz = 0;
+          }
+        }
+      }
+
+      if (u.stunTimer > 0 || u.z > 4) {
+        u.animState = 'idle';
+        continue;
+      }
+
+      if (u.isBoss) {
+        if (u.bossSkillPending) {
+          u.bossTelegraphTimer -= dt;
+          if (u.bossTelegraphTimer <= 0) {
+            u.bossSkillPending = false;
+            this.executeBossSlam(u);
+          }
+          u.animState = 'attack';
+          continue;
+        }
+        if (u.skillCooldown > 0) {
+          u.skillTimer = Math.min(u.skillCooldown, u.skillTimer + dt);
+          if (u.skillTimer >= u.skillCooldown) {
+            const nearbyAllies = aliveUnits.filter(
+              (a) => a.team === 'ally' && Math.hypot(a.x - u.x, a.y - u.y) <= 170
+            );
+            if (nearbyAllies.length >= 2) {
+              u.skillTimer = 0;
+              u.bossSkillPending = true;
+              u.bossTelegraphTimer = 1.0;
+              continue;
             }
           }
         }
       }
 
-      const target = this.findNearestEnemy(u);
-      if (!target) continue;
-
-      const dx = target.x - u.x;
-      const dy = target.y - u.y;
-      const dist = Math.hypot(dx, dy);
-      u.facing = dx >= 0 ? 1 : -1;
-
-      if (dist > u.attackRange) {
-        const nx = dx / dist;
-        const ny = dy / dist;
-        u.x += nx * u.moveSpeed * dt;
-        u.y = this.clampY(u.y + ny * u.moveSpeed * 0.62 * dt);
-        u.walkPhase += dt * (u.moveSpeed * 0.19);
-        u.animState = u.attackAnim > 0 ? 'attack' : 'walk';
-        if (u.dustTimer <= 0 && this.particles.length < 180) {
-          u.dustTimer = u.isHero ? 0.14 : 0.24;
-          this.particles.push({
-            x: u.x - u.facing * 12 + (Math.random() - 0.5) * 6,
-            y: u.y + 1,
-            vx: -u.facing * (18 + Math.random() * 18),
-            vy: -10 - Math.random() * 14,
-            size: u.isHero ? 5.5 : 3.8,
-            color: 'rgba(226, 232, 240, 0.45)',
-            life: 0.34,
-            maxLife: 0.34,
-            kind: 'dust',
-          });
+      if (u.team === 'ally' && u.isHero && u.skillCooldown > 0) {
+        u.skillTimer = Math.min(u.skillCooldown, u.skillTimer + dt);
+        if (u.skillTimer >= u.skillCooldown) {
+          const nearEnemy = this.findBestTarget(u, aliveUnits);
+          if (nearEnemy && Math.hypot(nearEnemy.x - u.x, nearEnemy.y - u.y) <= 460) {
+            this.castHeroSkill(u, aliveUnits);
+          }
         }
-      } else if (u.attackTimer >= u.attackCooldown) {
-        u.attackTimer = 0;
-        u.attackAnim = 0.36;
-        u.animState = 'attack';
-        const isRanged = u.attackRange > 100;
-        if (isRanged) {
-          const isFire = u.heroClass === 'mage';
-          const isEnemyDark = u.team === 'enemy';
-          this.projectiles.push({
-            x: u.x + u.facing * 20,
-            y: u.y - (u.isHero ? 36 : 26),
-            tx: target.x,
-            ty: target.y - 24,
-            speed: isFire ? 420 : 500,
-            team: u.team,
-            damage: u.atk,
-            kind: isFire ? 'fireball' : isEnemyDark ? 'shadow_bolt' : 'arrow',
-            color: isFire ? '#fb923c' : isEnemyDark ? '#c084fc' : '#86efac',
-            aoeRadius: isFire && u.isHero ? 64 : undefined,
-            alive: true,
-          });
-        } else {
-          this.slashes.push({
-            x: u.x + u.facing * (u.isHero ? 32 : 24),
-            y: u.y - (u.isHero ? 30 : 22),
-            facing: u.facing,
-            color: u.team === 'ally' ? (u.isHero ? u.color : '#e2e8f0') : '#f87171',
-            radius: u.isHero ? 26 : 18,
-            life: 0.16,
-            maxLife: 0.16,
-          });
-          this.applyDamage(u, target, u.atk);
-        }
-      } else {
-        u.animState = u.attackAnim > 0 ? 'attack' : 'idle';
       }
+
+      this.updateUnitMovementAndCombat(u, aliveUnits, buffState, dt);
     }
 
-    // Soft separation physics (keeps 60 vs 60 readable and non-overlapping)
     const count = aliveUnits.length;
     for (let i = 0; i < count; i++) {
       const a = aliveUnits[i];
+      if (a.z > 12) continue;
       for (let j = i + 1; j < count; j++) {
         const b = aliveUnits[j];
-        const minDist = a.isHero || b.isHero ? 28 : 22;
+        if (b.z > 12) continue;
+        const minDist =
+          a.isHero || b.isHero
+            ? 30
+            : this.isCavalryUnit(a) || this.isCavalryUnit(b)
+            ? 28
+            : 22;
         const dx = b.x - a.x;
-        const dy = (b.y - a.y) * 1.45;
+        const dy = (b.y - a.y) * 1.25;
         const distSq = dx * dx + dy * dy;
         if (distSq > 0.01 && distSq < minDist * minDist) {
           const dist = Math.sqrt(distSq);
-          const overlap = (minDist - dist) * 0.42;
+          const overlap = (minDist - dist) * 0.4;
           const pushX = (dx / dist) * overlap;
-          const pushY = (dy / dist) * overlap * 0.65;
-          a.x = Math.max(36, Math.min(this.worldWidth - 36, a.x - pushX));
-          b.x = Math.max(36, Math.min(this.worldWidth - 36, b.x + pushX));
-          a.y = this.clampY(a.y - pushY);
-          b.y = this.clampY(b.y + pushY);
+          const pushY = (dy / dist) * overlap * 0.8;
+          a.x = this.clampWorldX(a.x - pushX);
+          b.x = this.clampWorldX(b.x + pushX);
+          a.y = this.clampWorldY(a.y - pushY);
+          b.y = this.clampWorldY(b.y + pushY);
         }
       }
     }
 
-    // Smooth camera tracking
-    const targetCam = this.computeTargetCameraX();
-    this.cameraX += (targetCam - this.cameraX) * Math.min(1, dt * 4.5);
+    this.updateProjectiles(aliveUnits, dt);
+    this.updateMeteors(aliveUnits, dt);
+    this.updateVfxAndParticles(dt);
+    this.updateCameraAndShake(dtReal);
+    this.checkBattleEnd();
+  }
 
-    // Update projectiles
+  private computeTeamBuffs() {
+    const allyCp = this.controlPoints.filter((c) => c.owner === 'ally');
+    const enemyCp = this.controlPoints.filter((c) => c.owner === 'enemy');
+
+    const allyBanner = allyCp.some((c) => c.type === 'banner');
+    const enemyBanner = enemyCp.some((c) => c.type === 'banner');
+
+    const allyTower = allyCp.some((c) => c.type === 'watchtower');
+    const enemyTower = enemyCp.some((c) => c.type === 'watchtower');
+
+    const allyKeep = allyCp.some((c) => c.type === 'stronghold');
+    const enemyKeep = enemyCp.some((c) => c.type === 'stronghold');
+
+    const allyMoraleAtk = this.allyMorale >= 70 ? 1.15 : this.allyMorale <= 25 ? 0.92 : 1.0;
+    const enemyMoraleAtk = this.enemyMorale >= 70 ? 1.15 : this.enemyMorale <= 25 ? 0.92 : 1.0;
+
+    const allyMoraleSpd = this.allyMorale >= 70 ? 1.14 : this.allyMorale <= 25 ? 0.88 : 1.0;
+    const enemyMoraleSpd = this.enemyMorale >= 70 ? 1.14 : this.enemyMorale <= 25 ? 0.88 : 1.0;
+
+    return {
+      allyAtkMult: (allyBanner ? 1.12 : 1) * allyMoraleAtk,
+      enemyAtkMult: (enemyBanner ? 1.12 : 1) * enemyMoraleAtk,
+      allyDefMult: allyKeep ? 1.15 : 1,
+      enemyDefMult: enemyKeep ? 1.15 : 1,
+      allyRangeMult: allyTower ? 1.24 : 1,
+      enemyRangeMult: enemyTower ? 1.24 : 1,
+      allyCdMult: (allyTower ? 0.85 : 1) / allyMoraleSpd,
+      enemyCdMult: (enemyTower ? 0.85 : 1) / enemyMoraleSpd,
+      allyMoveMult: allyMoraleSpd,
+      enemyMoveMult: enemyMoraleSpd,
+    };
+  }
+
+  private updateControlPoints(dt: number) {
+    this.moraleTickTimer += dt;
+    const doMoraleTick = this.moraleTickTimer >= 3.0;
+    if (doMoraleTick) this.moraleTickTimer = 0;
+
+    for (const cp of this.controlPoints) {
+      let allyPower = 0;
+      let enemyPower = 0;
+      for (const u of this.units) {
+        if (u.hp <= 0) continue;
+        if (Math.hypot(u.x - cp.x, u.y - cp.y) <= cp.radius) {
+          const w = u.isHero ? 2.5 : 1;
+          if (u.team === 'ally') allyPower += w;
+          else enemyPower += w;
+        }
+      }
+
+      const diff = Math.max(-5, Math.min(5, allyPower - enemyPower));
+      if (Math.abs(diff) > 0.2) {
+        cp.captureProgress = Math.max(
+          -100,
+          Math.min(100, cp.captureProgress + diff * 11 * dt)
+        );
+      }
+
+      const prevOwner = cp.owner;
+      if (cp.captureProgress >= 65) cp.owner = 'ally';
+      else if (cp.captureProgress <= -65) cp.owner = 'enemy';
+      else if (Math.abs(cp.captureProgress) < 25) cp.owner = 'neutral';
+
+      if (prevOwner !== cp.owner && cp.owner !== 'neutral') {
+        const isAlly = cp.owner === 'ally';
+        this.audio.playPointCapture(isAlly);
+        this.showBanner(
+          isAlly ? `🚩 我方佔領【${cp.name}】！${cp.effectDesc}` : `⚠️ 敵軍奪走【${cp.name}】！`,
+          2.8
+        );
+        this.shockwaves.push({
+          x: cp.x,
+          y: cp.y,
+          radius: 16,
+          maxRadius: cp.radius + 25,
+          color: isAlly ? '#38bdf8' : '#f43f5e',
+          life: 0.6,
+          maxLife: 0.6,
+        });
+        if (isAlly) {
+          this.allyMorale = Math.min(100, this.allyMorale + 10);
+          this.enemyMorale = Math.max(10, this.enemyMorale - 6);
+        } else {
+          this.enemyMorale = Math.min(100, this.enemyMorale + 10);
+          this.allyMorale = Math.max(10, this.allyMorale - 6);
+        }
+      }
+
+      if (cp.owner !== 'neutral') {
+        if (cp.type === 'watchtower') {
+          cp.fireTimer -= dt;
+          if (cp.fireTimer <= 0) {
+            cp.fireTimer = 2.8;
+            const targets = this.units.filter(
+              (u) =>
+                u.team !== cp.owner &&
+                u.hp > 0 &&
+                Math.hypot(u.x - cp.x, u.y - cp.y) <= 360
+            );
+            if (targets.length > 0) {
+              const tgt = targets[Math.floor(Math.random() * targets.length)];
+              this.spawnParabolicProjectile(
+                cp.x,
+                cp.y,
+                52,
+                tgt.x,
+                tgt.y,
+                22,
+                460,
+                cp.owner,
+                'tower',
+                `tower_${cp.id}`,
+                32,
+                'tower_arrow',
+                cp.owner === 'ally' ? '#38bdf8' : '#f43f5e'
+              );
+            }
+          }
+        } else if (cp.type === 'supply') {
+          cp.healTimer -= dt;
+          if (cp.healTimer <= 0) {
+            cp.healTimer = 1.6;
+            for (const u of this.units) {
+              if (u.team === cp.owner && u.hp > 0 && u.hp < u.maxHp) {
+                const near = Math.hypot(u.x - cp.x, u.y - cp.y) <= cp.radius * 2.2;
+                const heal = Math.round(u.maxHp * (near ? 0.05 : 0.02));
+                if (heal > 0) {
+                  u.hp = Math.min(u.maxHp, u.hp + heal);
+                  if (near && this.particles.length < 280) {
+                    this.particles.push({
+                      x: u.x + (Math.random() - 0.5) * 14,
+                      y: u.y,
+                      z: 10,
+                      vx: 0,
+                      vy: 0,
+                      vz: 28,
+                      size: 3,
+                      color: '#4ade80',
+                      life: 0.45,
+                      maxLife: 0.45,
+                      kind: 'heal',
+                    });
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (doMoraleTick && (cp.type === 'banner' || cp.type === 'stronghold')) {
+          if (cp.owner === 'ally') this.allyMorale = Math.min(100, this.allyMorale + 1.5);
+          else this.enemyMorale = Math.min(100, this.enemyMorale + 1.5);
+        }
+      }
+    }
+  }
+
+  private findBestTarget(u: BattleUnit, aliveUnits: BattleUnit[]): BattleUnit | null {
+    const plan = u.team === 'ally' && u.squadId !== undefined ? this.plans[u.squadId] : null;
+    let best: BattleUnit | null = null;
+    let bestScore = Infinity;
+
+    for (const other of aliveUnits) {
+      if (other.team === u.team || other.hp <= 0) continue;
+      const dist = Math.hypot(other.x - u.x, other.y - u.y);
+      let score = dist;
+
+      if (
+        (this.isCavalryUnit(u) || plan?.stance === 'flank') &&
+        (other.soldierType === 'archer' || other.heroClass === 'mage' || other.heroClass === 'ranger')
+      ) {
+        score -= 115;
+      }
+      if (u.soldierType === 'archer' && other.soldierType !== 'shield') {
+        score -= 40;
+      }
+
+      if (score < bestScore) {
+        bestScore = score;
+        best = other;
+      }
+    }
+    return best;
+  }
+
+  private updateUnitMovementAndCombat(
+    u: BattleUnit,
+    aliveUnits: BattleUnit[],
+    buff: ReturnType<BattleEngine['computeTeamBuffs']>,
+    dt: number
+  ) {
+    const isAlly = u.team === 'ally';
+    const atkMult = isAlly ? buff.allyAtkMult : buff.enemyAtkMult;
+    const cdMult = isAlly ? buff.allyCdMult : buff.enemyCdMult;
+    const moveMult = isAlly ? buff.allyMoveMult : buff.enemyMoveMult;
+    const isRanged = u.attackRange > 100;
+    const effRange = u.attackRange * (isRanged ? (isAlly ? buff.allyRangeMult : buff.enemyRangeMult) : 1);
+
+    const plan = isAlly && u.squadId !== undefined ? this.plans[u.squadId] : null;
+    const nearestEnemy = this.findBestTarget(u, aliveUnits);
+    const enemyDist = nearestEnemy ? Math.hypot(nearestEnemy.x - u.x, nearestEnemy.y - u.y) : Infinity;
+
+    // Anti-cavalry spear brace counter
+    if (u.soldierType === 'spear' && u.attackTimer >= u.attackCooldown * 0.5 && nearestEnemy) {
+      const chargingCav = aliveUnits.find(
+        (e) =>
+          e.team !== u.team &&
+          this.isCavalryUnit(e) &&
+          e.chargeSpeed >= 0.55 &&
+          Math.hypot(e.x - u.x, e.y - u.y) <= effRange + 18
+      );
+      if (chargingCav) {
+        const angToCav = Math.atan2(chargingCav.y - u.y, chargingCav.x - u.x);
+        if (Math.cos(angToCav - u.facingAngle) > 0.1) {
+          this.triggerSpearAntiCavalry(u, chargingCav, atkMult);
+          return;
+        }
+      }
+    }
+
+    let marchGoal: { x: number; y: number } | null = null;
+    let engageDistThreshold = 155;
+
+    if (plan) {
+      if (u.waypointIdx < plan.waypoints.length) {
+        const wp = plan.waypoints[u.waypointIdx];
+        if (Math.hypot(wp.x - u.x, wp.y - u.y) <= 65) {
+          u.waypointIdx += 1;
+        } else {
+          marchGoal = wp;
+          engageDistThreshold = plan.stance === 'flank' ? 95 : 150;
+        }
+      }
+
+      if (!marchGoal && plan.targetPointId && !u.reachedTargetPoint) {
+        const cp = this.controlPoints.find((c) => c.id === plan.targetPointId);
+        if (cp) {
+          const distToCp = Math.hypot(cp.x - u.x, cp.y - u.y);
+          if (cp.owner === 'ally' && distToCp <= cp.radius * 0.85) {
+            u.reachedTargetPoint = true;
+          } else {
+            marchGoal = { x: cp.x, y: cp.y };
+            engageDistThreshold =
+              plan.stance === 'flank'
+                ? 110
+                : plan.stance === 'volley'
+                ? effRange * 0.92
+                : 185;
+          }
+        }
+      }
+
+      if (!marchGoal && plan.stance === 'hold' && plan.targetPointId) {
+        const cp = this.controlPoints.find((c) => c.id === plan.targetPointId);
+        if (cp && enemyDist > 260) {
+          const d = Math.hypot(cp.x - u.x, cp.y - u.y);
+          if (d > cp.radius * 0.7) {
+            marchGoal = { x: cp.x, y: cp.y };
+          }
+        }
+      }
+    } else if (!isAlly && !u.reachedTargetPoint) {
+      const targetCp = this.controlPoints.find((c) => c.owner !== 'enemy');
+      if (targetCp && enemyDist > 220) {
+        marchGoal = { x: targetCp.x, y: targetCp.y };
+        engageDistThreshold = isRanged ? effRange * 0.9 : 190;
+      } else {
+        u.reachedTargetPoint = true;
+      }
+    }
+
+    const shouldEngage =
+      nearestEnemy && (enemyDist <= Math.max(effRange + 15, engageDistThreshold) || !marchGoal);
+
+    if (shouldEngage && nearestEnemy) {
+      const dx = nearestEnemy.x - u.x;
+      const dy = nearestEnemy.y - u.y;
+      const dist = Math.max(0.01, Math.hypot(dx, dy));
+      u.facingAngle = Math.atan2(dy, dx);
+      u.facing = dx >= 0 ? 1 : -1;
+
+      const tooCloseForVolley =
+        u.soldierType === 'archer' &&
+        plan?.stance === 'volley' &&
+        dist < 95 &&
+        u.attackTimer < u.attackCooldown * 0.85;
+
+      if (tooCloseForVolley) {
+        const rx = -dx / dist;
+        const ry = -dy / dist;
+        u.x = this.clampWorldX(u.x + rx * u.moveSpeed * 0.65 * moveMult * dt);
+        u.y = this.clampWorldY(u.y + ry * u.moveSpeed * 0.65 * moveMult * dt);
+        u.walkPhase += dt * (u.moveSpeed * 0.16);
+        u.animState = 'walk';
+        u.chargeSpeed = 0;
+        return;
+      }
+
+      if (dist > effRange) {
+        const isCavCharging = this.isCavalryUnit(u) && u.chargeCooldown <= 0;
+        if (isCavCharging) {
+          const prevCharge = u.chargeSpeed;
+          u.chargeSpeed = Math.min(1, u.chargeSpeed + dt * 0.78);
+          if (prevCharge < 0.6 && u.chargeSpeed >= 0.6) {
+            this.audio.playCavalryCharge();
+          }
+        }
+        const spd = u.moveSpeed * moveMult * (1 + u.chargeSpeed * 0.75);
+        u.x = this.clampWorldX(u.x + (dx / dist) * spd * dt);
+        u.y = this.clampWorldY(u.y + (dy / dist) * spd * dt);
+        u.walkPhase += dt * (spd * 0.19);
+        u.animState = u.attackAnim > 0 ? 'attack' : 'walk';
+        this.emitDustIfReady(u);
+      } else {
+        if (this.isCavalryUnit(u) && u.chargeSpeed >= 0.65 && u.chargeCooldown <= 0) {
+          this.executeCavalryChargeImpact(u, nearestEnemy, aliveUnits, atkMult);
+          return;
+        }
+
+        if (u.soldierType === 'archer') {
+          const volleyCd = u.attackCooldown * cdMult;
+          if (u.attackTimer >= volleyCd) {
+            u.attackTimer = 0;
+            u.attackAnim = 0.36;
+            u.animState = 'attack';
+            this.fireArcherVolleyShot(u, nearestEnemy, atkMult);
+          } else {
+            u.animState = u.attackAnim > 0 ? 'attack' : 'idle';
+          }
+        } else if (u.attackTimer >= u.attackCooldown * cdMult) {
+          u.attackTimer = 0;
+          u.attackAnim = 0.34;
+          u.animState = 'attack';
+          this.performStandardAttack(u, nearestEnemy, atkMult);
+        } else {
+          u.animState = u.attackAnim > 0 ? 'attack' : 'idle';
+        }
+      }
+    } else if (marchGoal) {
+      const dx = marchGoal.x - u.x;
+      const dy = marchGoal.y - u.y;
+      const dist = Math.max(0.01, Math.hypot(dx, dy));
+      u.facingAngle = Math.atan2(dy, dx);
+      u.facing = dx >= 0 ? 1 : -1;
+
+      if (this.isCavalryUnit(u) && u.chargeCooldown <= 0) {
+        u.chargeSpeed = Math.min(0.85, u.chargeSpeed + dt * 0.45);
+      }
+
+      const spd = u.moveSpeed * moveMult * (1 + u.chargeSpeed * 0.45);
+      u.x = this.clampWorldX(u.x + (dx / dist) * spd * dt);
+      u.y = this.clampWorldY(u.y + (dy / dist) * spd * dt);
+      u.walkPhase += dt * (spd * 0.19);
+      u.animState = 'walk';
+      this.emitDustIfReady(u);
+    } else {
+      u.animState = 'idle';
+      u.chargeSpeed = Math.max(0, u.chargeSpeed - dt * 1.2);
+    }
+  }
+
+  private emitDustIfReady(u: BattleUnit) {
+    if (u.dustTimer > 0 || this.particles.length >= 260) return;
+    const isCav = this.isCavalryUnit(u);
+    u.dustTimer = isCav ? 0.08 : u.isHero ? 0.14 : 0.24;
+    this.particles.push({
+      x: u.x - u.facing * 10 + (Math.random() - 0.5) * 8,
+      y: u.y + 2,
+      z: 2,
+      vx: -u.facing * (isCav ? 36 : 18),
+      vy: (Math.random() - 0.5) * 12,
+      vz: 10 + Math.random() * 12,
+      size: isCav ? 6.5 : u.isHero ? 5 : 3.5,
+      color: isCav && u.chargeSpeed >= 0.55 ? 'rgba(251, 191, 36, 0.45)' : 'rgba(226, 232, 240, 0.4)',
+      life: 0.35,
+      maxLife: 0.35,
+      kind: 'dust',
+    });
+  }
+
+  private performStandardAttack(u: BattleUnit, target: BattleUnit, atkMult: number) {
+    const rawDmg = u.atk * atkMult;
+    const isRanged = u.attackRange > 100;
+
+    if (isRanged) {
+      const isFire = u.heroClass === 'mage';
+      const isEnemyDark = u.team === 'enemy';
+      this.spawnParabolicProjectile(
+        u.x + Math.cos(u.facingAngle) * 16,
+        u.y + Math.sin(u.facingAngle) * 16,
+        28,
+        target.x,
+        target.y,
+        22,
+        isFire ? 430 : 530,
+        u.team,
+        u.uid,
+        u.statKey,
+        rawDmg,
+        isFire ? 'fireball' : isEnemyDark ? 'shadow_bolt' : 'arrow',
+        isFire ? '#fb923c' : isEnemyDark ? '#c084fc' : '#86efac',
+        isFire && u.isHero ? 68 : undefined
+      );
+      return;
+    }
+
+    const isSword = u.soldierType === 'sword';
+    const isSpear = u.soldierType === 'spear';
+    const isCrit = isSword ? Math.random() < 0.28 : u.isHero ? Math.random() < 0.2 : false;
+
+    this.slashes.push({
+      x: u.x + Math.cos(u.facingAngle) * (u.isHero ? 28 : 22),
+      y: u.y + Math.sin(u.facingAngle) * (u.isHero ? 28 : 22),
+      z: 24,
+      angle: u.facingAngle,
+      color: isSword ? '#fb7185' : u.team === 'ally' ? (u.isHero ? u.color : '#e2e8f0') : '#f87171',
+      radius: isSword ? 26 : u.isHero ? 28 : 19,
+      heavy: isSword || isCrit || u.isHero,
+      life: 0.16,
+      maxLife: 0.16,
+    });
+
+    if (isSword) {
+      this.audio.playSwordHit(isCrit);
+      if (isCrit) {
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.025);
+        this.shakeIntensity = Math.max(this.shakeIntensity, 3.8);
+      }
+    } else if (isSpear) {
+      this.audio.playSpearThrust();
+    } else {
+      this.audio.playSwordHit(false);
+    }
+
+    this.applyDamage(u.uid, u.statKey, u.team, u.soldierType, target, rawDmg, {
+      isCrit,
+      incomingAngle: u.facingAngle,
+      armorPierce: isSpear ? 0.55 : 0,
+      knockback: isSword ? 14 : 6,
+    });
+  }
+
+  private fireArcherVolleyShot(u: BattleUnit, target: BattleUnit, atkMult: number) {
+    this.audio.playArrowVolley();
+    const rawDmg = u.atk * atkMult * 0.56;
+    for (let k = 0; k < 2; k++) {
+      const spreadX = (Math.random() - 0.5) * 58;
+      const spreadY = (Math.random() - 0.5) * 46;
+      const speed = 440 + Math.random() * 55;
+      this.spawnParabolicProjectile(
+        u.x + Math.cos(u.facingAngle) * 14,
+        u.y + Math.sin(u.facingAngle) * 14,
+        26,
+        target.x + spreadX,
+        target.y + spreadY,
+        10,
+        speed,
+        u.team,
+        u.uid,
+        u.statKey,
+        rawDmg,
+        u.team === 'ally' ? 'arrow' : 'shadow_bolt',
+        u.team === 'ally' ? '#4ade80' : '#f472b6'
+      );
+    }
+  }
+
+  private triggerSpearAntiCavalry(spear: BattleUnit, cav: BattleUnit, atkMult: number) {
+    spear.attackTimer = 0;
+    spear.attackAnim = 0.38;
+    cav.chargeSpeed = 0;
+    cav.chargeCooldown = 4.8;
+    cav.stunTimer = 0.85;
+
+    const dx = cav.x - spear.x;
+    const dy = cav.y - spear.y;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    cav.vx = (dx / dist) * 165;
+    cav.vy = (dy / dist) * 125;
+    cav.vz = 75;
+
+    this.audio.playSpearThrust();
+    this.shakeIntensity = Math.max(this.shakeIntensity, 4.5);
+    this.texts.push({
+      x: cav.x,
+      y: cav.y,
+      z: 62,
+      text: '拒馬反制!',
+      color: '#fde047',
+      life: 0.9,
+      maxLife: 0.9,
+      big: true,
+    });
+
+    this.applyDamage(spear.uid, spear.statKey, spear.team, 'spear', cav, spear.atk * atkMult * 1.9, {
+      isSkill: true,
+      armorPierce: 0.65,
+      incomingAngle: Math.atan2(dy, dx),
+    });
+  }
+
+  private executeCavalryChargeImpact(
+    cav: BattleUnit,
+    primaryTarget: BattleUnit,
+    aliveUnits: BattleUnit[],
+    atkMult: number
+  ) {
+    cav.chargeSpeed = 0;
+    cav.chargeCooldown = 4.6;
+    cav.attackTimer = 0;
+    cav.attackAnim = 0.42;
+
+    this.audio.playCavalryImpact();
+    this.shakeIntensity = Math.max(this.shakeIntensity, 8.5);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.042);
+
+    this.shockwaves.push({
+      x: primaryTarget.x,
+      y: primaryTarget.y,
+      radius: 14,
+      maxRadius: 95,
+      color: cav.team === 'ally' ? '#e879f9' : '#fb7185',
+      life: 0.36,
+      maxLife: 0.36,
+      lineWidth: 5,
+    });
+
+    this.texts.push({
+      x: cav.x,
+      y: cav.y,
+      z: 68,
+      text: '衝鋒破陣!',
+      color: '#e879f9',
+      life: 0.9,
+      maxLife: 0.9,
+      big: true,
+    });
+
+    if (cav.team === 'ally') {
+      this.allyMorale = Math.min(100, this.allyMorale + 3);
+      if (this.statMap[cav.statKey]) {
+        this.statMap[cav.statKey].chargesLanded += 1;
+      }
+    } else {
+      this.enemyMorale = Math.min(100, this.enemyMorale + 3);
+    }
+
+    let hitCount = 0;
+    for (const e of aliveUnits) {
+      if (e.team === cav.team || e.hp <= 0) continue;
+      if (Math.hypot(e.x - primaryTarget.x, e.y - primaryTarget.y) <= 72 && hitCount < 4) {
+        hitCount += 1;
+        const dx = e.x - cav.x;
+        const dy = e.y - cav.y;
+        const d = Math.max(1, Math.hypot(dx, dy));
+        e.vx = (dx / d) * 230;
+        e.vy = (dy / d) * 175;
+        e.vz = e.isBoss ? 70 : 175 + Math.random() * 65;
+        e.stunTimer = e.isBoss ? 0.25 : 0.78;
+
+        this.applyDamage(cav.uid, cav.statKey, cav.team, 'cavalry', e, cav.atk * atkMult * 2.15, {
+          isSkill: true,
+          incomingAngle: Math.atan2(dy, dx),
+        });
+      }
+    }
+  }
+
+  private spawnParabolicProjectile(
+    x: number,
+    y: number,
+    z: number,
+    tx: number,
+    ty: number,
+    tz: number,
+    speed: number,
+    team: 'ally' | 'enemy',
+    attackerUid: string,
+    attackerStatKey: string,
+    damage: number,
+    kind: Projectile['kind'],
+    color: string,
+    aoeRadius?: number,
+    pierceLeft?: number
+  ) {
+    const dx = tx - x;
+    const dy = ty - y;
+    const dist = Math.max(20, Math.hypot(dx, dy));
+    const flightTime = dist / speed;
+    const vx = dx / flightTime;
+    const vy = dy / flightTime;
+    const vz = (tz - z) / flightTime + 0.5 * GRAVITY * flightTime;
+
+    this.projectiles.push({
+      x,
+      y,
+      z,
+      vx,
+      vy,
+      vz,
+      team,
+      attackerUid,
+      attackerStatKey,
+      damage,
+      kind,
+      color,
+      aoeRadius,
+      pierceLeft,
+      hitUids: pierceLeft ? new Set<string>() : undefined,
+      alive: true,
+    });
+  }
+
+  private castHeroSkill(hero: BattleUnit, aliveUnits: BattleUnit[]) {
+    if (!hero.heroId) return;
+    const t = HERO_TEMPLATES[hero.heroId];
+    hero.skillTimer = 0;
+    hero.attackAnim = 0.45;
+    this.audio.playSkillCast();
+
+    this.cutIn = {
+      heroName: t.name,
+      skillName: t.skillName,
+      portrait: t.portrait,
+      color: t.accentColor,
+      timer: 1.35,
+    };
+
+    this.allyMorale = Math.min(100, this.allyMorale + 4);
+    const enemies = aliveUnits.filter((u) => u.team === 'enemy' && u.hp > 0);
+
+    if (hero.heroId === 'valkyrie') {
+      const healSelf = Math.round(hero.maxHp * 0.2);
+      hero.hp = Math.min(hero.maxHp, hero.hp + healSelf);
+      this.texts.push({
+        x: hero.x,
+        y: hero.y,
+        z: 66,
+        text: `+${healSelf}`,
+        color: '#4ade80',
+        life: 0.9,
+        maxLife: 0.9,
+        big: true,
+      });
+
+      this.shockwaves.push({
+        x: hero.x + Math.cos(hero.facingAngle) * 32,
+        y: hero.y + Math.sin(hero.facingAngle) * 32,
+        radius: 16,
+        maxRadius: 210,
+        color: '#fb7185',
+        life: 0.5,
+        maxLife: 0.5,
+        lineWidth: 6,
+      });
+      this.shakeIntensity = Math.max(this.shakeIntensity, 8);
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - hero.x, e.y - hero.y);
+        if (d <= 215) {
+          const ang = Math.atan2(e.y - hero.y, e.x - hero.x);
+          e.vx = Math.cos(ang) * 195;
+          e.vy = Math.sin(ang) * 145;
+          e.vz = e.isBoss ? 55 : 145;
+          e.stunTimer = 0.6;
+          this.applyDamage(hero.uid, hero.statKey, 'ally', undefined, e, hero.atk * 2.5, {
+            isSkill: true,
+            incomingAngle: ang,
+          });
+        }
+      }
+    } else if (hero.heroId === 'mage') {
+      const target = this.findBestTarget(hero, aliveUnits) || enemies[0];
+      const cx = target ? target.x : hero.x + 260;
+      const cy = target ? target.y : hero.y;
+
+      for (let i = 0; i < 5; i++) {
+        const ox = (Math.random() - 0.5) * 170;
+        const oy = (Math.random() - 0.5) * 130;
+        this.meteors.push({
+          x: this.clampWorldX(cx + ox),
+          y: this.clampWorldY(cy + oy),
+          z: 360 + i * 75,
+          vz: -540,
+          team: 'ally',
+          attackerUid: hero.uid,
+          attackerStatKey: hero.statKey,
+          damage: hero.atk * 1.15,
+          radius: 125,
+          exploded: false,
+        });
+      }
+    } else if (hero.heroId === 'archer') {
+      const sorted = [...enemies].sort(
+        (a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y)
+      );
+      this.audio.playArrowVolley();
+      for (let i = 0; i < 16; i++) {
+        const tgt = sorted[i % Math.max(1, sorted.length)];
+        if (!tgt) break;
+        this.spawnParabolicProjectile(
+          hero.x + 12,
+          hero.y + (Math.random() - 0.5) * 20,
+          36,
+          tgt.x + (Math.random() - 0.5) * 75,
+          tgt.y + (Math.random() - 0.5) * 60,
+          12,
+          560 + Math.random() * 80,
+          'ally',
+          hero.uid,
+          hero.statKey,
+          hero.atk * 0.52,
+          'wind_arrow',
+          '#34d399',
+          undefined,
+          2
+        );
+      }
+    } else if (hero.heroId === 'knight') {
+      const target = this.findBestTarget(hero, aliveUnits) || enemies[0];
+      const ang = target ? Math.atan2(target.y - hero.y, target.x - hero.x) : 0;
+      const sx = hero.x;
+      const sy = hero.y;
+      const ex = this.clampWorldX(sx + Math.cos(ang) * 250);
+      const ey = this.clampWorldY(sy + Math.sin(ang) * 250);
+
+      hero.x = ex;
+      hero.y = ey;
+      hero.facing = ex >= sx ? 1 : -1;
+      hero.facingAngle = ang;
+      hero.chargeSpeed = 0;
+      hero.chargeCooldown = 3.5;
+
+      this.allyMorale = Math.min(100, this.allyMorale + 8);
+      this.audio.playCavalryImpact();
+      this.shakeIntensity = Math.max(this.shakeIntensity, 9);
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+
+      for (const ratio of [0.25, 0.65, 1.0]) {
+        const px = sx + (ex - sx) * ratio;
+        const py = sy + (ey - sy) * ratio;
+        this.shockwaves.push({
+          x: px,
+          y: py,
+          radius: 14,
+          maxRadius: 120,
+          color: '#38bdf8',
+          life: 0.45,
+          maxLife: 0.45,
+          lineWidth: 5,
+        });
+      }
+      for (let k = 0; k < 14; k++) {
+        const ratio = Math.random();
+        this.particles.push({
+          x: sx + (ex - sx) * ratio + (Math.random() - 0.5) * 40,
+          y: sy + (ey - sy) * ratio + (Math.random() - 0.5) * 32,
+          z: 20 + Math.random() * 20,
+          vx: Math.cos(ang) * 80 + (Math.random() - 0.5) * 60,
+          vy: Math.sin(ang) * 80 + (Math.random() - 0.5) * 60,
+          vz: 70 + Math.random() * 90,
+          size: 4,
+          color: k % 2 === 0 ? '#7dd3fc' : '#fef08a',
+          life: 0.5,
+          maxLife: 0.5,
+          kind: 'spark',
+        });
+      }
+
+      const segDx = ex - sx;
+      const segDy = ey - sy;
+      const segLenSq = Math.max(1, segDx * segDx + segDy * segDy);
+      for (const e of enemies) {
+        const tProj = Math.max(0, Math.min(1, ((e.x - sx) * segDx + (e.y - sy) * segDy) / segLenSq));
+        const closestX = sx + tProj * segDx;
+        const closestY = sy + tProj * segDy;
+        if (Math.hypot(e.x - closestX, e.y - closestY) <= 95) {
+          e.vx = Math.cos(ang) * 210;
+          e.vy = Math.sin(ang) * 165;
+          e.vz = e.isBoss ? 75 : 210;
+          e.stunTimer = e.isBoss ? 0.25 : 0.85;
+          this.applyDamage(hero.uid, hero.statKey, 'ally', 'cavalry', e, hero.atk * 2.8, {
+            isSkill: true,
+            incomingAngle: ang,
+          });
+        }
+      }
+    }
+  }
+
+  private executeBossSlam(boss: BattleUnit) {
+    boss.attackAnim = 0.45;
+    this.audio.playCavalryImpact();
+    this.shakeIntensity = Math.max(this.shakeIntensity, 9);
+    this.shockwaves.push({
+      x: boss.x,
+      y: boss.y,
+      radius: 16,
+      maxRadius: 155,
+      color: '#ef4444',
+      life: 0.45,
+      maxLife: 0.45,
+      lineWidth: 6,
+    });
+    for (const ally of this.units) {
+      if (ally.team === 'ally' && ally.hp > 0) {
+        const d = Math.hypot(ally.x - boss.x, ally.y - boss.y);
+        if (d <= 155) {
+          const ang = Math.atan2(ally.y - boss.y, ally.x - boss.x);
+          ally.vx = Math.cos(ang) * 160;
+          ally.vy = Math.sin(ang) * 120;
+          ally.vz = 110;
+          this.applyDamage(boss.uid, boss.statKey, 'enemy', undefined, ally, boss.atk * 1.8, {
+            isSkill: true,
+            incomingAngle: ang,
+          });
+        }
+      }
+    }
+  }
+
+  private applyDamage(
+    _attackerUid: string,
+    attackerStatKey: string,
+    attackerTeam: 'ally' | 'enemy',
+    attackerSoldierType: BattleUnit['soldierType'],
+    target: BattleUnit,
+    rawDmg: number,
+    opts: {
+      isSkill?: boolean;
+      isCrit?: boolean;
+      isProjectile?: boolean;
+      incomingAngle?: number;
+      armorPierce?: number;
+      knockback?: number;
+      projVx?: number;
+      projVy?: number;
+    } = {}
+  ) {
+    if (target.hp <= 0) return;
+
+    const buff = this.computeTeamBuffs();
+    const defMult = target.team === 'ally' ? buff.allyDefMult : buff.enemyDefMult;
+
+    // Shield physical projectile block
+    if (target.soldierType === 'shield' && opts.incomingAngle !== undefined) {
+      const fromOriginX = -Math.cos(opts.incomingAngle);
+      const fromOriginY = -Math.sin(opts.incomingAngle);
+      const faceX = Math.cos(target.facingAngle);
+      const faceY = Math.sin(target.facingAngle);
+      const frontDot = fromOriginX * faceX + fromOriginY * faceY;
+
+      if (opts.isProjectile && frontDot > 0.25 && Math.random() < 0.76) {
+        const blocked = Math.max(1, Math.round(rawDmg * 0.84));
+        const chip = Math.max(1, Math.round(rawDmg * 0.14));
+        target.hp = Math.max(0, target.hp - chip);
+        target.blockRecoil = 0.24;
+        this.audio.playShieldBlock();
+
+        if (target.team === 'ally' && this.statMap[target.statKey]) {
+          this.statMap[target.statKey].damageBlocked += blocked;
+        }
+
+        const pvx = opts.projVx ?? Math.cos(opts.incomingAngle) * 300;
+        const pvy = opts.projVy ?? Math.sin(opts.incomingAngle) * 300;
+        this.deflectedArrows.push({
+          x: target.x + faceX * 14,
+          y: target.y + faceY * 10,
+          z: 24,
+          vx: -pvx * 0.28 + (Math.random() - 0.5) * 110,
+          vy: -pvy * 0.28 + (Math.random() - 0.5) * 110,
+          vz: 115 + Math.random() * 75,
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 8),
+          color: '#7dd3fc',
+          life: 0.7,
+          maxLife: 0.7,
+        });
+
+        for (let s = 0; s < 5; s++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 65 + Math.random() * 90;
+          this.particles.push({
+            x: target.x + faceX * 12,
+            y: target.y,
+            z: 24,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            vz: 40 + Math.random() * 60,
+            size: 2.8,
+            color: '#7dd3fc',
+            life: 0.25,
+            maxLife: 0.25,
+            kind: 'spark',
+          });
+        }
+
+        this.texts.push({
+          x: target.x,
+          y: target.y,
+          z: 52,
+          text: '格擋!',
+          color: '#7dd3fc',
+          life: 0.65,
+          maxLife: 0.65,
+        });
+        return;
+      }
+    }
+
+    // Class counters & flanking bonus
+    let mult = opts.isCrit ? 1.75 : 1.0;
+    let counterTag = false;
+
+    if (attackerSoldierType === 'spear' && target.soldierType === 'shield') {
+      mult *= 1.28;
+      counterTag = true;
+    } else if (
+      attackerSoldierType === 'sword' &&
+      (target.soldierType === 'spear' || target.soldierType === 'archer')
+    ) {
+      mult *= 1.25;
+      counterTag = true;
+    } else if (
+      attackerSoldierType === 'cavalry' &&
+      (target.soldierType === 'archer' || target.heroClass === 'mage')
+    ) {
+      mult *= 1.35;
+      counterTag = true;
+    }
+
+    if (opts.incomingAngle !== undefined) {
+      const fromOriginX = -Math.cos(opts.incomingAngle);
+      const fromOriginY = -Math.sin(opts.incomingAngle);
+      const frontDot =
+        fromOriginX * Math.cos(target.facingAngle) + fromOriginY * Math.sin(target.facingAngle);
+      if (frontDot < -0.2) {
+        mult *= 1.22;
+      }
+    }
+
+    const effDef = target.def * defMult * (1 - (opts.armorPierce ?? 0));
+    const dmg = Math.max(4, Math.round(rawDmg * mult * 0.76 - effDef * 0.42));
+
+    target.hp = Math.max(0, target.hp - dmg);
+    target.hitFlash = 0.15;
+
+    if (opts.knockback && opts.incomingAngle !== undefined && !target.isBoss) {
+      target.vx += Math.cos(opts.incomingAngle) * opts.knockback * 4.5;
+      target.vy += Math.sin(opts.incomingAngle) * opts.knockback * 3.5;
+    }
+
+    if (attackerTeam === 'ally') {
+      this.totalDamageDealt += dmg;
+      if (this.statMap[attackerStatKey]) {
+        this.statMap[attackerStatKey].damageDealt += dmg;
+      }
+    } else if (this.statMap[target.statKey]) {
+      this.statMap[target.statKey].damageTaken += dmg;
+    }
+
+    if (target.hp <= 0) {
+      target.deathTimer = 0.5;
+      this.corpses.push({
+        x: target.x,
+        y: target.y,
+        facing: target.facing,
+        color: target.color,
+        life: 4.5,
+        maxLife: 4.5,
+      });
+      if (attackerTeam === 'ally') {
+        if (this.statMap[attackerStatKey]) this.statMap[attackerStatKey].kills += 1;
+        this.allyMorale = Math.min(100, this.allyMorale + (target.isBoss ? 8 : 1));
+        this.enemyMorale = Math.max(8, this.enemyMorale - (target.isBoss ? 10 : 1));
+      } else {
+        this.enemyMorale = Math.min(100, this.enemyMorale + (target.isHero ? 6 : 1));
+        this.allyMorale = Math.max(8, this.allyMorale - (target.isHero ? 7 : 1));
+      }
+    }
+
+    const pCount = opts.isSkill || opts.isCrit ? 7 : 3;
+    for (let s = 0; s < pCount; s++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 45 + Math.random() * 95;
+      const isBlood = !opts.isProjectile && Math.random() < 0.55;
+      this.particles.push({
+        x: target.x + (Math.random() - 0.5) * 10,
+        y: target.y + (Math.random() - 0.5) * 8,
+        z: 20 + Math.random() * 12,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        vz: 45 + Math.random() * 75,
+        size: opts.isCrit || opts.isSkill ? 3.5 : 2.4,
+        color: isBlood ? '#e11d48' : opts.isSkill ? '#fde047' : '#f8fafc',
+        life: 0.28 + Math.random() * 0.14,
+        maxLife: 0.42,
+        kind: isBlood ? 'blood' : 'spark',
+      });
+    }
+
+    const label = opts.isCrit
+      ? `暴擊 -${dmg}!`
+      : opts.isSkill
+      ? `-${dmg}!`
+      : counterTag
+      ? `剋制 -${dmg}`
+      : `-${dmg}`;
+    const color = opts.isCrit
+      ? '#fb7185'
+      : opts.isSkill
+      ? '#fde047'
+      : attackerTeam === 'ally'
+      ? counterTag
+        ? '#34d399'
+        : '#ffffff'
+      : '#f87171';
+
+    this.texts.push({
+      x: target.x + (Math.random() - 0.5) * 16,
+      y: target.y,
+      z: target.isHero ? 62 : 44,
+      text: label,
+      color,
+      life: 0.72,
+      maxLife: 0.72,
+      big: opts.isCrit || opts.isSkill,
+    });
+  }
+
+  private updateProjectiles(aliveUnits: BattleUnit[], dt: number) {
     for (const p of this.projectiles) {
       if (!p.alive) continue;
-      const dx = p.tx - p.x;
-      const dy = p.ty - p.y;
-      const dist = Math.hypot(dx, dy);
-      const step = p.speed * dt;
-      if (dist <= step + 8) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vz -= GRAVITY * dt;
+      p.z += p.vz * dt;
+
+      const projAngle = Math.atan2(p.vy, p.vx);
+
+      if (p.z <= 34 && p.z >= -4) {
+        for (const t of aliveUnits) {
+          if (t.team === p.team || t.hp <= 0) continue;
+          if (p.hitUids?.has(t.uid)) continue;
+          const hitRadius = t.isBoss ? 36 : t.isHero ? 28 : 22;
+          if (Math.hypot(t.x - p.x, t.y - p.y) <= hitRadius) {
+            if (p.aoeRadius) {
+              this.explodeAoe(p, aliveUnits);
+              p.alive = false;
+              break;
+            }
+            this.applyDamage(p.attackerUid, p.attackerStatKey, p.team, 'archer', t, p.damage, {
+              isProjectile: true,
+              incomingAngle: projAngle,
+              projVx: p.vx,
+              projVy: p.vy,
+            });
+            if (p.pierceLeft && p.pierceLeft > 0) {
+              p.pierceLeft -= 1;
+              p.hitUids?.add(t.uid);
+            } else {
+              p.alive = false;
+              break;
+            }
+          }
+        }
+      }
+
+      if (p.alive && p.z <= 0) {
         p.alive = false;
-        const targets = aliveUnits.filter((u) => u.team !== p.team && u.hp > 0);
         if (p.aoeRadius) {
-          this.shockwaves.push({
-            x: p.tx,
-            y: p.ty + 18,
-            radius: 6,
-            maxRadius: p.aoeRadius,
-            color: p.color,
-            life: 0.28,
-            maxLife: 0.28,
-          });
-          for (const t of targets) {
-            if (Math.hypot(t.x - p.tx, t.y - p.ty) <= p.aoeRadius) {
-              const dmg = Math.max(4, Math.round(p.damage - t.def * 0.35));
-              t.hp = Math.max(0, t.hp - dmg);
-              t.hitFlash = 0.14;
-              if (t.hp <= 0) t.deathTimer = 0.55;
-              if (p.team === 'ally') this.totalDamageDealt += dmg;
-              this.texts.push({
-                x: t.x,
-                y: t.y - 44,
-                text: `-${dmg}`,
-                color: '#fdba74',
-                life: 0.7,
-                maxLife: 0.7,
-              });
-            }
-          }
-        } else {
-          let hit: BattleUnit | null = null;
-          let bestD = 58;
-          for (const t of targets) {
-            const d = Math.hypot(t.x - p.tx, t.y - p.ty);
-            if (d < bestD) {
-              bestD = d;
-              hit = t;
-            }
-          }
-          if (hit) {
-            const dmg = Math.max(4, Math.round(p.damage - hit.def * 0.4));
-            hit.hp = Math.max(0, hit.hp - dmg);
-            hit.hitFlash = 0.14;
-            if (hit.hp <= 0) hit.deathTimer = 0.55;
-            if (p.team === 'ally') this.totalDamageDealt += dmg;
-            this.texts.push({
-              x: hit.x,
-              y: hit.y - 44,
-              text: `-${dmg}`,
-              color: p.team === 'ally' ? '#ffffff' : '#f87171',
-              life: 0.7,
-              maxLife: 0.7,
+          this.explodeAoe(p, aliveUnits);
+        } else if (
+          p.kind === 'arrow' ||
+          p.kind === 'wind_arrow' ||
+          p.kind === 'tower_arrow' ||
+          p.kind === 'shadow_bolt'
+        ) {
+          this.audio.playArrowThud();
+          if (this.groundArrows.length < 180) {
+            this.groundArrows.push({
+              x: p.x,
+              y: p.y,
+              angle: Math.atan2(p.vy, p.vx) * 0.25 + (Math.random() - 0.5) * 0.35,
+              color: p.color,
+              wobble: 0.35,
+              life: 7.5,
+              maxLife: 7.5,
             });
           }
         }
-      } else {
-        p.x += (dx / dist) * step;
-        p.y += (dy / dist) * step;
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.alive);
+  }
 
-    // Update floating texts, shockwaves, slashes
+  private explodeAoe(p: Projectile, aliveUnits: BattleUnit[]) {
+    const r = p.aoeRadius ?? 68;
+    this.shockwaves.push({
+      x: p.x,
+      y: p.y,
+      radius: 8,
+      maxRadius: r,
+      color: p.color,
+      life: 0.32,
+      maxLife: 0.32,
+    });
+    for (const t of aliveUnits) {
+      if (t.team === p.team || t.hp <= 0) continue;
+      if (Math.hypot(t.x - p.x, t.y - p.y) <= r) {
+        this.applyDamage(p.attackerUid, p.attackerStatKey, p.team, undefined, t, p.damage, {
+          isSkill: true,
+          incomingAngle: Math.atan2(t.y - p.y, t.x - p.x),
+        });
+      }
+    }
+  }
+
+  private updateMeteors(aliveUnits: BattleUnit[], dt: number) {
+    for (const m of this.meteors) {
+      if (m.exploded) continue;
+      m.z += m.vz * dt;
+      if (m.z <= 0) {
+        m.exploded = true;
+        this.audio.playCavalryImpact();
+        this.shakeIntensity = Math.max(this.shakeIntensity, 6.5);
+        this.scorchMarks.push({
+          x: m.x,
+          y: m.y,
+          radius: m.radius * 0.65,
+          life: 6.5,
+          maxLife: 6.5,
+        });
+        this.shockwaves.push({
+          x: m.x,
+          y: m.y,
+          radius: 14,
+          maxRadius: m.radius,
+          color: '#f97316',
+          life: 0.45,
+          maxLife: 0.45,
+          lineWidth: 5,
+        });
+        for (let k = 0; k < 10; k++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 60 + Math.random() * 120;
+          this.particles.push({
+            x: m.x,
+            y: m.y,
+            z: 8,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            vz: 80 + Math.random() * 110,
+            size: 4,
+            color: k % 2 === 0 ? '#fb923c' : '#fde047',
+            life: 0.45,
+            maxLife: 0.45,
+            kind: 'ember',
+          });
+        }
+        for (const t of aliveUnits) {
+          if (t.team === m.team || t.hp <= 0) continue;
+          if (Math.hypot(t.x - m.x, t.y - m.y) <= m.radius) {
+            t.vz = t.isBoss ? 40 : 120;
+            this.applyDamage(m.attackerUid, m.attackerStatKey, m.team, undefined, t, m.damage, {
+              isSkill: true,
+              incomingAngle: Math.atan2(t.y - m.y, t.x - m.x),
+            });
+          }
+        }
+      }
+    }
+    this.meteors = this.meteors.filter((m) => !m.exploded);
+  }
+
+  private updateVfxAndParticles(dt: number) {
+    for (const da of this.deflectedArrows) {
+      da.x += da.vx * dt;
+      da.y += da.vy * dt;
+      da.vz -= GRAVITY * dt;
+      da.z = Math.max(0, da.z + da.vz * dt);
+      if (da.z > 0) da.angle += da.spin * dt;
+      da.life -= dt;
+    }
+    this.deflectedArrows = this.deflectedArrows.filter((d) => d.life > 0);
+
+    for (const ga of this.groundArrows) {
+      ga.wobble = Math.max(0, ga.wobble - dt);
+      ga.life -= dt;
+    }
+    this.groundArrows = this.groundArrows.filter((g) => g.life > 0);
+
+    for (const c of this.corpses) c.life -= dt;
+    this.corpses = this.corpses.filter((c) => c.life > 0);
+
+    for (const m of this.scorchMarks) m.life -= dt;
+    this.scorchMarks = this.scorchMarks.filter((m) => m.life > 0);
+
     for (const txt of this.texts) {
-      txt.y -= 28 * dt;
+      txt.z += 28 * dt;
       txt.life -= dt;
     }
     this.texts = this.texts.filter((t) => t.life > 0);
@@ -779,66 +2024,248 @@ export class BattleEngine {
     }
     this.shockwaves = this.shockwaves.filter((s) => s.life > 0);
 
-    for (const sl of this.slashes) {
-      sl.life -= dt;
-    }
+    for (const sl of this.slashes) sl.life -= dt;
     this.slashes = this.slashes.filter((s) => s.life > 0);
 
     for (const pt of this.particles) {
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      if (pt.kind === 'spark') {
-        pt.vy += 180 * dt;
+      if (pt.kind === 'dust' || pt.kind === 'heal') {
+        pt.z += pt.vz * dt;
+        pt.size += 3.5 * dt;
       } else {
-        pt.size += 5 * dt;
+        pt.vz -= GRAVITY * 0.85 * dt;
+        pt.z = Math.max(0, pt.z + pt.vz * dt);
       }
       pt.life -= dt;
     }
     this.particles = this.particles.filter((p) => p.life > 0);
+  }
 
-    // Check battle end
+  private updateCameraAndShake(dtReal: number) {
+    if (this.shakeIntensity > 0.1) {
+      this.shakeX = (Math.random() - 0.5) * 2 * this.shakeIntensity;
+      this.shakeY = (Math.random() - 0.5) * 2 * this.shakeIntensity;
+      this.shakeIntensity *= Math.exp(-12 * dtReal);
+    } else {
+      this.shakeIntensity = 0;
+      this.shakeX = 0;
+      this.shakeY = 0;
+    }
+
+    if ((this.phase === 'fighting' || this.phase === 'outro') && this.autoCamera) {
+      let sumX = 0;
+      let sumY = 0;
+      let count = 0;
+      for (const u of this.units) {
+        if (u.hp <= 0) continue;
+        const weight =
+          this.phase === 'outro'
+            ? u.isHero
+              ? 3
+              : 1
+            : u.attackAnim > 0 || u.hitFlash > 0 || u.chargeSpeed > 0.5
+            ? 2.5
+            : 1;
+        sumX += u.x * weight;
+        sumY += u.y * weight;
+        count += weight;
+      }
+      if (count > 0) {
+        const tx = Math.max(260, Math.min(this.worldWidth - 260, sumX / count));
+        const ty = Math.max(180, Math.min(this.worldHeight - 180, sumY / count));
+        const lerp = Math.min(1, dtReal * 3.5);
+        const targetZoom = this.phase === 'outro' ? 0.94 : 0.86;
+        this.camCenterX += (tx - this.camCenterX) * lerp;
+        this.camCenterY += (ty - this.camCenterY) * lerp;
+        this.cameraZoom += (targetZoom - this.cameraZoom) * Math.min(1, dtReal * 2.4);
+      }
+    }
+  }
+
+  private updateOutro(dtReal: number) {
+    this.outroTimer = Math.max(0, this.outroTimer - dtReal);
+    const elapsedOutro = this.outroDuration - this.outroTimer;
+    // Slow-motion finisher for first 0.7s so final kills are clearly visible
+    const simDt = elapsedOutro < 0.7 ? dtReal * 0.35 : dtReal;
+
+    if (this.cutIn) {
+      this.cutIn.timer -= dtReal;
+      if (this.cutIn.timer <= 0) this.cutIn = null;
+    }
+
+    const aliveUnits = this.units.filter((u) => u.hp > 0);
+    for (const u of this.units) {
+      if (u.hp <= 0) {
+        if (u.deathTimer > 0) {
+          u.deathTimer = Math.max(0, u.deathTimer - simDt);
+          if (u.deathTimer === 0) u.dead = true;
+        }
+        continue;
+      }
+
+      u.hitFlash = Math.max(0, u.hitFlash - simDt);
+      u.attackAnim = Math.max(0, u.attackAnim - simDt);
+      u.animTime += simDt;
+      u.animState = u.attackAnim > 0 ? 'attack' : 'idle';
+
+      if (u.z > 0 || Math.abs(u.vz) > 0.1 || Math.abs(u.vx) > 0.5 || Math.abs(u.vy) > 0.5) {
+        u.x = this.clampWorldX(u.x + u.vx * simDt);
+        u.y = this.clampWorldY(u.y + u.vy * simDt);
+        u.vx *= Math.exp(-5.5 * simDt);
+        u.vy *= Math.exp(-5.5 * simDt);
+
+        if (u.z > 0 || u.vz !== 0) {
+          u.vz -= GRAVITY * simDt;
+          u.z += u.vz * simDt;
+          if (u.z <= 0) {
+            u.z = 0;
+            u.vz = 0;
+          }
+        }
+      }
+    }
+
+    // Victory cheer jumps & celebratory confetti sparks
+    if (this.outroVictory && elapsedOutro >= 0.35) {
+      this.cheerTickTimer -= dtReal;
+      if (this.cheerTickTimer <= 0) {
+        this.cheerTickTimer = 0.28;
+        const aliveAllies = aliveUnits.filter((u) => u.team === 'ally');
+        const confettiColors = ['#fbbf24', '#38bdf8', '#4ade80', '#fb7185', '#fef08a'];
+
+        for (const u of aliveAllies) {
+          if (u.z === 0 && Math.random() < (u.isHero ? 0.65 : 0.35)) {
+            u.vz = 110 + Math.random() * 60;
+            u.attackAnim = 0.28;
+          }
+          if (u.isHero && this.particles.length < 320) {
+            for (let k = 0; k < 5; k++) {
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 40 + Math.random() * 95;
+              this.particles.push({
+                x: u.x + (Math.random() - 0.5) * 20,
+                y: u.y,
+                z: 48,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                vz: 110 + Math.random() * 120,
+                size: 3.6,
+                color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
+                life: 0.75 + Math.random() * 0.35,
+                maxLife: 1.1,
+                kind: 'spark',
+              });
+            }
+          }
+        }
+
+        const heroCheer = aliveAllies.find((u) => u.isHero);
+        if (heroCheer) {
+          this.shockwaves.push({
+            x: heroCheer.x,
+            y: heroCheer.y,
+            radius: 12,
+            maxRadius: 95,
+            color: '#fbbf24',
+            life: 0.45,
+            maxLife: 0.45,
+            lineWidth: 3.5,
+          });
+        }
+      }
+    }
+
+    this.updateProjectiles(aliveUnits, simDt);
+    this.updateMeteors(aliveUnits, simDt);
+    this.updateVfxAndParticles(simDt);
+    this.updateCameraAndShake(dtReal);
+
+    if (this.outroTimer <= 0) {
+      this.finalizeBattleResult();
+    }
+  }
+
+  private checkBattleEnd() {
+    if (this.phase !== 'fighting') return;
     const alliesAlive = this.units.filter((u) => u.team === 'ally' && u.hp > 0).length;
     const enemiesAlive = this.units.filter((u) => u.team === 'enemy' && u.hp > 0).length;
 
     if (alliesAlive === 0 || enemiesAlive === 0) {
-      this.finished = true;
       const victory = enemiesAlive === 0 && alliesAlive > 0;
-      const critTriggered =
-        victory &&
-        this.playerState.systemTalent === 'plunder_x10' &&
-        Math.random() < 0.5;
-      const critMult = critTriggered ? 2.5 : 1;
-      const tavernExpMult = 1 + (this.playerState.buildings.goddess_tavern - 1) * 0.15;
-      const passive = getTerritoryPerBattleIncome(this.playerState);
-      const territoryCaptured =
-        victory && !this.playerState.clearedQuests.includes(this.quest.id);
-
-      this.result = {
-        victory,
-        quest: this.quest,
-        goldEarned: Math.round(
-          (victory ? this.quest.rewardGold : this.quest.rewardGold * 0.2) * critMult
-        ),
-        woodEarned: Math.round(
-          (victory ? this.quest.rewardWood : this.quest.rewardWood * 0.25) * critMult
-        ),
-        crystalEarned: Math.round(
-          (victory ? this.quest.rewardCrystal : this.quest.rewardCrystal * 0.2) * critMult
-        ),
-        expEarned: Math.round(
-          (victory ? this.quest.rewardExp : this.quest.rewardExp * 0.25) * tavernExpMult
-        ),
-        critTriggered,
-        territoryCaptured,
-        passiveGold: passive.gold,
-        passiveWood: passive.wood,
-        passiveCrystal: passive.crystal,
-        damageDealt: this.totalDamageDealt,
-        survivors: alliesAlive,
-        durationSec: Math.round(this.elapsedSec),
-      };
+      this.phase = 'outro';
+      this.outroVictory = victory;
+      this.outroTimer = this.outroDuration;
+      this.cheerTickTimer = 0.25;
+      this.autoCamera = true;
+      this.bannerMessage = null;
+      this.shakeIntensity = Math.max(this.shakeIntensity, 6.0);
+      this.audio.playBattleEnd(victory);
     }
   }
+
+  private finalizeBattleResult() {
+    const alliesAlive = this.units.filter((u) => u.team === 'ally' && u.hp > 0).length;
+    const victory = this.outroVictory ?? alliesAlive > 0;
+    this.finished = true;
+    this.phase = 'finished';
+
+    const critTriggered =
+      victory &&
+      this.playerState.systemTalent === 'plunder_x10' &&
+      Math.random() < 0.5;
+    const critMult = critTriggered ? 2.5 : 1;
+    const tavernExpMult = 1 + (this.playerState.buildings.goddess_tavern - 1) * 0.15;
+    const passive = getTerritoryPerBattleIncome(this.playerState);
+    const territoryCaptured =
+      victory && !this.playerState.clearedQuests.includes(this.quest.id);
+
+    const unitStats: BattleUnitStatSummary[] = Object.values(this.statMap).sort(
+      (a, b) =>
+        b.damageDealt + b.damageBlocked * 0.8 + b.kills * 100 -
+        (a.damageDealt + a.damageBlocked * 0.8 + a.kills * 100)
+    );
+    const mvp =
+      unitStats.find((s) => s.isHero && s.damageDealt > 0) || unitStats[0];
+
+    const pointsCaptured = this.controlPoints.filter((c) => c.owner === 'ally').length;
+
+    this.result = {
+      victory,
+      quest: this.quest,
+      goldEarned: Math.round(
+        (victory ? this.quest.rewardGold : this.quest.rewardGold * 0.2) * critMult
+      ),
+      woodEarned: Math.round(
+        (victory ? this.quest.rewardWood : this.quest.rewardWood * 0.25) * critMult
+      ),
+      crystalEarned: Math.round(
+        (victory ? this.quest.rewardCrystal : this.quest.rewardCrystal * 0.2) * critMult
+      ),
+      expEarned: Math.round(
+        (victory ? this.quest.rewardExp : this.quest.rewardExp * 0.25) * tavernExpMult
+      ),
+      critTriggered,
+      territoryCaptured,
+      passiveGold: passive.gold,
+      passiveWood: passive.wood,
+      passiveCrystal: passive.crystal,
+      damageDealt: this.totalDamageDealt,
+      survivors: alliesAlive,
+      durationSec: Math.round(this.elapsedSec),
+      mvpName: mvp?.name,
+      mvpPortrait: mvp?.portrait,
+      mvpDamage: mvp?.damageDealt,
+      mvpKills: mvp?.kills,
+      unitStats,
+      pointsCaptured,
+      totalPoints: this.controlPoints.length,
+      finalAllyMorale: Math.round(this.allyMorale),
+      finalEnemyMorale: Math.round(this.enemyMorale),
+    };
+  }
+
+  // ===== HUD Snapshot & Render =====
 
   getHeroHudList(): HeroHudInfo[] {
     return this.units
@@ -859,447 +2286,127 @@ export class BattleEngine {
       });
   }
 
-  render(ctx: CanvasRenderingContext2D) {
-    ctx.clearRect(0, 0, this.viewWidth, this.viewHeight);
-    this.drawBackground(ctx);
+  getSnapshot(): EngineSnapshot {
+    const alliesAlive = this.units.filter((u) => u.team === 'ally' && u.hp > 0).length;
+    const enemiesAlive = this.units.filter((u) => u.team === 'enemy' && u.hp > 0).length;
 
-    ctx.save();
-    ctx.translate(-this.cameraX, 0);
+    const activeSquads = getActiveSquads(this.playerState);
+    const squadHud: SquadHudInfo[] = activeSquads.map((sq) => {
+      const plan = this.plans[sq.id];
+      const members = this.units.filter((u) => u.team === 'ally' && u.squadId === sq.id);
+      const aliveMembers = members.filter((u) => u.hp > 0);
+      const totalHp = members.reduce((s, u) => s + u.maxHp, 0);
+      const curHp = aliveMembers.reduce((s, u) => s + u.hp, 0);
+      const targetCp = this.controlPoints.find((c) => c.id === plan?.targetPointId);
 
-    // Shockwaves on ground
-    for (const sw of this.shockwaves) {
-      const alpha = Math.max(0, sw.life / sw.maxLife);
-      ctx.save();
-      ctx.globalAlpha = alpha * 0.78;
-      ctx.strokeStyle = sw.color;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.ellipse(sw.x, sw.y, sw.radius, sw.radius * 0.42, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Ground dust puffs (behind units)
-    for (const pt of this.particles) {
-      if (pt.kind !== 'dust') continue;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, (pt.life / pt.maxLife) * 0.55);
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Depth sort visible units (alive + dying) by Y
-    const visibleUnits = this.units
-      .filter((u) => u.hp > 0 || u.deathTimer > 0)
-      .sort((a, b) => a.y - b.y);
-
-    for (const u of visibleUnits) {
-      if (u.x < this.cameraX - 110 || u.x > this.cameraX + this.viewWidth + 110) continue;
-      this.drawUnit(ctx, u);
-    }
-
-    // Melee slash VFX
-    for (const sl of this.slashes) {
-      const progress = 1 - sl.life / sl.maxLife;
-      ctx.save();
-      ctx.translate(sl.x, sl.y);
-      ctx.scale(sl.facing, 1);
-      ctx.globalAlpha = (1 - progress) * 0.85;
-      ctx.strokeStyle = sl.color;
-      ctx.lineWidth = 4 * (1 - progress * 0.5);
-      ctx.beginPath();
-      ctx.arc(0, 0, sl.radius, -Math.PI * 0.45, Math.PI * 0.35);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Hit spark particles (in front of units)
-    for (const pt of this.particles) {
-      if (pt.kind !== 'spark') continue;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Projectiles
-    for (const p of this.projectiles) {
-      ctx.save();
-      const angle = Math.atan2(p.ty - p.y, p.tx - p.x);
-      ctx.translate(p.x, p.y);
-      ctx.rotate(angle);
-      if (p.kind === 'fireball' || p.kind === 'shadow_bolt') {
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.arc(0, 0, p.kind === 'fireball' ? 7 : 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fef08a';
-        ctx.beginPath();
-        ctx.arc(2, 0, 3, 0, Math.PI * 2);
-        ctx.fill();
+      let statusLabel = '待命';
+      if (this.phase === 'planning') {
+        statusLabel = targetCp ? `目標：${targetCp.name}` : '自由推進';
+      } else if (aliveMembers.length === 0) {
+        statusLabel = '全隊陣亡';
+      } else if (aliveMembers.some((u) => u.attackAnim > 0)) {
+        statusLabel =
+          sq.soldierType === 'archer'
+            ? '齊射壓制中'
+            : sq.soldierType === 'cavalry'
+            ? '鐵騎交鋒中'
+            : sq.soldierType === 'shield'
+            ? '盾牆扛線中'
+            : '白刃激戰中';
+      } else if (aliveMembers.some((u) => u.chargeSpeed >= 0.5)) {
+        statusLabel = '全速衝鋒！';
+      } else if (targetCp && targetCp.owner !== 'ally') {
+        statusLabel = `進軍：${targetCp.name}`;
       } else {
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = p.kind === 'wind_arrow' ? 3 : 2;
-        ctx.beginPath();
-        ctx.moveTo(-13, 0);
-        ctx.lineTo(10, 0);
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(13, 0);
-        ctx.lineTo(6, -3);
-        ctx.lineTo(6, 3);
-        ctx.closePath();
-        ctx.fill();
+        statusLabel = '推進掃蕩中';
       }
-      ctx.restore();
-    }
 
-    // Floating texts
-    for (const t of this.texts) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
-      ctx.font = t.big ? 'bold 18px sans-serif' : 'bold 13px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#000000';
-      ctx.fillText(t.text, t.x + 1, t.y + 1);
-      ctx.fillStyle = t.color;
-      ctx.fillText(t.text, t.x, t.y);
-      ctx.restore();
-    }
+      return {
+        squadId: sq.id,
+        name: sq.name,
+        soldierType: sq.soldierType,
+        soldierName: SOLDIER_TEMPLATES[sq.soldierType].name,
+        color: SOLDIER_TEMPLATES[sq.soldierType].color,
+        aliveCount: aliveMembers.length,
+        totalCount: members.length,
+        hpRatio: totalHp > 0 ? curHp / totalHp : 0,
+        stance: plan?.stance ?? 'assault',
+        targetPointId: plan?.targetPointId ?? null,
+        targetPointName: targetCp?.name ?? '未指定',
+        waypointCount: plan?.waypoints.length ?? 0,
+        statusLabel,
+        heroPortraits: sq.heroIds.map((id) => HERO_TEMPLATES[id]?.portrait).filter(Boolean),
+      };
+    });
 
-    ctx.restore();
+    const boss = this.units.find((u) => u.team === 'enemy' && u.isBoss && u.hp > 0);
 
-    // Battlefield mini-radar at top center
-    this.drawMiniRadar(ctx);
-
-    // Skill Cut-in Banner
-    if (this.cutIn) {
-      this.drawCutIn(ctx, this.cutIn);
-    }
-  }
-
-  private drawBackground(ctx: CanvasRenderingContext2D) {
-    const theme = this.quest.arenaTheme;
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, this.groundTop);
-    if (theme === 'plains') {
-      skyGrad.addColorStop(0, '#0f172a');
-      skyGrad.addColorStop(1, '#334155');
-    } else if (theme === 'ruins') {
-      skyGrad.addColorStop(0, '#1e1b4b');
-      skyGrad.addColorStop(1, '#4c1d95');
-    } else {
-      skyGrad.addColorStop(0, '#2a0a0a');
-      skyGrad.addColorStop(1, '#7c2d12');
-    }
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, this.viewWidth, this.groundTop);
-
-    // Parallax distant hills
-    const parallax = -this.cameraX * 0.35;
-    ctx.fillStyle = theme === 'volcano' ? '#450a0a' : theme === 'ruins' ? '#2e1065' : '#1e293b';
-    ctx.beginPath();
-    ctx.moveTo(0, this.groundTop);
-    for (let x = -200; x <= this.viewWidth + 400; x += 180) {
-      const h = 128 + Math.sin(x * 0.015) * 32;
-      ctx.lineTo(x + (parallax % 180), h);
-    }
-    ctx.lineTo(this.viewWidth, this.groundTop);
-    ctx.closePath();
-    ctx.fill();
-
-    // Ground plane
-    const groundGrad = ctx.createLinearGradient(0, this.groundTop, 0, this.viewHeight);
-    if (theme === 'plains') {
-      groundGrad.addColorStop(0, '#365314');
-      groundGrad.addColorStop(1, '#1a2e05');
-    } else if (theme === 'ruins') {
-      groundGrad.addColorStop(0, '#334155');
-      groundGrad.addColorStop(1, '#0f172a');
-    } else {
-      groundGrad.addColorStop(0, '#451a03');
-      groundGrad.addColorStop(1, '#1c1917');
-    }
-    ctx.fillStyle = groundGrad;
-    ctx.fillRect(0, this.groundTop, this.viewWidth, this.viewHeight - this.groundTop);
-
-    // Subtle 3-lane markers & vertical distance stakes (scroll with camera)
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-    ctx.lineWidth = 1;
-    for (const laneY of [295, 375]) {
-      ctx.beginPath();
-      ctx.moveTo(0, laneY);
-      ctx.lineTo(this.viewWidth, laneY);
-      ctx.stroke();
-    }
-    for (let wx = 200; wx < this.worldWidth; wx += 200) {
-      const sx = wx - this.cameraX;
-      if (sx < -20 || sx > this.viewWidth + 20) continue;
-      ctx.strokeStyle = 'rgba(255,255,255,0.035)';
-      ctx.beginPath();
-      ctx.moveTo(sx, this.groundTop);
-      ctx.lineTo(sx, this.viewHeight);
-      ctx.stroke();
-    }
-  }
-
-  private drawUnit(ctx: CanvasRenderingContext2D, u: BattleUnit) {
-    const drawSize = u.isBoss ? 104 : u.isHero ? 88 : 64;
-    const isDying = u.hp <= 0 && u.deathTimer > 0;
-    const deathProgress = isDying ? 1 - u.deathTimer / 0.55 : 0;
-
-    const isWalking = !isDying && u.animState === 'walk' && u.attackAnim <= 0;
-    const isAttacking = !isDying && u.attackAnim > 0;
-    const isWindup = isAttacking && u.attackAnim > 0.23;
-    const isStrike = isAttacking && u.attackAnim <= 0.23;
-
-    // Smooth 60fps skeletal leg & torso angles with D-shaped forward stride ellipse
-    let backLegAngle = 0;
-    let frontLegAngle = 0;
-    let backLegLift = 0;
-    let frontLegLift = 0;
-    let bodyAngle = 0;
-    let bodyBob = 0;
-    let breatheScaleY = 1;
-    let lungeX = 0;
-
-    if (isWalking) {
-      // Canvas +angle is clockwise (foot swings back); -angle is counter-clockwise (foot swings forward)
-      const s = Math.sin(u.walkPhase);
-      const c = Math.cos(u.walkPhase);
-      frontLegAngle = -s * 0.52;
-      backLegAngle = s * 0.52;
-      // Lift foot while swinging forward (c > 0 for front leg, c < 0 for back leg); plant flat while pushing backward!
-      const liftAmp = drawSize * 0.085;
-      frontLegLift = c > 0 ? c * liftAmp : 0;
-      backLegLift = c < 0 ? -c * liftAmp : 0;
-      bodyAngle = 0.08 + Math.abs(s) * 0.025; // forward sprint lean
-      bodyBob = Math.abs(s) * 2.0;            // subtle natural stride bob
-    } else if (isWindup) {
-      frontLegAngle = 0.18;
-      backLegAngle = -0.18;
-      bodyAngle = -0.16;
-      lungeX = -u.facing * 4;
-    } else if (isStrike) {
-      const strikeT = Math.sin((u.attackAnim / 0.23) * Math.PI);
-      frontLegAngle = 0.26;
-      backLegAngle = -0.26;
-      bodyAngle = 0.22 * strikeT;
-      lungeX = u.facing * (u.isHero ? 9 : 6) * strikeT;
-    } else if (!isDying) {
-      // Idle gentle breathing
-      breatheScaleY = 1 + Math.sin(u.animTime * 3.2) * 0.018;
-    }
-
-    ctx.save();
-    ctx.translate(u.x + lungeX, u.y);
-    if (isDying) {
-      ctx.globalAlpha = Math.max(0, 1 - deathProgress);
-    }
-
-    // Ground shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    ctx.beginPath();
-    ctx.ellipse(0, 3, drawSize * 0.26, drawSize * 0.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Hero / Boss glowing aura ring
-    if ((u.isHero || u.isBoss) && !isDying) {
-      ctx.strokeStyle = u.isBoss ? '#ef4444' : u.color;
-      ctx.lineWidth = isStrike ? 3.2 : 2.2;
-      ctx.beginPath();
-      ctx.ellipse(
-        0,
-        3,
-        drawSize * (isStrike ? 0.39 : 0.34),
-        drawSize * (isStrike ? 0.15 : 0.13),
-        0,
-        0,
-        Math.PI * 2
-      );
-      ctx.stroke();
-    }
-
-    // 3-Part Skeletal Rig transform
-    ctx.save();
-    if (isDying) {
-      ctx.rotate(-u.facing * deathProgress * 1.4);
-    }
-    ctx.scale(u.facing, 1);
-
-    const rigImg = this.loadImage(u.sheet);
-    const partW = 256;
-    const baseTop = -drawSize + 8;
-    const baseLeft = -drawSize * 0.5;
-    const hipY = baseTop + (203 / 256) * drawSize;
-
-    const drawRigPart = (
-      partIdx: number,
-      px: number,
-      py: number,
-      angle: number,
-      sy = 1,
-      liftY = 0
-    ) => {
-      ctx.save();
-      ctx.translate(px, py - bodyBob - liftY);
-      ctx.rotate(angle);
-      if (sy !== 1) ctx.scale(1, sy);
-      ctx.drawImage(
-        rigImg,
-        partIdx * partW,
-        0,
-        partW,
-        partW,
-        baseLeft - px,
-        baseTop - py,
-        drawSize,
-        drawSize
-      );
-      ctx.restore();
+    return {
+      phase: this.phase,
+      outroVictory: this.outroVictory,
+      alliesAlive,
+      enemiesAlive,
+      allyMorale: Math.round(this.allyMorale),
+      enemyMorale: Math.round(this.enemyMorale),
+      selectedSquadId: this.selectedSquadId,
+      autoCamera: this.autoCamera,
+      cameraZoom: this.cameraZoom,
+      elapsedSec: Math.round(this.elapsedSec),
+      bannerMessage: this.bannerMessage,
+      bossHud: boss
+        ? {
+            name: boss.name,
+            hp: boss.hp,
+            maxHp: boss.maxHp,
+            casting: boss.bossSkillPending,
+          }
+        : null,
+      heroHud: this.getHeroHudList(),
+      squadHud,
+      controlPoints: this.controlPoints.map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        owner: c.owner,
+        captureProgress: Math.round(c.captureProgress),
+        effectDesc: c.effectDesc,
+      })),
+      plans: this.plans,
     };
-
-    if (rigImg.complete && rigImg.naturalWidth >= partW * 3) {
-      if (u.hitFlash > 0) {
-        ctx.filter = 'brightness(2.2) contrast(1.1)';
-      }
-
-      // Hero strike motion afterimage ghost
-      if (u.isHero && isStrike && !isDying) {
-        ctx.save();
-        ctx.globalAlpha = 0.25;
-        ctx.translate(-8, 0);
-        drawRigPart(0, 0, hipY, bodyAngle * 0.6, 1, 0);
-        ctx.restore();
-      }
-
-      // 1. Back leg (pivots from rear hip, genuinely lifts when swinging forward)
-      drawRigPart(1, -drawSize * 0.04, hipY, backLegAngle, 1, backLegLift);
-      // 2. Front leg (pivots from front hip, genuinely lifts when swinging forward)
-      drawRigPart(2, drawSize * 0.04, hipY, frontLegAngle, 1, frontLegLift);
-      // 3. Upper body + head + weapon (pivots smoothly from waist/hip)
-      drawRigPart(0, 0, hipY, bodyAngle, breatheScaleY, 0);
-
-      ctx.filter = 'none';
-    } else {
-      const img = this.loadImage(u.sprite);
-      if (img.complete && img.naturalWidth > 0) {
-        ctx.drawImage(img, baseLeft, baseTop - bodyBob, drawSize, drawSize);
-      } else {
-        ctx.fillStyle = u.color;
-        ctx.beginPath();
-        ctx.arc(0, -24, 16, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-
-    // HP bar (show for heroes/bosses always, and for damaged soldiers)
-    if (!isDying && (u.isHero || u.isBoss || u.hp < u.maxHp)) {
-      const barW = u.isBoss ? 54 : u.isHero ? 46 : 30;
-      const barH = u.isHero || u.isBoss ? 5 : 3.5;
-      const barY = -drawSize + 2;
-      const ratio = Math.max(0, u.hp / u.maxHp);
-
-      ctx.fillStyle = 'rgba(15,23,42,0.88)';
-      ctx.fillRect(-barW / 2 - 1, barY - 1, barW + 2, barH + 2);
-      ctx.fillStyle =
-        u.team === 'ally' ? (u.isHero ? '#fbbf24' : '#22c55e') : '#ef4444';
-      ctx.fillRect(-barW / 2, barY, barW * ratio, barH);
-
-      if (u.isHero || u.isBoss) {
-        ctx.font = 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#000000';
-        ctx.fillText(u.name, 1, barY - 4);
-        ctx.fillStyle = u.isBoss ? '#fca5a5' : '#fef08a';
-        ctx.fillText(u.name, 0, barY - 5);
-      }
-    }
-
-    ctx.restore();
   }
 
-  private drawMiniRadar(ctx: CanvasRenderingContext2D) {
-    const rw = 260;
-    const rh = 18;
-    const rx = (this.viewWidth - rw) / 2;
-    const ry = 10;
-
-    ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(rx, ry, rw, rh, 9);
-    ctx.fill();
-    ctx.stroke();
-
-    // Viewport box
-    const vx = rx + (this.cameraX / this.worldWidth) * rw;
-    const vw = (this.viewWidth / this.worldWidth) * rw;
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(vx, ry + 2, vw, rh - 4);
-
-    for (const u of this.units) {
-      if (u.hp <= 0) continue;
-      const px = rx + (u.x / this.worldWidth) * rw;
-      const py = ry + 3 + ((u.y - this.groundTop) / (this.groundBottom - this.groundTop)) * (rh - 6);
-      ctx.fillStyle = u.team === 'ally' ? (u.isHero ? '#fbbf24' : '#38bdf8') : u.isBoss ? '#f43f5e' : '#ef4444';
-      ctx.beginPath();
-      ctx.arc(px, py, u.isHero || u.isBoss ? 2.6 : 1.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  private drawCutIn(ctx: CanvasRenderingContext2D, cutIn: SkillCutIn) {
-    const alpha = Math.min(1, cutIn.timer * 2.5);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-
-    const grad = ctx.createLinearGradient(0, 36, this.viewWidth, 128);
-    grad.addColorStop(0, 'rgba(15,23,42,0.94)');
-    grad.addColorStop(0.55, 'rgba(15,23,42,0.85)');
-    grad.addColorStop(1, 'rgba(15,23,42,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 36, this.viewWidth, 92);
-
-    ctx.strokeStyle = cutIn.color;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(0, 36);
-    ctx.lineTo(this.viewWidth * 0.72, 36);
-    ctx.moveTo(0, 128);
-    ctx.lineTo(this.viewWidth * 0.72, 128);
-    ctx.stroke();
-
-    const img = this.loadImage(cutIn.portrait);
-    if (img.complete && img.naturalWidth > 0) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(22, 42, 78, 80, 10);
-      ctx.clip();
-      ctx.drawImage(img, 22, 38, 78, 104);
-      ctx.restore();
-    }
-
-    ctx.fillStyle = cutIn.color;
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText(`★ ${cutIn.heroName} 奧義發動 ★`, 116, 68);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 28px sans-serif';
-    ctx.fillText(cutIn.skillName, 116, 106);
-
-    ctx.restore();
+  render(ctx: CanvasRenderingContext2D) {
+    renderBattleScene(ctx, {
+      viewWidth: this.viewWidth,
+      viewHeight: this.viewHeight,
+      worldWidth: this.worldWidth,
+      worldHeight: this.worldHeight,
+      camCenterX: this.camCenterX,
+      camCenterY: this.camCenterY,
+      cameraZoom: this.cameraZoom,
+      shakeX: this.shakeX,
+      shakeY: this.shakeY,
+      phase: this.phase,
+      quest: this.quest,
+      units: this.units,
+      controlPoints: this.controlPoints,
+      plans: this.plans,
+      selectedSquadId: this.selectedSquadId,
+      projectiles: this.projectiles,
+      deflectedArrows: this.deflectedArrows,
+      groundArrows: this.groundArrows,
+      corpses: this.corpses,
+      scorchMarks: this.scorchMarks,
+      meteors: this.meteors,
+      shockwaves: this.shockwaves,
+      slashes: this.slashes,
+      particles: this.particles,
+      texts: this.texts,
+      cutIn: this.cutIn,
+      outroVictory: this.outroVictory,
+      outroProgress: this.phase === 'outro' ? 1 - this.outroTimer / this.outroDuration : 0,
+      elapsedSec: this.elapsedSec,
+      loadImage: this.loadImage,
+    });
   }
 }

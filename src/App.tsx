@@ -52,6 +52,7 @@ import {
   SystemTalentId,
 } from './types/game';
 import { BattleView } from './components/BattleView';
+import { LivePortrait } from './components/LivePortrait';
 
 const STORAGE_KEY = 'mercenary_legion_save_v1';
 
@@ -1074,7 +1075,7 @@ export function App() {
 
           {/* Tab 3: Heroes & Tavern */}
           {tab === 'heroes' && (
-            <div className="grid-3">
+            <div className="grid-heroes">
               {Object.values(HERO_TEMPLATES).map((t) => {
                 const owned = player.heroes.find((h) => h.id === t.id);
                 const level = owned ? owned.level : 1;
@@ -1090,7 +1091,12 @@ export function App() {
                     className={`card ${assignedSquadId !== null ? 'card-gold' : ''}`}
                   >
                     <div className="hero-portrait-wrap">
-                      <img src={t.portrait} alt={t.name} />
+                      <LivePortrait
+                        heroId={t.id}
+                        src={t.portrait}
+                        alt={t.name}
+                        accentColor={t.accentColor}
+                      />
                       <span className="hero-overlay-badge">
                         {owned ? `Lv.${level}` : '酒館待招募'}
                       </span>
@@ -1520,15 +1526,16 @@ export function App() {
                             <div style={{ fontSize: 12, color: st.color, fontWeight: 700 }}>
                               配屬兵種（{st.role}）
                             </div>
-                            <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-                              {(['shield', 'spear', 'archer'] as SoldierType[]).map((type) => (
+                            <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
+                              {(['shield', 'spear', 'sword', 'cavalry', 'archer'] as SoldierType[]).map((type) => (
                                 <button
                                   key={type}
                                   disabled={!unlocked}
                                   onClick={() => handleChangeSquadSoldierType(sq.id, type)}
                                   style={{
-                                    flex: 1,
-                                    padding: '4px 6px',
+                                    flex: '1 1 18%',
+                                    minWidth: 46,
+                                    padding: '4px 5px',
                                     borderRadius: 6,
                                     fontSize: 12,
                                     fontWeight: 700,
@@ -1539,7 +1546,15 @@ export function App() {
                                     color: sq.soldierType === type ? '#0f172a' : '#cbd5e1',
                                   }}
                                 >
-                                  {type === 'shield' ? '盾兵' : type === 'spear' ? '槍兵' : '弓兵'}
+                                  {type === 'shield'
+                                    ? '盾兵'
+                                    : type === 'spear'
+                                    ? '槍兵'
+                                    : type === 'sword'
+                                    ? '劍兵'
+                                    : type === 'cavalry'
+                                    ? '騎兵'
+                                    : '弓兵'}
                                 </button>
                               ))}
                             </div>

@@ -1,8 +1,45 @@
-export type HeroClass = 'vanguard' | 'mage' | 'ranger';
+export type HeroClass = 'vanguard' | 'mage' | 'ranger' | 'cavalry';
 
-export type SoldierType = 'shield' | 'spear' | 'archer';
+export type SoldierType = 'shield' | 'spear' | 'sword' | 'cavalry' | 'archer';
 
 export type SquadLane = 'top' | 'mid' | 'bot';
+
+export type ControlPointType = 'banner' | 'watchtower' | 'supply' | 'stronghold';
+
+export type SquadOrderStance = 'assault' | 'hold' | 'flank' | 'volley';
+
+export interface ControlPointConfig {
+  id: string;
+  name: string;
+  type: ControlPointType;
+  x: number;
+  y: number;
+  radius: number;
+  initialOwner: 'neutral' | 'ally' | 'enemy';
+  effectDesc: string;
+}
+
+export interface SquadBattlePlan {
+  squadId: number;
+  spawnX: number;
+  spawnY: number;
+  waypoints: { x: number; y: number }[];
+  targetPointId: string | null;
+  stance: SquadOrderStance;
+}
+
+export interface BattleUnitStatSummary {
+  id: string;
+  name: string;
+  isHero: boolean;
+  portrait?: string;
+  color: string;
+  damageDealt: number;
+  damageTaken: number;
+  damageBlocked: number;
+  kills: number;
+  chargesLanded: number;
+}
 
 export type SystemTalentId = 'plunder_x10' | 'infinite_legion' | 'goddess_charm';
 
@@ -115,6 +152,7 @@ export interface Quest {
   territoryIncomeGold: number;
   territoryIncomeWood: number;
   waves: QuestEnemyWave[];
+  controlPoints: ControlPointConfig[];
   arenaTheme: 'plains' | 'ruins' | 'volcano';
 }
 
@@ -150,4 +188,13 @@ export interface BattleResult {
   damageDealt: number;
   survivors: number;
   durationSec: number;
+  mvpName?: string;
+  mvpPortrait?: string;
+  mvpDamage?: number;
+  mvpKills?: number;
+  unitStats?: BattleUnitStatSummary[];
+  pointsCaptured?: number;
+  totalPoints?: number;
+  finalAllyMorale?: number;
+  finalEnemyMorale?: number;
 }

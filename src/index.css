@@ -151,6 +151,12 @@ button:disabled {
   gap: 16px;
 }
 
+.grid-heroes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
@@ -179,16 +185,134 @@ button:disabled {
   background: #0f172a;
 }
 
-.hero-portrait-wrap img {
+/* 2.5D Pseudo-Live2D Portrait Animations */
+.live-portrait-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+
+.live-portrait-parallax {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.live-portrait-parallax.bouncing {
+  animation: liveBounce 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.live-portrait-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: top center;
-  transition: transform 0.35s ease;
+  transform-origin: center 72%;
+  animation: liveBreathe 4.6s ease-in-out infinite;
+  will-change: transform;
 }
 
-.card:hover .hero-portrait-wrap img {
-  transform: scale(1.04);
+.live-portrait-sheen {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  animation: liveSheen 6.5s ease-in-out infinite;
+  mix-blend-mode: screen;
+}
+
+.live-portrait-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.live-badge {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  color: #f8fafc;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.live-speech-bubble {
+  position: absolute;
+  left: 10px;
+  right: 86px;
+  bottom: 36px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #fbbf24;
+  color: #f8fafc;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+  animation: bubblePop 0.22s ease-out;
+  pointer-events: none;
+}
+
+@keyframes liveBreathe {
+  0%, 100% {
+    transform: scale(1.03, 1.03) translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.046, 1.062) translateY(-2.5px) rotate(0.35deg);
+  }
+}
+
+@keyframes liveSheen {
+  0%, 55% {
+    transform: translateX(-110%) rotate(8deg);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(115%) rotate(8deg);
+    opacity: 0;
+  }
+}
+
+@keyframes liveBounce {
+  0% {
+    scale: 1;
+  }
+  45% {
+    scale: 1.055;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes bubblePop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .hero-overlay-badge {
@@ -297,12 +421,16 @@ button:disabled {
   overflow: hidden;
   border: 1px solid rgba(251, 191, 36, 0.3);
   background: #020617;
+  overscroll-behavior: contain;
+  touch-action: none;
 }
 
 .battle-canvas {
   width: 100%;
   height: auto;
   display: block;
+  overscroll-behavior: contain;
+  touch-action: none;
 }
 
 .battle-skill-bar {
@@ -355,7 +483,148 @@ button:disabled {
   background: #111827;
   border: 1px solid rgba(251, 191, 36, 0.45);
   border-radius: 18px;
-  padding: 24px;
+  padding: 20px;
   text-align: center;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+  max-height: 94%;
+  overflow-y: auto;
+}
+
+.morale-track {
+  width: 130px;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f43f5e, #e11d48);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.morale-fill-ally {
+  height: 100%;
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  transition: width 0.25s ease;
+}
+
+.battle-overlay-pill {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.battle-event-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid #fbbf24;
+  color: #fde68a;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.boss-hud-bar {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, 85%);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  pointer-events: none;
+}
+
+.planning-dock {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.planning-squads-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 10px;
+}
+
+.squad-plan-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.squad-plan-card.selected {
+  border-color: #fbbf24;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.22);
+}
+
+.start-battle-btn {
+  width: 100%;
+  padding: 12px 18px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+
+.spectate-hud-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.squad-live-card {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.mvp-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(30, 41, 59, 0.9));
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  margin-bottom: 10px;
+}
+
+.mvp-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: top center;
+  border: 1.5px solid #fbbf24;
+}
+
+.stat-breakdown-box {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  margin-bottom: 10px;
 }

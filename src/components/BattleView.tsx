@@ -1,7 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FastForward, LogOut, Sparkles, Swords, Trophy, Skull } from 'lucide-react';
-import { BattleEngine, HeroHudInfo } from '../engine/BattleEngine';
-import { BattleResult, PlayerState, Quest } from '../types/game';
+import {
+  Compass,
+  Crosshair,
+  Crown,
+  FastForward,
+  Flag,
+  LogOut,
+  Play,
+  RotateCcw,
+  Shield,
+  Skull,
+  Swords,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { BattleEngine } from '../engine/BattleEngine';
+import { EngineSnapshot } from '../engine/BattleTypes';
+import { BattleResult, PlayerState, Quest, SquadOrderStance } from '../types/game';
 
 interface BattleViewProps {
   player: PlayerState;
@@ -9,6 +25,13 @@ interface BattleViewProps {
   onComplete: (result: BattleResult) => void;
   onRetreat: () => void;
 }
+
+const STANCE_OPTIONS: { id: SquadOrderStance; label: string; hint: string }[] = [
+  { id: 'assault', label: '突擊', hint: '直插目標並積極接戰' },
+  { id: 'hold', label: '固守', hint: '奪點後結陣死守防線' },
+  { id: 'flank', label: '包抄', hint: '繞過側翼突襲敵後排' },
+  { id: 'volley', label: '齊射', hint: '遠程維持射程齊射壓制' },
+];
 
 export const BattleView: React.FC<BattleViewProps> = ({
   player,
@@ -18,17 +41,20 @@ export const BattleView: React.FC<BattleViewProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<BattleEngine | null>(null);
+  const isPanningRef = useRef(false);
+  const lastPanPosRef = useRef({ x: 0, y: 0 });
 
-  const [heroHud, setHeroHud] = useState<HeroHudInfo[]>([]);
-  const [autoSkill, setAutoSkill] = useState(true);
-  const [speed, setSpeed] = useState<1 | 2>(1);
+  const [snapshot, setSnapshot] = useState<EngineSnapshot | null>(null);
+  const [speed, setSpeed] = useState<0.5 | 1 | 2>(0.5);
+  const [muted, setMuted] = useState(false);
   const [result, setResult] = useState<BattleResult | null>(null);
-  const [counts, setCounts] = useState({ allies: 0, enemies: 0 });
 
   useEffect(() => {
     const engine = new BattleEngine(player, quest);
+    engine.audio.setMuted(muted);
+    engine.speedMultiplier = speed;
     engineRef.current = engine;
-    setHeroHud(engine.getHeroHudList());
+    setSnapshot(engine.getSnapshot());
     setResult(null);
 
     let animId = 0;
@@ -51,10 +77,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       hudTimer += dt;
       if (hudTimer >= 0.08 || engine.finished) {
         hudTimer = 0;
-        setHeroHud(engine.getHeroHudList());
-        const allies = engine.units.filter((u) => u.team === 'ally' && u.hp > 0).length;
-        const enemies = engine.units.filter((u) => u.team === 'enemy' && u.hp > 0).length;
-        setCounts({ allies, enemies });
+        setSnapshot(engine.getSnapshot());
       }
 
       if (engine.finished && engine.result) {
@@ -66,40 +89,120 @@ export const BattleView: React.FC<BattleViewProps> = ({
     };
 
     animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
+
+    const canvasEl = canvasRef.current;
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!canvasEl || !engineRef.current) return;
+      const rect = canvasEl.getBoundingClientRect();
+      const sx = ((e.clientX - rect.left) / rect.width) * canvasEl.width;
+      const sy = ((e.clientY - rect.top) / rect.height) * canvasEl.height;
+      engineRef.current.zoomAt(e.deltaY < 0 ? 0.08 : -0.08, sx, sy);
+      setSnapshot(engineRef.current.getSnapshot());
+    };
+    canvasEl?.addEventListener('wheel', onNativeWheel, { passive: false });
+
+    return () => {
+      cancelAnimationFrame(animId);
+      canvasEl?.removeEventListener('wheel', onNativeWheel);
+    };
   }, [player, quest]);
 
-  const toggleAutoSkill = () => {
-    const next = !autoSkill;
-    setAutoSkill(next);
-    if (engineRef.current) {
-      engineRef.current.autoSkill = next;
+  const toCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { sx: 0, sy: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      sx: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      sy: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const { sx, sy } = toCanvasCoords(e);
+
+    if (e.button === 1 || e.button === 2) {
+      isPanningRef.current = true;
+      lastPanPosRef.current = { x: e.clientX, y: e.clientY };
+      return;
+    }
+
+    const handled = engine.handleCanvasPointerDown(sx, sy);
+    if (handled) {
+      setSnapshot(engine.getSnapshot());
+    } else if (engine.phase === 'fighting') {
+      isPanningRef.current = true;
+      lastPanPosRef.current = { x: e.clientX, y: e.clientY };
     }
   };
 
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (isPanningRef.current) {
+      const canvas = canvasRef.current;
+      const scale = canvas ? canvas.width / canvas.getBoundingClientRect().width : 1;
+      const dx = (e.clientX - lastPanPosRef.current.x) * scale;
+      const dy = (e.clientY - lastPanPosRef.current.y) * scale;
+      lastPanPosRef.current = { x: e.clientX, y: e.clientY };
+      engine.panBy(dx, dy);
+      setSnapshot(engine.getSnapshot());
+      return;
+    }
+    if (engine.phase === 'planning') {
+      const { sx, sy } = toCanvasCoords(e);
+      engine.handleCanvasPointerMove(sx, sy);
+    }
+  };
+
+  const handlePointerUp = () => {
+    isPanningRef.current = false;
+    engineRef.current?.handleCanvasPointerUp();
+  };
+
   const toggleSpeed = () => {
-    const next: 1 | 2 = speed === 1 ? 2 : 1;
+    const next: 0.5 | 1 | 2 = speed === 0.5 ? 1 : speed === 1 ? 2 : 0.5;
     setSpeed(next);
     if (engineRef.current) {
       engineRef.current.speedMultiplier = next;
     }
   };
 
-  const handleCastSkill = (heroId: string) => {
-    engineRef.current?.triggerHeroSkill(heroId);
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    engineRef.current?.audio.setMuted(next);
   };
 
-  const handleCastAllSkills = () => {
-    engineRef.current?.triggerAllReadySkills();
+  const toggleAutoCamera = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.setAutoCamera(!engine.autoCamera);
+    setSnapshot(engine.getSnapshot());
   };
 
-  const readyCount = heroHud.filter((h) => h.skillReady).length;
+  const handleStartBattle = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.startBattle();
+    setSnapshot(engine.getSnapshot());
+  };
+
+  const phase = snapshot?.phase ?? 'planning';
+  const maxUnitStatDamage = Math.max(
+    1,
+    ...(result?.unitStats?.map((u) => Math.max(u.damageDealt, u.damageBlocked)) ?? [1])
+  );
 
   return (
     <div className="battle-container">
+      {/* Header & Morale Bar */}
       <div className="battle-header">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <Swords size={20} color="#fbbf24" />
             <h2 style={{ fontSize: 18, fontWeight: 800 }}>{quest.title}</h2>
             <span
@@ -107,113 +210,297 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 fontSize: 12,
                 padding: '2px 10px',
                 borderRadius: 999,
-                background: 'rgba(251, 191, 36, 0.16)',
-                color: '#fde68a',
+                background: phase === 'planning' ? 'rgba(56, 189, 248, 0.18)' : 'rgba(251, 191, 36, 0.18)',
+                color: phase === 'planning' ? '#7dd3fc' : '#fde68a',
+                fontWeight: 700,
               }}
             >
-              我方 {counts.allies} vs 敵軍 {counts.enemies}
+              {phase === 'planning'
+                ? '戰前沙盤佈陣'
+                : phase === 'outro'
+                ? snapshot?.outroVictory
+                  ? '凱旋慶祝中'
+                  : '戰局落幕'
+                : `第 ${snapshot?.elapsedSec ?? 0} 秒・實戰演示`}
+            </span>
+            <span
+              style={{
+                fontSize: 12,
+                padding: '2px 10px',
+                borderRadius: 999,
+                background: 'rgba(30, 41, 59, 0.9)',
+                color: '#e2e8f0',
+              }}
+            >
+              我方 {snapshot?.alliesAlive ?? 0} vs 敵軍 {snapshot?.enemiesAlive ?? 0}
             </span>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>{quest.description}</p>
+
+          {/* Control Points + Morale Strip */}
+          {snapshot && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+                <span style={{ color: '#38bdf8', fontWeight: 700 }}>
+                  我方士氣 {snapshot.allyMorale}
+                </span>
+                <div className="morale-track">
+                  <div
+                    className="morale-fill-ally"
+                    style={{
+                      width: `${(snapshot.allyMorale / Math.max(1, snapshot.allyMorale + snapshot.enemyMorale)) * 100}%`,
+                    }}
+                  />
+                </div>
+                <span style={{ color: '#fb7185', fontWeight: 700 }}>
+                  {snapshot.enemyMorale} 敵軍士氣
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                {snapshot.controlPoints.map((cp) => (
+                  <span
+                    key={cp.id}
+                    style={{
+                      fontSize: 11,
+                      padding: '2px 8px',
+                      borderRadius: 6,
+                      border: `1px solid ${
+                        cp.owner === 'ally' ? '#38bdf8' : cp.owner === 'enemy' ? '#f43f5e' : '#64748b'
+                      }`,
+                      background:
+                        cp.owner === 'ally'
+                          ? 'rgba(56, 189, 248, 0.16)'
+                          : cp.owner === 'enemy'
+                          ? 'rgba(244, 63, 94, 0.16)'
+                          : 'rgba(15, 23, 42, 0.7)',
+                      color:
+                        cp.owner === 'ally' ? '#7dd3fc' : cp.owner === 'enemy' ? '#fda4af' : '#cbd5e1',
+                    }}
+                  >
+                    <Flag size={10} style={{ display: 'inline', marginRight: 3 }} />
+                    {cp.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {readyCount > 0 && (
-            <button
-              className="btn btn-rose"
-              onClick={handleCastAllSkills}
-              style={{ padding: '8px 12px', fontSize: 13 }}
-            >
-              <Sparkles size={15} />
-              全軍奧義 ({readyCount})
-            </button>
-          )}
           <button
-            className={`btn ${autoSkill ? 'btn-emerald' : 'btn-ghost'}`}
-            onClick={toggleAutoSkill}
-            style={{ padding: '8px 12px', fontSize: 13 }}
+            className={`btn ${snapshot?.autoCamera ? 'btn-emerald' : 'btn-ghost'}`}
+            onClick={toggleAutoCamera}
+            style={{ padding: '7px 11px', fontSize: 12 }}
           >
-            <Sparkles size={15} />
-            自動奧義：{autoSkill ? '開' : '關'}
+            <Crosshair size={14} />
+            {snapshot?.autoCamera ? '自動鏡頭' : '自由視角（點此重置）'}
           </button>
           <button
-            className={`btn ${speed === 2 ? 'btn-primary' : 'btn-ghost'}`}
+            className={`btn ${speed > 0.5 ? 'btn-primary' : 'btn-ghost'}`}
             onClick={toggleSpeed}
-            style={{ padding: '8px 12px', fontSize: 13 }}
+            style={{ padding: '7px 11px', fontSize: 12 }}
+            title="切換播放速度（0.5x / 1x / 2x）"
           >
-            <FastForward size={15} />
+            <FastForward size={14} />
             {speed}x 速度
           </button>
           <button
             className="btn btn-ghost"
-            onClick={onRetreat}
-            style={{ padding: '8px 12px', fontSize: 13 }}
+            onClick={toggleMute}
+            style={{ padding: '7px 11px', fontSize: 12 }}
+            title={muted ? '開啟音效' : '靜音'}
           >
-            <LogOut size={15} />
+            {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+          </button>
+          <button
+            className="btn btn-ghost"
+            onClick={onRetreat}
+            style={{ padding: '7px 11px', fontSize: 12 }}
+          >
+            <LogOut size={14} />
             撤退
           </button>
         </div>
       </div>
 
+      {/* Tactical 2.5D Battlefield Canvas */}
       <div className="battle-canvas-wrap">
         <canvas
           ref={canvasRef}
-          width={1040}
-          height={500}
+          width={1080}
+          height={600}
           className="battle-canvas"
+          style={{ cursor: phase === 'planning' ? 'crosshair' : 'grab' }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+          onContextMenu={(e) => e.preventDefault()}
         />
 
+        {/* Skip Outro Button */}
+        {phase === 'outro' && (
+          <button
+            className="btn btn-ghost"
+            onClick={() => engineRef.current?.skipOutro()}
+            style={{
+              position: 'absolute',
+              bottom: 14,
+              right: 14,
+              padding: '6px 14px',
+              fontSize: 12,
+              background: 'rgba(15, 23, 42, 0.85)',
+              borderColor: 'rgba(251, 191, 36, 0.45)',
+              color: '#fde68a',
+            }}
+          >
+            查看結算 →
+          </button>
+        )}
+
+        {/* Planning Guide Overlay */}
+        {phase === 'planning' && (
+          <div className="battle-overlay-pill">
+            <Compass size={14} color="#7dd3fc" />
+            <span>
+              先點選下方／場上小隊 → 拖曳藍區調位 ・ 點據點設目標 ・ 點戰場空地設繞行路徑（滾輪可縮放）
+            </span>
+          </div>
+        )}
+
+        {/* Dynamic Event Banner */}
+        {phase === 'fighting' && snapshot?.bannerMessage && (
+          <div className="battle-event-banner">{snapshot.bannerMessage}</div>
+        )}
+
+        {/* Boss HP Bar */}
+        {phase === 'fighting' && snapshot?.bossHud && (
+          <div className="boss-hud-bar">
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800 }}>
+              <span style={{ color: '#fca5a5' }}>
+                ☠️ {snapshot.bossHud.name}
+              </span>
+              {snapshot.bossHud.casting && (
+                <span style={{ color: '#fde047' }}>⚠️ 必殺技蓄力中！</span>
+              )}
+            </div>
+            <div className="progress-track" style={{ height: 7, marginTop: 4 }}>
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${Math.max(0, (snapshot.bossHud.hp / snapshot.bossHud.maxHp) * 100)}%`,
+                  background: 'linear-gradient(90deg, #dc2626, #f97316)',
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Result Modal with MVP & Unit Breakdown */}
         {result && (
           <div className="battle-result-overlay">
-            <div className="result-modal">
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+            <div className="result-modal" style={{ maxWidth: 560 }}>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                 {result.victory ? (
-                  <Trophy size={48} color="#fbbf24" />
+                  <Trophy size={44} color="#fbbf24" />
                 ) : (
-                  <Skull size={48} color="#f43f5e" />
+                  <Skull size={44} color="#f43f5e" />
                 )}
               </div>
               <h3
                 style={{
-                  fontSize: 25,
+                  fontSize: 23,
                   fontWeight: 800,
                   color: result.victory ? '#fde68a' : '#fda4af',
-                  marginBottom: 6,
+                  marginBottom: 4,
                 }}
               >
-                {result.victory ? '出征大勝・戰利品滿載！' : '軍團撤退・整軍再戰'}
+                {result.victory ? '出征大捷・戰利品滿載！' : '軍團撤退・整軍再戰'}
               </h3>
-              <p style={{ fontSize: 13, color: '#94a3b8', marginBottom: 12 }}>
-                戰鬥耗時 {result.durationSec} 秒・總輸出傷害 {result.damageDealt.toLocaleString()}
+              <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 10 }}>
+                耗時 {result.durationSec} 秒 ・ 總傷害 {result.damageDealt.toLocaleString()} ・ 佔領據點{' '}
+                {result.pointsCaptured ?? 0}/{result.totalPoints ?? 0} ・ 士氣 {result.finalAllyMorale ?? 50} vs{' '}
+                {result.finalEnemyMorale ?? 50}
               </p>
+
+              {/* MVP Spotlight */}
+              {result.mvpName && (
+                <div className="mvp-card">
+                  {result.mvpPortrait && (
+                    <img src={result.mvpPortrait} alt={result.mvpName} className="mvp-avatar" />
+                  )}
+                  <div style={{ flex: 1, textAlign: 'left' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#fbbf24', fontSize: 12, fontWeight: 800 }}>
+                      <Crown size={14} /> 本場戰神 MVP
+                    </div>
+                    <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
+                      {result.mvpName}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right', fontSize: 12 }}>
+                    <div style={{ color: '#fde68a', fontWeight: 800 }}>
+                      輸出 {(result.mvpDamage ?? 0).toLocaleString()}
+                    </div>
+                    <div style={{ color: '#94a3b8' }}>擊殺 {result.mvpKills ?? 0} 敵軍</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Unit Breakdown */}
+              {result.unitStats && result.unitStats.length > 0 && (
+                <div className="stat-breakdown-box">
+                  {result.unitStats.slice(0, 5).map((u) => {
+                    const primaryVal = u.damageDealt > 0 ? u.damageDealt : u.damageBlocked;
+                    const barPct = Math.min(100, Math.round((primaryVal / maxUnitStatDamage) * 100));
+                    return (
+                      <div key={u.id} style={{ marginBottom: 6 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+                          <span style={{ color: u.color, fontWeight: 700 }}>{u.name}</span>
+                          <span style={{ color: '#cbd5e1' }}>
+                            傷害 {u.damageDealt.toLocaleString()}
+                            {u.damageBlocked > 0 ? ` ・ 格擋 ${u.damageBlocked}` : ''}
+                            {u.chargesLanded > 0 ? ` ・ 破陣 ${u.chargesLanded}` : ''} ・ 擊殺 {u.kills}
+                          </span>
+                        </div>
+                        <div className="progress-track" style={{ height: 5 }}>
+                          <div
+                            className="progress-fill"
+                            style={{ width: `${barPct}%`, background: u.color }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {result.critTriggered && (
                 <div
                   style={{
-                    marginBottom: 10,
-                    padding: '6px 12px',
-                    borderRadius: 10,
+                    marginBottom: 8,
+                    padding: '5px 10px',
+                    borderRadius: 8,
                     background: 'rgba(245, 158, 11, 0.22)',
                     border: '1px solid #fbbf24',
                     color: '#fde047',
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: 800,
                   }}
                 >
-                  ★ 叮！觸發【神級掠奪暴擊】戰利品資源 2.5 倍！
+                  ★ 觸發【神級掠奪暴擊】戰利品資源 2.5 倍！
                 </div>
               )}
 
               {result.territoryCaptured && (
                 <div
                   style={{
-                    marginBottom: 10,
-                    padding: '6px 12px',
-                    borderRadius: 10,
+                    marginBottom: 8,
+                    padding: '5px 10px',
+                    borderRadius: 8,
                     background: 'rgba(16, 185, 129, 0.2)',
                     border: '1px solid #34d399',
                     color: '#6ee7b7',
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: 800,
                   }}
                 >
@@ -227,52 +514,27 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   gridTemplateColumns: 'repeat(4, 1fr)',
                   gap: 8,
                   marginBottom: 10,
-                  padding: 12,
-                  borderRadius: 12,
+                  padding: 10,
+                  borderRadius: 10,
                   background: 'rgba(30, 41, 59, 0.75)',
                 }}
               >
                 <div>
                   <div style={{ fontSize: 11, color: '#94a3b8' }}>戰利金幣</div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: '#fbbf24' }}>
-                    +{result.goldEarned}
-                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: '#fbbf24' }}>+{result.goldEarned}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: 11, color: '#94a3b8' }}>領地建材</div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: '#fdba74' }}>
-                    +{result.woodEarned}
-                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: '#fdba74' }}>+{result.woodEarned}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: 11, color: '#94a3b8' }}>魔晶</div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: '#c084fc' }}>
-                    +{result.crystalEarned}
-                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: '#c084fc' }}>+{result.crystalEarned}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: 11, color: '#94a3b8' }}>英雄經驗</div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: '#34d399' }}>
-                    +{result.expEarned}
-                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: '#34d399' }}>+{result.expEarned}</div>
                 </div>
-              </div>
-
-              <div
-                style={{
-                  marginBottom: 18,
-                  padding: '8px 12px',
-                  borderRadius: 10,
-                  background: 'rgba(15, 23, 42, 0.85)',
-                  border: '1px solid rgba(148, 163, 184, 0.2)',
-                  fontSize: 12,
-                  color: '#cbd5e1',
-                }}
-              >
-                🏰 領地每戰自動收菜：
-                <span style={{ color: '#fbbf24', fontWeight: 700 }}> +{result.passiveGold}G</span> /
-                <span style={{ color: '#fdba74', fontWeight: 700 }}> +{result.passiveWood} 建材</span> /
-                <span style={{ color: '#c084fc', fontWeight: 700 }}> +{result.passiveCrystal} 魔晶</span>
               </div>
 
               <button
@@ -287,45 +549,187 @@ export const BattleView: React.FC<BattleViewProps> = ({
         )}
       </div>
 
-      {/* Hero Skill Bar */}
-      <div className="battle-skill-bar">
-        {heroHud.map((h) => (
-          <button
-            key={h.heroId}
-            className={`skill-card-btn ${h.skillReady ? 'ready' : ''}`}
-            disabled={!h.alive || !h.skillReady}
-            onClick={() => handleCastSkill(h.heroId)}
-          >
-            <img src={h.portrait} alt={h.name} className="skill-avatar" />
-            <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontWeight: 800, fontSize: 14 }}>{h.name}</span>
-                <span style={{ fontSize: 12, color: h.skillReady ? '#fbbf24' : '#94a3b8' }}>
-                  {!h.alive ? '已陣亡' : h.skillReady ? '點擊發動奧義！' : h.skillName}
+      {/* Bottom Panel: Planning Orders OR Live Spectate Status */}
+      {phase === 'planning' && snapshot && (
+        <div className="planning-dock">
+          <div className="planning-squads-grid">
+            {snapshot.squadHud.map((sq) => {
+              const isSelected = snapshot.selectedSquadId === sq.squadId;
+              return (
+                <div
+                  key={sq.squadId}
+                  className={`squad-plan-card ${isSelected ? 'selected' : ''}`}
+                  onClick={() => {
+                    engineRef.current?.selectSquad(sq.squadId);
+                    if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: 999,
+                          background: sq.color,
+                          display: 'inline-block',
+                        }}
+                      />
+                      <span style={{ fontWeight: 800, fontSize: 13 }}>{sq.name}</span>
+                    </div>
+                    <span style={{ fontSize: 12, color: sq.color, fontWeight: 700 }}>
+                      {sq.soldierName} ({sq.totalCount}人)
+                    </span>
+                  </div>
+
+                  {/* Target point & Clear waypoints */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      {snapshot.controlPoints.map((cp) => (
+                        <button
+                          key={cp.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            engineRef.current?.selectSquad(sq.squadId);
+                            engineRef.current?.assignSquadTargetPoint(sq.squadId, cp.id);
+                            if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                          }}
+                          style={{
+                            fontSize: 11,
+                            padding: '2px 7px',
+                            borderRadius: 6,
+                            background:
+                              sq.targetPointId === cp.id
+                                ? 'rgba(251, 191, 36, 0.25)'
+                                : 'rgba(30, 41, 59, 0.9)',
+                            border: `1px solid ${
+                              sq.targetPointId === cp.id ? '#fbbf24' : 'rgba(148,163,184,0.2)'
+                            }`,
+                            color: sq.targetPointId === cp.id ? '#fde68a' : '#94a3b8',
+                          }}
+                        >
+                          {cp.name}
+                        </button>
+                      ))}
+                    </div>
+
+                    {sq.waypointCount > 0 && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          engineRef.current?.clearSquadWaypoints(sq.squadId);
+                          if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                        }}
+                        style={{
+                          fontSize: 11,
+                          padding: '2px 6px',
+                          borderRadius: 6,
+                          background: 'rgba(244, 63, 94, 0.16)',
+                          color: '#fda4af',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                        }}
+                      >
+                        <RotateCcw size={10} /> 重設路徑
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Stance buttons */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+                    {STANCE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        title={opt.hint}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          engineRef.current?.selectSquad(sq.squadId);
+                          engineRef.current?.setSquadStance(sq.squadId, opt.id);
+                          if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                        }}
+                        style={{
+                          padding: '4px 6px',
+                          borderRadius: 6,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          background: sq.stance === opt.id ? sq.color : 'rgba(15, 23, 42, 0.9)',
+                          color: sq.stance === opt.id ? '#0f172a' : '#cbd5e1',
+                          border: '1px solid rgba(148, 163, 184, 0.2)',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <button className="btn btn-primary start-battle-btn" onClick={handleStartBattle}>
+            <Play size={18} />
+            全軍出擊・系統演算開戰
+          </button>
+        </div>
+      )}
+
+      {phase !== 'planning' && snapshot && (
+        <div className="spectate-hud-grid">
+          {snapshot.squadHud.map((sq) => (
+            <div key={sq.squadId} className="squad-live-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <span style={{ fontWeight: 800, fontSize: 13, color: sq.color }}>
+                  <Shield size={12} style={{ display: 'inline', marginRight: 4 }} />
+                  {sq.soldierName}（第{sq.squadId + 1}隊）
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0' }}>
+                  {sq.aliveCount} / {sq.totalCount} 存活
                 </span>
               </div>
-              <div className="progress-track" style={{ marginBottom: 5 }}>
+              <div className="progress-track" style={{ height: 6, marginBottom: 4 }}>
                 <div
                   className="progress-fill"
-                  style={{
-                    width: `${Math.max(0, (h.hp / h.maxHp) * 100)}%`,
-                    background: '#22c55e',
-                  }}
+                  style={{ width: `${Math.round(sq.hpRatio * 100)}%`, background: sq.color }}
                 />
               </div>
-              <div className="progress-track" style={{ height: 5 }}>
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${Math.min(100, h.skillProgress * 100)}%`,
-                    background: '#fbbf24',
-                  }}
-                />
+              <div style={{ fontSize: 11, color: '#94a3b8' }}>動態：{sq.statusLabel}</div>
+            </div>
+          ))}
+
+          {snapshot.heroHud.map((h) => (
+            <div key={h.heroId} className="skill-card-btn" style={{ opacity: h.alive ? 1 : 0.55 }}>
+              <img src={h.portrait} alt={h.name} className="skill-avatar" />
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <span style={{ fontWeight: 800, fontSize: 13 }}>{h.name}</span>
+                  <span style={{ fontSize: 11, color: h.alive ? '#fbbf24' : '#94a3b8' }}>
+                    {!h.alive ? '已陣亡' : `${h.skillName}（自動）`}
+                  </span>
+                </div>
+                <div className="progress-track" style={{ marginBottom: 4 }}>
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${Math.max(0, (h.hp / h.maxHp) * 100)}%`,
+                      background: '#22c55e',
+                    }}
+                  />
+                </div>
+                <div className="progress-track" style={{ height: 5 }}>
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${Math.min(100, h.skillProgress * 100)}%`,
+                      background: '#fbbf24',
+                    }}
+                  />
+                </div>
               </div>
             </div>
-          </button>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

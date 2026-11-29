@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="38%" stop-color="#1e3a5f"/>
+      <stop offset="75%" stop-color="#7c2d12"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="70%" cy="62%" r="48%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#f97316" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff1e6"/>
+      <stop offset="100%" stop-color="#f5cbb7"/>
+    </linearGradient>
+    <linearGradient id="royalArmor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="45%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="50%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <linearGradient id="goldTrim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="cape" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sunset Battlefield Sky -->
+  <rect width="600" height="800" fill="url(#sky)"/>
+  <rect width="600" height="800" fill="url(#sunGlow)"/>
+
+  <!-- Distant War Banners & Castle Silhouettes -->
+  <path d="M0 640 L90 590 L180 625 L290 565 L410 615 L520 580 L600 610 L600 800 L0 800 Z" fill="rgba(15,23,42,0.55)"/>
+  <g opacity="0.55">
+    <line x1="95" y1="430" x2="95" y2="620" stroke="#fbbf24" stroke-width="4"/>
+    <path d="M97 434 L165 452 L145 480 L97 492 Z" fill="#0284c7"/>
+    <line x1="485" y1="450" x2="485" y2="630" stroke="#fbbf24" stroke-width="4"/>
+    <path d="M483 454 L420 472 L438 498 L483 508 Z" fill="#0ea5e9"/>
+  </g>
+
+  <!-- Flowing Royal Cape -->
+  <path d="M180 340 C95 430, 55 610, 75 800 L525 800 C515 620, 470 430, 415 340 Z" fill="url(#cape)" stroke="#38bdf8" stroke-width="3"/>
+
+  <!-- Flowing Silver-White High Ponytail (Back Layer) -->
+  <path d="M315 115 C425 90, 515 180, 505 330 C495 450, 445 535, 395 570 C420 470, 435 360, 395 250 C375 195, 345 155, 315 145 Z" fill="url(#hair)" stroke="#64748b" stroke-width="2.5"/>
+  <path d="M350 135 C445 145, 485 255, 455 415" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.65"/>
+
+  <!-- White Warhorse Head Accents (Lower Corner) -->
+  <path d="M20 710 C60 630, 130 610, 175 645 C200 665, 195 750, 165 800 L0 800 Z" fill="url(#steel)" stroke="#1e293b" stroke-width="3"/>
+  <path d="M85 628 L155 642 L138 692 L65 675 Z" fill="url(#goldTrim)" stroke="#78350f" stroke-width="2"/>
+
+  <!-- Neck & Collar -->
+  <rect x="272" y="290" width="56" height="65" rx="18" fill="url(#skin)"/>
+  <path d="M250 326 C272 342, 328 342, 350 326 L362 365 L238 365 Z" fill="#1e293b" stroke="url(#goldTrim)" stroke-width="3"/>
+
+  <!-- Ornate Cavalry Breastplate & Pauldrons -->
+  <path d="M195 365 C215 335, 385 335, 405 365 L425 565 L350 615 L250 615 L175 565 Z" fill="url(#royalArmor)" stroke="#0f172a" stroke-width="3.5"/>
+  <path d="M235 370 L300 435 L365 370" fill="none" stroke="url(#goldTrim)" stroke-width="5"/>
+  <polygon points="300,395 322,430 300,468 278,430" fill="#e0f2fe" stroke="url(#goldTrim)" stroke-width="3"/>
+  <!-- Winged Shoulder Pauldrons -->
+  <path d="M130 385 C155 330, 225 325, 245 375 L220 445 C175 435, 145 415, 130 385 Z" fill="url(#steel)" stroke="url(#goldTrim)" stroke-width="3.5"/>
+  <path d="M470 385 C445 330, 375 325, 355 375 L380 445 C425 435, 455 415, 470 385 Z" fill="url(#steel)" stroke="url(#goldTrim)" stroke-width="3.5"/>
+
+  <!-- Skirt Tassets & Belt -->
+  <path d="M220 555 L380 555 L420 790 L180 790 Z" fill="#0f172a" stroke="url(#goldTrim)" stroke-width="3"/>
+  <path d="M240 560 L210 760 M360 560 L390 760" stroke="#38bdf8" stroke-width="4" opacity="0.65"/>
+  <rect x="225" y="542" width="150" height="24" rx="8" fill="url(#goldTrim)" stroke="#78350f" stroke-width="2.5"/>
+
+  <!-- Head & Face -->
+  <path d="M238 195 C238 130, 362 130, 362 195 C362 265, 332 308, 300 314 C268 308, 238 265, 238 195 Z" fill="url(#skin)" stroke="#475569" stroke-width="2"/>
+  <!-- Sapphire Eyes -->
+  <g>
+    <ellipse cx="272" cy="222" rx="13" ry="11" fill="#ffffff"/>
+    <circle cx="273" cy="223" r="8" fill="#0284c7"/>
+    <circle cx="273" cy="224" r="4.5" fill="#0f172a"/>
+    <circle cx="276" cy="219" r="2.6" fill="#ffffff"/>
+    <path d="M257 215 Q272 206 287 215" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+
+    <ellipse cx="328" cy="222" rx="13" ry="11" fill="#ffffff"/>
+    <circle cx="327" cy="223" r="8" fill="#0284c7"/>
+    <circle cx="327" cy="224" r="4.5" fill="#0f172a"/>
+    <circle cx="330" cy="219" r="2.6" fill="#ffffff"/>
+    <path d="M313 215 Q328 206 343 215" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <!-- Nose & Confident Smile -->
+  <path d="M299 242 L296 254 L302 256" fill="none" stroke="#d4a38f" stroke-width="2" stroke-linecap="round"/>
+  <path d="M288 273 Q300 282 313 273" fill="none" stroke="#be123c" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="262" cy="248" rx="11" ry="5" fill="#fb7185" opacity="0.28"/>
+  <ellipse cx="338" cy="248" rx="11" ry="5" fill="#fb7185" opacity="0.28"/>
+
+  <!-- Silver Bangs & Winged Circlet -->
+  <path d="M225 205 C222 125, 295 102, 355 125 C382 140, 385 190, 372 232 C362 182, 338 160, 305 162 C275 162, 245 182, 225 205 Z" fill="url(#hair)" stroke="#64748b" stroke-width="2"/>
+  <path d="M248 162 L272 212 L286 168 L302 216 L318 168 L338 206 L354 158" fill="url(#hair)" stroke="#94a3b8" stroke-width="1.5"/>
+  <!-- Royal Wing Tiara -->
+  <path d="M256 142 L285 112 L300 132 L315 112 L344 142 L320 150 L280 150 Z" fill="url(#goldTrim)" stroke="#78350f" stroke-width="2"/>
+  <polygon points="300,118 308,134 300,146 292,134" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>
+
+  <!-- Gleaming Silver-Winged Knight Lance -->
+  <g transform="translate(462, 420) rotate(12)">
+    <rect x="-7" y="-220" width="14" height="580" rx="5" fill="url(#goldTrim)" stroke="#78350f" stroke-width="2.5"/>
+    <!-- Sky-blue Pennant -->
+    <path d="M7 -165 C55 -140, 95 -165, 130 -120 C90 -105, 50 -105, 7 -115 Z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="2"/>
+    <!-- Winged Lance Tip -->
+    <path d="M-24 -220 L0 -250 L24 -220 L14 -210 L-14 -210 Z" fill="url(#goldTrim)" stroke="#78350f" stroke-width="2"/>
+    <path d="M-16 -225 L0 -365 L16 -225 Z" fill="url(#steel)" stroke="#0f172a" stroke-width="2.5"/>
+    <line x1="0" y1="-235" x2="0" y2="-350" stroke="#ffffff" stroke-width="3" opacity="0.85"/>
+  </g>
+  <!-- Gauntlet Hand gripping Lance -->
+  <ellipse cx="452" cy="485" rx="22" ry="18" fill="url(#steel)" stroke="url(#goldTrim)" stroke-width="3"/>
+
+  <!-- Golden Embers -->
+  <g fill="#fef08a" opacity="0.85">
+    <circle cx="95" cy="210" r="3.5"/>
+    <circle cx="145" cy="315" r="2.5"/>
+    <circle cx="515" cy="235" r="4"/>
+    <circle cx="495" cy="540" r="3"/>
+    <circle cx="120" cy="545" r="3"/>
+    <circle cx="380" cy="105" r="2.5"/>
+  </g>
+</svg>
