@@ -5,9 +5,20 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.5.2';
+export const APP_VERSION = 'v0.6.0';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.6.0',
+    date: '2026-11-29',
+    title: '7 位女神集結！3 位新女英雄 ＋ 敵方女將魅力收服 ＋ 芙蕾雅厚塗立繪升級',
+    highlights: [
+      '新增 3 位韓系 2.5D 厚塗女英雄與 60fps 三段骨骼 Q 版小人：聖光大祭司「賽拉菲娜」（補師群補）、暗月雙刃「影璃」（切後排高爆刺客）、極北冰霜女將軍「艾絲蒂爾」（全場冰凍控場）。',
+      '同步將騎兵女英雄「芙蕾雅」的 SVG 佔位圖全面升級為韓系 2.5D 厚塗立繪與騎乘白馬去背 Q 版 PNG，全 7 位女英雄美術風格完全統一。',
+      '新增第 6 關【極北冰川・霜翼要塞】收服戰：擊敗敵方女將 Boss「艾絲蒂爾」即可觸發【系統魅力收服】事件，免費以 Lv.3 納入後宮戰隊！',
+      '實裝補師自動治療受傷友軍 AI、刺客優先切敵方後排／首領 AI 與 3 種全新大招演出。',
+    ],
+  },
   {
     version: 'v0.5.2',
     date: '2026-11-29',

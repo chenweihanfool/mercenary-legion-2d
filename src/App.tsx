@@ -78,6 +78,7 @@ export function App() {
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [showChangelog, setShowChangelog] = useState(false);
   const [detailHeroId, setDetailHeroId] = useState<string | null>(null);
+  const [capturedHeroId, setCapturedHeroId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -333,6 +334,23 @@ export function App() {
           ? [...prev.clearedQuests, result.quest.id]
           : prev.clearedQuests;
 
+      const capturableId = result.quest.capturableHeroId;
+      const newlyCaptured =
+        result.victory &&
+        capturableId &&
+        HERO_TEMPLATES[capturableId] &&
+        !prev.heroes.some((h) => h.id === capturableId)
+          ? capturableId
+          : null;
+
+      const finalHeroes = newlyCaptured
+        ? [...updatedHeroes, { id: newlyCaptured, level: 3, exp: 0, deployed: false }]
+        : updatedHeroes;
+
+      if (newlyCaptured) {
+        setCapturedHeroId(newlyCaptured);
+      }
+
       const totalGold = result.goldEarned + result.passiveGold;
       const totalWood = result.woodEarned + result.passiveWood;
       const totalCrystal = result.crystalEarned + result.passiveCrystal;
@@ -341,7 +359,9 @@ export function App() {
         ? `叮！出征【${result.quest.regionName}】大捷！收穫 ${totalGold}G、${totalWood} 建材、${totalCrystal} 魔晶！`
         : `叮！領地自動稅收已入帳（+${result.passiveGold}G / +${result.passiveWood} 建材），整軍再戰！`;
 
-      if (result.territoryCaptured && result.critTriggered) {
+      if (newlyCaptured) {
+        sysLog = `叮！觸發【系統魅力收服】！敵方女將「${HERO_TEMPLATES[newlyCaptured].name}」折服於領主大人威勢，以 Lv.3 免費加入戰隊！`;
+      } else if (result.territoryCaptured && result.critTriggered) {
         sysLog = `叮！觸發【神級暴擊 2.5x】並成功插旗征服【${result.quest.regionName}】！領地稅收永久暴漲！`;
       } else if (result.territoryCaptured) {
         sysLog = `叮！成功插旗征服新領地【${result.quest.regionName}】！每戰自動稅收永久提升！`;
@@ -356,7 +376,7 @@ export function App() {
         crystal: prev.crystal + totalCrystal,
         reputation: prev.reputation + (result.victory ? 25 : 5),
         clearedQuests: cleared,
-        heroes: updatedHeroes,
+        heroes: finalHeroes,
         systemLogs: [sysLog, ...prev.systemLogs].slice(0, 5),
       };
     });
@@ -373,6 +393,99 @@ export function App() {
 
   return (
     <div className="app-shell">
+      {/* System Charm Capture Event Modal */}
+      {capturedHeroId && HERO_TEMPLATES[capturedHeroId] && (() => {
+        const ch = HERO_TEMPLATES[capturedHeroId];
+        return (
+          <div
+            onClick={() => setCapturedHeroId(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 80,
+              background: 'rgba(2, 6, 23, 0.88)',
+              backdropFilter: 'blur(8px)',
+              display: 'grid',
+              placeItems: 'center',
+              padding: 20,
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: 520,
+                background:
+                  'radial-gradient(circle at top, rgba(103, 232, 249, 0.22), transparent 55%), #0f172a',
+                border: `2px solid ${ch.accentColor}`,
+                borderRadius: 20,
+                overflow: 'hidden',
+                boxShadow: `0 24px 64px rgba(0,0,0,0.85), 0 0 40px ${ch.accentColor}44`,
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ padding: '16px 20px 10px' }}>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 12px',
+                    borderRadius: 999,
+                    background: 'rgba(251, 191, 36, 0.16)',
+                    border: '1px solid rgba(251, 191, 36, 0.5)',
+                    color: '#fde68a',
+                    fontSize: 12,
+                    fontWeight: 900,
+                    marginBottom: 6,
+                  }}
+                >
+                  <Sparkles size={14} /> 叮！系統觸發【魅力收服】事件！
+                </div>
+                <h2 style={{ fontSize: 24, fontWeight: 900, color: '#fff' }}>
+                  敵方女將「{ch.name}」誓約歸順！
+                </h2>
+                <p style={{ fontSize: 13, color: ch.accentColor, fontWeight: 700, marginTop: 2 }}>
+                  {ch.title}・Lv.3 免費加入女神戰隊
+                </p>
+              </div>
+              <div style={{ width: 250, height: 320, margin: '6px auto 12px', borderRadius: 16, overflow: 'hidden', border: `1.5px solid ${ch.accentColor}` }}>
+                <LivePortrait
+                  heroId={ch.id}
+                  src={ch.portrait}
+                  alt={ch.name}
+                  accentColor={ch.accentColor}
+                />
+              </div>
+              <p style={{ padding: '0 24px', fontSize: 13, color: '#cbd5e1', lineHeight: 1.65 }}>
+                「……居然能正面擊潰我的軍團。好吧，領主大人，依極北騎士之誓，從今日起我的劍只為你而揮！」
+              </p>
+              <div style={{ display: 'flex', gap: 10, padding: '16px 20px 20px' }}>
+                <button
+                  className="btn btn-ghost"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    const id = capturedHeroId;
+                    setCapturedHeroId(null);
+                    setTab('heroes');
+                    setDetailHeroId(id);
+                  }}
+                >
+                  查看角色詳情
+                </button>
+                <button
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                  onClick={() => setCapturedHeroId(null)}
+                >
+                  <Sparkles size={15} /> 收入後宮戰隊
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Hero Detail Modal */}
       {detailHeroId && HERO_TEMPLATES[detailHeroId] && (
         <HeroDetailModal
@@ -844,8 +957,27 @@ export function App() {
                       </div>
 
                       <div>
-                        <div style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700 }}>
-                          📍 {q.regionName}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700 }}>
+                            📍 {q.regionName}
+                          </span>
+                          {q.capturableHeroId &&
+                            HERO_TEMPLATES[q.capturableHeroId] &&
+                            !player.heroes.some((h) => h.id === q.capturableHeroId) && (
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                  padding: '2px 8px',
+                                  borderRadius: 999,
+                                  background: 'rgba(103, 232, 249, 0.16)',
+                                  border: '1px solid rgba(103, 232, 249, 0.5)',
+                                  color: '#67e8f9',
+                                }}
+                              >
+                                ✨ 首勝免費收服：{HERO_TEMPLATES[q.capturableHeroId].name}
+                              </span>
+                            )}
                         </div>
                         <h3 style={{ fontSize: 19, fontWeight: 800 }}>{q.title}</h3>
                       </div>

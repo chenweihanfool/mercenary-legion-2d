@@ -1,4 +1,11 @@
-export type HeroClass = 'vanguard' | 'mage' | 'ranger' | 'cavalry';
+export type HeroClass =
+  | 'vanguard'
+  | 'mage'
+  | 'ranger'
+  | 'cavalry'
+  | 'healer'
+  | 'assassin'
+  | 'frost';
 
 export type SoldierType = 'shield' | 'spear' | 'sword' | 'cavalry' | 'archer';
 
@@ -89,6 +96,7 @@ export interface HeroTemplate {
   skillDesc: string;
   skillCooldown: number; // seconds
   accentColor: string;
+  captureQuestId?: string;
 }
 
 export interface OwnedHero {
@@ -154,6 +162,7 @@ export interface Quest {
   waves: QuestEnemyWave[];
   controlPoints: ControlPointConfig[];
   arenaTheme: 'plains' | 'ruins' | 'volcano';
+  capturableHeroId?: string;
 }
 
 export interface PlayerState {

@@ -374,7 +374,11 @@ export class BattleEngine {
 
     heroes.forEach((h, idx) => {
       const offsetY = (idx - (heroes.length - 1) / 2) * 38;
-      const isFront = h.heroClass === 'vanguard' || h.heroClass === 'cavalry';
+      const isFront =
+        h.heroClass === 'vanguard' ||
+        h.heroClass === 'cavalry' ||
+        h.heroClass === 'frost' ||
+        h.heroClass === 'assassin';
       h.x = this.clampWorldX(plan.spawnX + (isFront ? 28 : -16));
       h.y = this.clampWorldY(plan.spawnY + offsetY);
       h.facing = 1;
@@ -981,9 +985,22 @@ export class BattleEngine {
 
       if (
         (this.isCavalryUnit(u) || plan?.stance === 'flank') &&
-        (other.soldierType === 'archer' || other.heroClass === 'mage' || other.heroClass === 'ranger')
+        (other.soldierType === 'archer' ||
+          other.heroClass === 'mage' ||
+          other.heroClass === 'ranger' ||
+          other.heroClass === 'healer')
       ) {
         score -= 115;
+      }
+      if (
+        u.heroClass === 'assassin' &&
+        (other.soldierType === 'archer' ||
+          other.heroClass === 'mage' ||
+          other.heroClass === 'ranger' ||
+          other.heroClass === 'healer' ||
+          other.isBoss)
+      ) {
+        score -= 190;
       }
       if (u.soldierType === 'archer' && other.soldierType !== 'shield') {
         score -= 40;
@@ -1145,7 +1162,50 @@ export class BattleEngine {
           u.attackTimer = 0;
           u.attackAnim = 0.34;
           u.animState = 'attack';
-          this.performStandardAttack(u, nearestEnemy, atkMult);
+          if (u.heroClass === 'healer') {
+            const injured = aliveUnits
+              .filter(
+                (ally) =>
+                  ally.team === u.team &&
+                  ally.hp > 0 &&
+                  ally.hp < ally.maxHp * 0.88 &&
+                  Math.hypot(ally.x - u.x, ally.y - u.y) <= u.attackRange + 70
+              )
+              .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+            if (injured) {
+              const healAmt = Math.round(u.atk * atkMult * 1.45);
+              injured.hp = Math.min(injured.maxHp, injured.hp + healAmt);
+              u.facing = injured.x >= u.x ? 1 : -1;
+              this.texts.push({
+                x: injured.x,
+                y: injured.y,
+                z: 52,
+                text: `+${healAmt}`,
+                color: '#fde047',
+                life: 0.8,
+                maxLife: 0.8,
+              });
+              for (let k = 0; k < 5; k++) {
+                this.particles.push({
+                  x: injured.x + (Math.random() - 0.5) * 28,
+                  y: injured.y + (Math.random() - 0.5) * 18,
+                  z: 10 + Math.random() * 24,
+                  vx: (Math.random() - 0.5) * 18,
+                  vy: (Math.random() - 0.5) * 12,
+                  vz: 35 + Math.random() * 35,
+                  size: 3.5,
+                  color: k % 2 === 0 ? '#fde047' : '#4ade80',
+                  life: 0.45,
+                  maxLife: 0.45,
+                  kind: 'heal',
+                });
+              }
+            } else {
+              this.performStandardAttack(u, nearestEnemy, atkMult);
+            }
+          } else {
+            this.performStandardAttack(u, nearestEnemy, atkMult);
+          }
         } else {
           u.animState = u.attackAnim > 0 ? 'attack' : 'idle';
         }
@@ -1220,15 +1280,33 @@ export class BattleEngine {
 
     const isSword = u.soldierType === 'sword';
     const isSpear = u.soldierType === 'spear';
-    const isCrit = isSword ? Math.random() < 0.28 : u.isHero ? Math.random() < 0.2 : false;
+    const isAssassin = u.heroClass === 'assassin';
+    const isFrost = u.heroClass === 'frost';
+    const isCrit = isAssassin
+      ? Math.random() < 0.4
+      : isSword
+      ? Math.random() < 0.28
+      : u.isHero
+      ? Math.random() < 0.2
+      : false;
 
     this.slashes.push({
       x: u.x + Math.cos(u.facingAngle) * (u.isHero ? 28 : 22),
       y: u.y + Math.sin(u.facingAngle) * (u.isHero ? 28 : 22),
       z: 24,
       angle: u.facingAngle,
-      color: isSword ? '#fb7185' : u.team === 'ally' ? (u.isHero ? u.color : '#e2e8f0') : '#f87171',
-      radius: isSword ? 26 : u.isHero ? 28 : 19,
+      color: isAssassin
+        ? '#c084fc'
+        : isFrost
+        ? '#67e8f9'
+        : isSword
+        ? '#fb7185'
+        : u.team === 'ally'
+        ? u.isHero
+          ? u.color
+          : '#e2e8f0'
+        : '#f87171',
+      radius: isSword || isFrost ? 28 : u.isHero ? 26 : 19,
       heavy: isSword || isCrit || u.isHero,
       life: 0.16,
       maxLife: 0.16,
@@ -1597,6 +1675,149 @@ export class BattleEngine {
           this.applyDamage(hero.uid, hero.statKey, 'ally', 'cavalry', e, hero.atk * 2.8, {
             isSkill: true,
             incomingAngle: ang,
+          });
+        }
+      }
+    } else if (hero.heroId === 'priest') {
+      this.allyMorale = Math.min(100, this.allyMorale + 10);
+      this.shockwaves.push({
+        x: hero.x,
+        y: hero.y,
+        radius: 20,
+        maxRadius: 340,
+        color: '#fbbf24',
+        life: 0.65,
+        maxLife: 0.65,
+        lineWidth: 6,
+      });
+      const allies = aliveUnits.filter((u) => u.team === 'ally' && u.hp > 0);
+      for (const a of allies) {
+        if (Math.hypot(a.x - hero.x, a.y - hero.y) <= 380) {
+          const healAmt = Math.round(a.maxHp * 0.35);
+          a.hp = Math.min(a.maxHp, a.hp + healAmt);
+          a.stunTimer = 0;
+          this.texts.push({
+            x: a.x,
+            y: a.y,
+            z: 60,
+            text: `+${healAmt}`,
+            color: '#fde047',
+            life: 0.95,
+            maxLife: 0.95,
+            big: a.isHero,
+          });
+          for (let k = 0; k < 4; k++) {
+            this.particles.push({
+              x: a.x + (Math.random() - 0.5) * 26,
+              y: a.y + (Math.random() - 0.5) * 16,
+              z: 10 + Math.random() * 25,
+              vx: (Math.random() - 0.5) * 20,
+              vy: (Math.random() - 0.5) * 14,
+              vz: 45 + Math.random() * 45,
+              size: 4,
+              color: k % 2 === 0 ? '#fde047' : '#4ade80',
+              life: 0.55,
+              maxLife: 0.55,
+              kind: 'heal',
+            });
+          }
+        }
+      }
+    } else if (hero.heroId === 'assassin') {
+      const target =
+        enemies
+          .filter(
+            (e) =>
+              e.isBoss ||
+              e.soldierType === 'archer' ||
+              e.heroClass === 'mage' ||
+              e.heroClass === 'ranger'
+          )
+          .sort((a, b) => b.maxHp - a.maxHp)[0] ||
+        this.findBestTarget(hero, aliveUnits) ||
+        enemies[0];
+      if (target) {
+        const destX = this.clampWorldX(target.x + (hero.x < target.x ? 34 : -34));
+        const destY = this.clampWorldY(target.y + (Math.random() - 0.5) * 24);
+        hero.x = destX;
+        hero.y = destY;
+        hero.facing = target.x >= hero.x ? 1 : -1;
+        hero.facingAngle = Math.atan2(target.y - hero.y, target.x - hero.x);
+
+        this.audio.playSwordHit(true);
+        this.shakeIntensity = Math.max(this.shakeIntensity, 8);
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+        this.shockwaves.push({
+          x: target.x,
+          y: target.y,
+          radius: 14,
+          maxRadius: 135,
+          color: '#c084fc',
+          life: 0.45,
+          maxLife: 0.45,
+          lineWidth: 5,
+        });
+        for (let k = 0; k < 5; k++) {
+          this.slashes.push({
+            x: target.x + (Math.random() - 0.5) * 28,
+            y: target.y + (Math.random() - 0.5) * 22,
+            z: 24 + k * 4,
+            angle: (k * Math.PI) / 2.5,
+            color: k % 2 === 0 ? '#e879f9' : '#c084fc',
+            radius: 34,
+            heavy: true,
+            life: 0.24,
+            maxLife: 0.24,
+          });
+        }
+        for (const e of enemies) {
+          if (Math.hypot(e.x - target.x, e.y - target.y) <= 110) {
+            const mult = e.uid === target.uid ? 3.2 : 1.45;
+            e.stunTimer = Math.max(e.stunTimer, e.isBoss ? 0.35 : 0.9);
+            this.applyDamage(hero.uid, hero.statKey, 'ally', undefined, e, hero.atk * mult, {
+              isSkill: true,
+              isCrit: true,
+              armorPierce: 0.4,
+            });
+          }
+        }
+      }
+    } else if (hero.heroId === 'frost') {
+      this.enemyMorale = Math.max(0, this.enemyMorale - 10);
+      this.audio.playCavalryImpact();
+      this.shakeIntensity = Math.max(this.shakeIntensity, 9);
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+      this.shockwaves.push({
+        x: hero.x + Math.cos(hero.facingAngle) * 40,
+        y: hero.y + Math.sin(hero.facingAngle) * 40,
+        radius: 18,
+        maxRadius: 255,
+        color: '#67e8f9',
+        life: 0.6,
+        maxLife: 0.6,
+        lineWidth: 7,
+      });
+      for (let k = 0; k < 18; k++) {
+        const a = (k / 18) * Math.PI * 2;
+        this.particles.push({
+          x: hero.x + Math.cos(a) * 35,
+          y: hero.y + Math.sin(a) * 26,
+          z: 18 + Math.random() * 22,
+          vx: Math.cos(a) * (110 + Math.random() * 70),
+          vy: Math.sin(a) * (80 + Math.random() * 50),
+          vz: 45 + Math.random() * 60,
+          size: 4.5,
+          color: k % 2 === 0 ? '#67e8f9' : '#e0f2fe',
+          life: 0.6,
+          maxLife: 0.6,
+          kind: 'spark',
+        });
+      }
+      for (const e of enemies) {
+        if (Math.hypot(e.x - hero.x, e.y - hero.y) <= 260) {
+          e.stunTimer = Math.max(e.stunTimer, e.isBoss ? 0.9 : 2.2);
+          this.applyDamage(hero.uid, hero.statKey, 'ally', undefined, e, hero.atk * 2.7, {
+            isSkill: true,
           });
         }
       }

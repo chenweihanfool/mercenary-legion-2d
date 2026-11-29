@@ -43,6 +43,21 @@ const HERO_DIALOGUES: Record<string, string[]> = {
     '「白馬所指之處，便是戰線崩潰之時！跟上我，領主大人！」',
     '「想和我的長槍比速度？他們連塵土都追不上！」',
   ],
+  priest: [
+    '「願聖光庇佑你，領主大人。受傷了就請回到我身邊吧。」',
+    '「只要這根聖杖還在閃耀，我絕不會讓任何一位夥伴倒下。」',
+    '「偶爾也請放下軍務，讓我替您泡一杯蜂蜜花茶吧♪」',
+  ],
+  assassin: [
+    '「敵方主將的頭顱，三秒內就能替領主大人取來。」',
+    '「別回頭哦……我一直都在你的影子里守著呢。」',
+    '「暗夜是我的主場，至於白天嘛，就歸領主大人管囉。」',
+  ],
+  frost: [
+    '「……真是屈辱，居然敗在你的軍團手下。既然立下誓約，我的劍便為你而揮。」',
+    '「極北的風雪不會融化，但如果是領主大人的命令……我可以稍微收斂寒氣。」',
+    '「膽敢阻擋在前的敵人，就由我親手將他們封進永恆冰晶吧。」',
+  ],
 };
 
 export const LivePortrait: React.FC<LivePortraitProps> = ({
@@ -75,6 +90,9 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
       const isMage = heroId === 'mage';
       const isArcher = heroId === 'archer';
       const isKnight = heroId === 'knight';
+      const isPriest = heroId === 'priest';
+      const isAssassin = heroId === 'assassin';
+      const isFrost = heroId === 'frost';
 
       const colorPool = isMage
         ? ['#fb923c', '#fde047', '#f43f5e']
@@ -82,6 +100,12 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
         ? ['#4ade80', '#34d399', '#a7f3d0']
         : isKnight
         ? ['#7dd3fc', '#e0f2fe', '#fde047']
+        : isPriest
+        ? ['#fde047', '#fef9c3', '#fbbf24']
+        : isAssassin
+        ? ['#c084fc', '#e879f9', '#7e22ce']
+        : isFrost
+        ? ['#67e8f9', '#e0f2fe', '#38bdf8']
         : ['#fda4af', '#fef08a', '#fb7185'];
 
       const color = burst
@@ -92,7 +116,7 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
         x: burst ? w * 0.5 + (Math.random() - 0.5) * 80 : Math.random() * w,
         y: burst
           ? h * 0.45 + (Math.random() - 0.5) * 70
-          : isMage
+          : isMage || isPriest || isAssassin
           ? h + 6
           : isArcher
           ? Math.random() * h
@@ -104,9 +128,9 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
           : (Math.random() - 0.5) * 22,
         vy: burst
           ? -30 - Math.random() * 65
-          : isMage
-          ? -28 - Math.random() * 36
-          : 22 + Math.random() * 28,
+          : isMage || isPriest || isAssassin
+          ? -24 - Math.random() * 34
+          : 20 + Math.random() * 28,
         size: burst ? 3.8 : 2.4 + Math.random() * 2.6,
         alpha: burst ? 0.95 : 0.72,
         rot: Math.random() * Math.PI * 2,
