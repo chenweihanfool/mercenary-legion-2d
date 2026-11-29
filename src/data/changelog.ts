@@ -5,9 +5,18 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.7.1';
+export const APP_VERSION = 'v0.7.2';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.7.2',
+    date: '2026-11-29',
+    title: '戰場單屏零捲動左右同屏佈局修正',
+    highlights: [
+      '戰鬥頁面改為「左側全螢幕戰場畫布 ＋ 右側同屏戰術側欄」的單屏零捲動佈局，進入戰鬥時自動隱藏大廳頂欄，戰前佈陣與開戰觀戰皆不需上下來回捲動。',
+      '精準對齊自適應畫布的滑鼠／滾輪座標換算，並修正「🎲 重骰據點」按鈕點擊穿透與右側路線按鈕文字不折行排版。',
+    ],
+  },
   {
     version: 'v0.7.1',
     date: '2026-11-29',

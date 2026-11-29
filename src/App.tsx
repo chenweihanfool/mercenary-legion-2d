@@ -392,7 +392,7 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${activeQuest ? 'app-shell-battle' : ''}`}>
       {/* System Charm Capture Event Modal */}
       {capturedHeroId && HERO_TEMPLATES[capturedHeroId] && (() => {
         const ch = HERO_TEMPLATES[capturedHeroId];
@@ -756,8 +756,10 @@ export function App() {
         </div>
       )}
 
-      {/* Top Bar */}
-      <header className="top-bar">
+      {/* Top Bar & Ticker (hidden during battle so battlefield + controls fit on one screen) */}
+      {!activeQuest && (
+        <>
+          <header className="top-bar">
         <div className="brand">
           <div className="brand-badge">女</div>
           <div>
@@ -844,6 +846,8 @@ export function App() {
         <Zap size={16} color="#fbbf24" />
         <span>{player.systemLogs[0]}</span>
       </div>
+        </>
+      )}
 
       {toast && (
         <div

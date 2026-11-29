@@ -126,11 +126,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
     animId = requestAnimationFrame(loop);
 
+    const getCanvasRect = () => {
+      const canvas = hostEl.querySelector('canvas');
+      return (canvas ?? hostEl).getBoundingClientRect();
+    };
+
     const onNativeWheel = (e: WheelEvent) => {
       e.preventDefault();
       e.stopPropagation();
       if (!engineRef.current) return;
-      const rect = hostEl.getBoundingClientRect();
+      const rect = getCanvasRect();
       const sx = ((e.clientX - rect.left) / rect.width) * engineRef.current.viewWidth;
       const sy = ((e.clientY - rect.top) / rect.height) * engineRef.current.viewHeight;
       engineRef.current.zoomAt(e.deltaY < 0 ? 0.08 : -0.08, sx, sy);
@@ -147,11 +152,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
     };
   }, [player, quest]);
 
-  const toCanvasCoords = (e: React.PointerEvent<HTMLDivElement>) => {
+  const getActiveCanvasRect = () => {
     const host = stageHostRef.current;
+    if (!host) return null;
+    const canvas = host.querySelector('canvas');
+    return (canvas ?? host).getBoundingClientRect();
+  };
+
+  const toCanvasCoords = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = getActiveCanvasRect();
     const engine = engineRef.current;
-    if (!host || !engine) return { sx: 0, sy: 0 };
-    const rect = host.getBoundingClientRect();
+    if (!rect || !engine) return { sx: 0, sy: 0 };
     return {
       sx: ((e.clientX - rect.left) / rect.width) * engine.viewWidth,
       sy: ((e.clientY - rect.top) / rect.height) * engine.viewHeight,
@@ -183,8 +194,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
     const engine = engineRef.current;
     if (!engine) return;
     if (isPanningRef.current) {
-      const host = stageHostRef.current;
-      const scale = host ? engine.viewWidth / host.getBoundingClientRect().width : 1;
+      const rect = getActiveCanvasRect();
+      const scale = rect ? engine.viewWidth / rect.width : 1;
       const dx = (e.clientX - lastPanPosRef.current.x) * scale;
       const dy = (e.clientY - lastPanPosRef.current.y) * scale;
       lastPanPosRef.current = { x: e.clientX, y: e.clientY };
@@ -383,17 +394,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
         </div>
       </div>
 
-      {/* Tactical 2.5D Battlefield (PixiJS v8 WebGPU / WebGL2) */}
-      <div
-        ref={stageHostRef}
-        className="battle-canvas-wrap"
-        style={{ cursor: phase === 'planning' ? 'crosshair' : 'grab', minHeight: 340 }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerLeave={handlePointerUp}
-        onContextMenu={(e) => e.preventDefault()}
-      >
+      {/* Single-Screen Workspace: Left Battlefield + Right Side Controls */}
+      <div className="battle-workspace">
+        {/* Tactical 2.5D Battlefield (PixiJS v8 WebGPU / WebGL2) */}
+        <div
+          ref={stageHostRef}
+          className="battle-canvas-wrap"
+          style={{ cursor: phase === 'planning' ? 'crosshair' : 'grab' }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+          onContextMenu={(e) => e.preventDefault()}
+        >
 
         {/* Skip Outro Button */}
         {phase === 'outro' && (
@@ -417,17 +430,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
         {/* Planning Guide Overlay */}
         {phase === 'planning' && (
-          <div className="battle-overlay-pill" style={{ gap: 10 }}>
-            <Compass size={14} color="#7dd3fc" />
-            <span>
-              選小隊與路線筆刷 → 拖曳調位 ・ 點據點或空地串接「佯攻→包圍」多段路線（滾輪可縮放）
-            </span>
+          <div className="battle-overlay-pill" style={{ gap: 8 }}>
+            <Compass size={13} color="#7dd3fc" />
+            <span>拖曳調位・點據點/空地排程路線・滾輪縮放</span>
             <button
               onClick={() => {
                 engineRef.current?.rerollControlPoints();
                 if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
               }}
               style={{
+                pointerEvents: 'auto',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
@@ -442,7 +454,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               title="重新隨機分布本戰略據點位置與組合"
             >
               <Dices size={12} />
-              隨機重骰據點
+              重骰據點
             </button>
           </div>
         )}
@@ -628,308 +640,316 @@ export const BattleView: React.FC<BattleViewProps> = ({
         )}
       </div>
 
-      {/* Bottom Panel: Planning Orders OR Live Spectate Status */}
-      {phase === 'planning' && snapshot && (
-        <div className="planning-dock">
-          {/* Waypoint Action Brush Selector */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 8,
-              marginBottom: 10,
-              padding: '7px 12px',
-              borderRadius: 10,
-              background: 'rgba(15, 23, 42, 0.82)',
-              border: '1px solid rgba(148, 163, 184, 0.2)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1' }}>
-                路線節點指令筆刷：
-              </span>
-              {WAYPOINT_ACTION_OPTIONS.map((opt) => {
-                const active = snapshot.activeWaypointAction === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    title={opt.hint}
-                    onClick={() => {
-                      engineRef.current?.setActiveWaypointAction(opt.id);
-                      if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
-                    }}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: 999,
-                      fontSize: 12,
-                      fontWeight: 800,
-                      background: active ? opt.color : 'rgba(30, 41, 59, 0.9)',
-                      color: active ? '#0f172a' : '#cbd5e1',
-                      border: `1px solid ${active ? opt.color : 'rgba(148, 163, 184, 0.25)'}`,
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-            <span style={{ fontSize: 11, color: '#94a3b8' }}>
-              提示：選「佯攻」點據點 A 再選「包圍」點據點 B，兩隊夾攻敵軍可觸發【被包圍】Debuff！
-            </span>
-          </div>
+        {/* Right Side Panel: Planning Orders OR Live Spectate Status */}
+        <aside className="battle-side-panel">
+          {phase === 'planning' && snapshot && (
+            <div className="planning-dock">
+              <button className="btn btn-primary start-battle-btn" onClick={handleStartBattle}>
+                <Play size={16} />
+                全軍出擊・系統演算開戰
+              </button>
 
-          <div className="planning-squads-grid">
-            {snapshot.squadHud.map((sq) => {
-              const isSelected = snapshot.selectedSquadId === sq.squadId;
-              return (
+              {/* Waypoint Action Brush Selector */}
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(15, 23, 42, 0.85)',
+                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                }}
+              >
                 <div
-                  key={sq.squadId}
-                  className={`squad-plan-card ${isSelected ? 'selected' : ''}`}
-                  onClick={() => {
-                    engineRef.current?.selectSquad(sq.squadId);
-                    if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 6,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span
-                        style={{
-                          width: 10,
-                          height: 10,
-                          borderRadius: 999,
-                          background: sq.color,
-                          display: 'inline-block',
-                        }}
-                      />
-                      <span style={{ fontWeight: 800, fontSize: 13 }}>{sq.name}</span>
-                    </div>
-                    <span style={{ fontSize: 12, color: sq.color, fontWeight: 700 }}>
-                      {sq.soldierName} ({sq.totalCount}人)
-                    </span>
-                  </div>
-
-                  {/* Target point & Clear waypoints */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                      {snapshot.controlPoints.map((cp) => (
-                        <button
-                          key={cp.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            engineRef.current?.selectSquad(sq.squadId);
-                            engineRef.current?.assignSquadTargetPoint(sq.squadId, cp.id);
-                            if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
-                          }}
-                          style={{
-                            fontSize: 11,
-                            padding: '2px 7px',
-                            borderRadius: 6,
-                            background:
-                              sq.targetPointId === cp.id
-                                ? 'rgba(251, 191, 36, 0.25)'
-                                : 'rgba(30, 41, 59, 0.9)',
-                            border: `1px solid ${
-                              sq.targetPointId === cp.id ? '#fbbf24' : 'rgba(148,163,184,0.2)'
-                            }`,
-                            color: sq.targetPointId === cp.id ? '#fde68a' : '#94a3b8',
-                          }}
-                        >
-                          {cp.name}
-                        </button>
-                      ))}
-                    </div>
-
-                    {sq.waypointCount > 0 && (
-                      <div style={{ display: 'flex', gap: 4 }}>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            engineRef.current?.removeLastWaypoint(sq.squadId);
-                            if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
-                          }}
-                          style={{
-                            fontSize: 11,
-                            padding: '2px 6px',
-                            borderRadius: 6,
-                            background: 'rgba(56, 189, 248, 0.16)',
-                            color: '#7dd3fc',
-                          }}
-                          title="退回最後一個路徑節點"
-                        >
-                          ↩ 退一步
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            engineRef.current?.clearSquadWaypoints(sq.squadId);
-                            if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
-                          }}
-                          style={{
-                            fontSize: 11,
-                            padding: '2px 6px',
-                            borderRadius: 6,
-                            background: 'rgba(244, 63, 94, 0.16)',
-                            color: '#fda4af',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 3,
-                          }}
-                        >
-                          <RotateCcw size={10} /> 重設
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Scheduled multi-stage route chain */}
-                  {sq.waypoints.length > 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        gap: 4,
-                        marginBottom: 6,
-                        fontSize: 11,
-                        color: '#cbd5e1',
-                      }}
-                    >
-                      {sq.waypoints.map((wp, idx) => {
-                        const meta = WAYPOINT_ACTION_OPTIONS.find((o) => o.id === wp.action);
-                        return (
-                          <span
-                            key={idx}
-                            style={{
-                              padding: '1px 6px',
-                              borderRadius: 5,
-                              background: 'rgba(15, 23, 42, 0.9)',
-                              border: `1px solid ${meta?.color ?? '#94a3b8'}`,
-                              color: meta?.color ?? '#e2e8f0',
-                              fontWeight: 700,
-                            }}
-                          >
-                            {idx + 1}.{meta?.short ?? wp.action}
-                            {wp.label ? `[${wp.label}]` : ''}
-                          </span>
-                        );
-                      })}
-                      <span style={{ color: '#94a3b8' }}>→ {sq.targetPointName}</span>
-                    </div>
-                  )}
-
-                  {/* Stance buttons */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
-                    {STANCE_OPTIONS.map((opt) => (
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#cbd5e1' }}>
+                    路線節點筆刷（點擊場上據點／空地）
+                  </span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 5 }}>
+                  {WAYPOINT_ACTION_OPTIONS.map((opt) => {
+                    const active = snapshot.activeWaypointAction === opt.id;
+                    return (
                       <button
                         key={opt.id}
                         title={opt.hint}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          engineRef.current?.selectSquad(sq.squadId);
-                          engineRef.current?.setSquadStance(sq.squadId, opt.id);
+                        onClick={() => {
+                          engineRef.current?.setActiveWaypointAction(opt.id);
                           if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
                         }}
                         style={{
-                          padding: '4px 6px',
-                          borderRadius: 6,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          background: sq.stance === opt.id ? sq.color : 'rgba(15, 23, 42, 0.9)',
-                          color: sq.stance === opt.id ? '#0f172a' : '#cbd5e1',
-                          border: '1px solid rgba(148, 163, 184, 0.2)',
+                          padding: '5px 8px',
+                          borderRadius: 8,
+                          fontSize: 11,
+                          fontWeight: 800,
+                          background: active ? opt.color : 'rgba(30, 41, 59, 0.9)',
+                          color: active ? '#0f172a' : '#cbd5e1',
+                          border: `1px solid ${active ? opt.color : 'rgba(148, 163, 184, 0.25)'}`,
                         }}
                       >
                         {opt.label}
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
+              </div>
 
-          <button className="btn btn-primary start-battle-btn" onClick={handleStartBattle}>
-            <Play size={18} />
-            全軍出擊・系統演算開戰
-          </button>
-        </div>
-      )}
-
-      {phase !== 'planning' && snapshot && (
-        <div className="spectate-hud-grid">
-          {snapshot.squadHud.map((sq) => (
-            <div key={sq.squadId} className="squad-live-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 6 }}>
-                <span style={{ fontWeight: 800, fontSize: 13, color: sq.color }}>
-                  <Shield size={12} style={{ display: 'inline', marginRight: 4 }} />
-                  {sq.soldierName}（第{sq.squadId + 1}隊）
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {sq.encircledCount > 0 && (
-                    <span
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 800,
-                        padding: '1px 7px',
-                        borderRadius: 999,
-                        background: 'rgba(249, 115, 22, 0.22)',
-                        border: '1px solid #f97316',
-                        color: '#fdba74',
+              <div className="planning-squads-grid">
+                {snapshot.squadHud.map((sq) => {
+                  const isSelected = snapshot.selectedSquadId === sq.squadId;
+                  return (
+                    <div
+                      key={sq.squadId}
+                      className={`squad-plan-card ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        engineRef.current?.selectSquad(sq.squadId);
+                        if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
                       }}
                     >
-                      ⚠️ 被包圍 ({sq.encircledCount}人)
-                    </span>
-                  )}
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0' }}>
-                    {sq.aliveCount} / {sq.totalCount} 存活
-                  </span>
-                </div>
-              </div>
-              <div className="progress-track" style={{ height: 6, marginBottom: 4 }}>
-                <div
-                  className="progress-fill"
-                  style={{ width: `${Math.round(sq.hpRatio * 100)}%`, background: sq.color }}
-                />
-              </div>
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>動態：{sq.statusLabel}</div>
-            </div>
-          ))}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <span
+                            style={{
+                              width: 9,
+                              height: 9,
+                              borderRadius: 999,
+                              background: sq.color,
+                              display: 'inline-block',
+                            }}
+                          />
+                          <span style={{ fontWeight: 800, fontSize: 12 }}>{sq.name}</span>
+                        </div>
+                        <span style={{ fontSize: 11, color: sq.color, fontWeight: 700 }}>
+                          {sq.soldierName} ({sq.totalCount})
+                        </span>
+                      </div>
 
-          {snapshot.heroHud.map((h) => (
-            <div key={h.heroId} className="skill-card-btn" style={{ opacity: h.alive ? 1 : 0.55 }}>
-              <img src={h.portrait} alt={h.name} className="skill-avatar" />
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ fontWeight: 800, fontSize: 13 }}>{h.name}</span>
-                  <span style={{ fontSize: 11, color: h.alive ? '#fbbf24' : '#94a3b8' }}>
-                    {!h.alive ? '已陣亡' : `${h.skillName}（自動）`}
-                  </span>
-                </div>
-                <div className="progress-track" style={{ marginBottom: 4 }}>
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${Math.max(0, (h.hp / h.maxHp) * 100)}%`,
-                      background: '#22c55e',
-                    }}
-                  />
-                </div>
-                <div className="progress-track" style={{ height: 5 }}>
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${Math.min(100, h.skillProgress * 100)}%`,
-                      background: '#fbbf24',
-                    }}
-                  />
-                </div>
+                      {/* Target point & Waypoint undo/clear */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, marginBottom: 5 }}>
+                        <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', flex: 1 }}>
+                          {snapshot.controlPoints.map((cp) => (
+                            <button
+                              key={cp.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                engineRef.current?.selectSquad(sq.squadId);
+                                engineRef.current?.assignSquadTargetPoint(sq.squadId, cp.id);
+                                if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                              }}
+                              style={{
+                                fontSize: 10,
+                                padding: '2px 5px',
+                                borderRadius: 5,
+                                whiteSpace: 'nowrap',
+                                background:
+                                  sq.targetPointId === cp.id
+                                    ? 'rgba(251, 191, 36, 0.25)'
+                                    : 'rgba(30, 41, 59, 0.9)',
+                                border: `1px solid ${
+                                  sq.targetPointId === cp.id ? '#fbbf24' : 'rgba(148,163,184,0.2)'
+                                }`,
+                                color: sq.targetPointId === cp.id ? '#fde68a' : '#94a3b8',
+                              }}
+                            >
+                              {cp.name}
+                            </button>
+                          ))}
+                        </div>
+
+                        {sq.waypointCount > 0 && (
+                          <div style={{ display: 'flex', gap: 3, flex: 'none' }}>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                engineRef.current?.removeLastWaypoint(sq.squadId);
+                                if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                              }}
+                              style={{
+                                fontSize: 10,
+                                padding: '2px 5px',
+                                borderRadius: 5,
+                                whiteSpace: 'nowrap',
+                                background: 'rgba(56, 189, 248, 0.16)',
+                                color: '#7dd3fc',
+                              }}
+                              title="退回最後一個路徑節點"
+                            >
+                              ↩ 退
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                engineRef.current?.clearSquadWaypoints(sq.squadId);
+                                if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                              }}
+                              style={{
+                                fontSize: 10,
+                                padding: '2px 5px',
+                                borderRadius: 5,
+                                whiteSpace: 'nowrap',
+                                background: 'rgba(244, 63, 94, 0.16)',
+                                color: '#fda4af',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 2,
+                              }}
+                            >
+                              <RotateCcw size={9} /> 重設
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Scheduled multi-stage route chain */}
+                      {sq.waypoints.length > 0 && (
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            gap: 3,
+                            marginBottom: 5,
+                            fontSize: 10,
+                            color: '#cbd5e1',
+                          }}
+                        >
+                          {sq.waypoints.map((wp, idx) => {
+                            const meta = WAYPOINT_ACTION_OPTIONS.find((o) => o.id === wp.action);
+                            return (
+                              <span
+                                key={idx}
+                                style={{
+                                  padding: '1px 5px',
+                                  borderRadius: 4,
+                                  background: 'rgba(15, 23, 42, 0.9)',
+                                  border: `1px solid ${meta?.color ?? '#94a3b8'}`,
+                                  color: meta?.color ?? '#e2e8f0',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {idx + 1}.{meta?.short ?? wp.action}
+                                {wp.label ? `[${wp.label}]` : ''}
+                              </span>
+                            );
+                          })}
+                          <span style={{ color: '#94a3b8' }}>→ {sq.targetPointName}</span>
+                        </div>
+                      )}
+
+                      {/* Stance buttons */}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+                        {STANCE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            title={opt.hint}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              engineRef.current?.selectSquad(sq.squadId);
+                              engineRef.current?.setSquadStance(sq.squadId, opt.id);
+                              if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                            }}
+                            style={{
+                              padding: '3px 4px',
+                              borderRadius: 5,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              background: sq.stance === opt.id ? sq.color : 'rgba(15, 23, 42, 0.9)',
+                              color: sq.stance === opt.id ? '#0f172a' : '#cbd5e1',
+                              border: '1px solid rgba(148, 163, 184, 0.2)',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          ))}
-        </div>
-      )}
+          )}
+
+          {phase !== 'planning' && snapshot && (
+            <div className="spectate-hud-grid">
+              {snapshot.squadHud.map((sq) => (
+                <div key={sq.squadId} className="squad-live-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 4 }}>
+                    <span style={{ fontWeight: 800, fontSize: 12, color: sq.color }}>
+                      <Shield size={11} style={{ display: 'inline', marginRight: 3 }} />
+                      {sq.soldierName}（第{sq.squadId + 1}隊）
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      {sq.encircledCount > 0 && (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 800,
+                            padding: '1px 5px',
+                            borderRadius: 999,
+                            background: 'rgba(249, 115, 22, 0.22)',
+                            border: '1px solid #f97316',
+                            color: '#fdba74',
+                          }}
+                        >
+                          ⚠️ 包圍({sq.encircledCount})
+                        </span>
+                      )}
+                      <span style={{ fontSize: 11, fontWeight: 700, color: '#e2e8f0' }}>
+                        {sq.aliveCount}/{sq.totalCount}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="progress-track" style={{ height: 5, marginBottom: 3 }}>
+                    <div
+                      className="progress-fill"
+                      style={{ width: `${Math.round(sq.hpRatio * 100)}%`, background: sq.color }}
+                    />
+                  </div>
+                  <div style={{ fontSize: 10, color: '#94a3b8' }}>動態：{sq.statusLabel}</div>
+                </div>
+              ))}
+
+              <div className="battle-skill-bar">
+                {snapshot.heroHud.map((h) => (
+                  <div key={h.heroId} className="skill-card-btn" style={{ opacity: h.alive ? 1 : 0.55, padding: '6px 8px' }}>
+                    <img src={h.portrait} alt={h.name} className="skill-avatar" style={{ width: 40, height: 40 }} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, gap: 4 }}>
+                        <span style={{ fontWeight: 800, fontSize: 12 }}>{h.name}</span>
+                        <span style={{ fontSize: 10, color: h.alive ? '#fbbf24' : '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {!h.alive ? '已陣亡' : h.skillName}
+                        </span>
+                      </div>
+                      <div className="progress-track" style={{ height: 5, marginBottom: 3 }}>
+                        <div
+                          className="progress-fill"
+                          style={{
+                            width: `${Math.max(0, (h.hp / h.maxHp) * 100)}%`,
+                            background: '#22c55e',
+                          }}
+                        />
+                      </div>
+                      <div className="progress-track" style={{ height: 4 }}>
+                        <div
+                          className="progress-fill"
+                          style={{
+                            width: `${Math.min(100, h.skillProgress * 100)}%`,
+                            background: '#fbbf24',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   );
 };

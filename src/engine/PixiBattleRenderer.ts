@@ -230,8 +230,8 @@ export class PixiBattleRenderer {
 
     const canvas = app.canvas;
     canvas.className = 'battle-canvas';
-    canvas.style.width = '100%';
-    canvas.style.height = 'auto';
+    canvas.style.width = '';
+    canvas.style.height = '';
     hostElement.insertBefore(canvas, hostElement.firstChild);
 
     // Assemble Scene Graph
