@@ -3,6 +3,8 @@ import {
   SOLDIER_TEMPLATES,
   getActiveSquads,
   getHeroStats,
+  getSoldierStats,
+  getTerritoryPerBattleIncome,
 } from '../data/gameData';
 import { BattleResult, HeroClass, PlayerState, Quest, SoldierType, SquadLane } from '../types/game';
 
@@ -100,7 +102,7 @@ interface Particle {
 
 function spriteToRig(spritePath: string): string {
   const filename = spritePath.split('/').pop() || '';
-  return `/assets/rigs/rig_${filename}?v=32`;
+  return `/assets/rigs/rig_${filename}?v=40`;
 }
 
 export interface HeroHudInfo {
@@ -154,10 +156,12 @@ export class BattleEngine {
   finished = false;
   result: BattleResult | null = null;
 
+  private playerState: PlayerState;
   private imageCache: Record<string, HTMLImageElement> = {};
   private uidCounter = 0;
 
   constructor(player: PlayerState, quest: Quest) {
+    this.playerState = player;
     this.quest = quest;
     this.spawnAllies(player);
     this.spawnEnemies(quest);
@@ -194,7 +198,7 @@ export class BattleEngine {
         const t = HERO_TEMPLATES[heroId];
         if (!t) return;
         const level = owned ? owned.level : 1;
-        const stats = getHeroStats(heroId, level);
+        const stats = getHeroStats(heroId, level, player);
         const sheet = spriteToRig(t.sprite);
         this.loadImage(t.portrait);
         this.loadImage(t.sprite);
@@ -241,6 +245,7 @@ export class BattleEngine {
 
       // Spawn soldiers assigned to this squad (grid formation)
       const st = SOLDIER_TEMPLATES[squad.soldierType];
+      const stStats = getSoldierStats(squad.soldierType, player);
       const stSheet = spriteToRig(st.sprite);
       this.loadImage(st.sprite);
       this.loadImage(stSheet);
@@ -267,10 +272,10 @@ export class BattleEngine {
           dustTimer: Math.random() * 0.25,
           x,
           y,
-          hp: st.hp,
-          maxHp: st.hp,
-          atk: st.atk,
-          def: st.def,
+          hp: stStats.hp,
+          maxHp: stStats.hp,
+          atk: stStats.atk,
+          def: stStats.def,
           attackRange: st.attackRange,
           moveSpeed: st.moveSpeed,
           attackCooldown: st.attackCooldown,
@@ -798,11 +803,36 @@ export class BattleEngine {
     if (alliesAlive === 0 || enemiesAlive === 0) {
       this.finished = true;
       const victory = enemiesAlive === 0 && alliesAlive > 0;
+      const critTriggered =
+        victory &&
+        this.playerState.systemTalent === 'plunder_x10' &&
+        Math.random() < 0.5;
+      const critMult = critTriggered ? 2.5 : 1;
+      const tavernExpMult = 1 + (this.playerState.buildings.goddess_tavern - 1) * 0.15;
+      const passive = getTerritoryPerBattleIncome(this.playerState);
+      const territoryCaptured =
+        victory && !this.playerState.clearedQuests.includes(this.quest.id);
+
       this.result = {
         victory,
         quest: this.quest,
-        goldEarned: victory ? this.quest.rewardGold : Math.round(this.quest.rewardGold * 0.2),
-        expEarned: victory ? this.quest.rewardExp : Math.round(this.quest.rewardExp * 0.25),
+        goldEarned: Math.round(
+          (victory ? this.quest.rewardGold : this.quest.rewardGold * 0.2) * critMult
+        ),
+        woodEarned: Math.round(
+          (victory ? this.quest.rewardWood : this.quest.rewardWood * 0.25) * critMult
+        ),
+        crystalEarned: Math.round(
+          (victory ? this.quest.rewardCrystal : this.quest.rewardCrystal * 0.2) * critMult
+        ),
+        expEarned: Math.round(
+          (victory ? this.quest.rewardExp : this.quest.rewardExp * 0.25) * tavernExpMult
+        ),
+        critTriggered,
+        territoryCaptured,
+        passiveGold: passive.gold,
+        passiveWood: passive.wood,
+        passiveCrystal: passive.crystal,
         damageDealt: this.totalDamageDealt,
         survivors: alliesAlive,
         durationSec: Math.round(this.elapsedSec),

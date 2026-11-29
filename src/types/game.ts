@@ -4,11 +4,35 @@ export type SoldierType = 'shield' | 'spear' | 'archer';
 
 export type SquadLane = 'top' | 'mid' | 'bot';
 
+export type SystemTalentId = 'plunder_x10' | 'infinite_legion' | 'goddess_charm';
+
+export type BuildingId = 'lord_hall' | 'resource_mill' | 'goddess_tavern' | 'war_academy';
+
 export const MAX_SQUADS = 3;
 export const MAX_HEROES_PER_SQUAD = 4;
 export const MAX_UNITS_PER_SQUAD = 20;
 export const MAX_TOTAL_HEROES = MAX_SQUADS * MAX_HEROES_PER_SQUAD; // 12
 export const MAX_TOTAL_UNITS = MAX_SQUADS * MAX_UNITS_PER_SQUAD; // 60
+
+export interface SystemTalent {
+  id: SystemTalentId;
+  name: string;
+  tagline: string;
+  description: string;
+  color: string;
+}
+
+export interface BuildingTemplate {
+  id: BuildingId;
+  name: string;
+  role: string;
+  maxLevel: number;
+  baseGold: number;
+  baseWood: number;
+  baseCrystal: number;
+  effectSummary: (level: number) => string;
+  nextEffect: (level: number) => string;
+}
 
 export interface HeroTemplate {
   id: string;
@@ -78,20 +102,30 @@ export interface QuestEnemyWave {
 
 export interface Quest {
   id: string;
+  regionName: string;
   title: string;
   client: string;
   difficulty: '簡單' | '普通' | '困難' | '極難' | '首領';
   recommendedPower: number;
   description: string;
   rewardGold: number;
+  rewardWood: number;
+  rewardCrystal: number;
   rewardExp: number;
+  territoryIncomeGold: number;
+  territoryIncomeWood: number;
   waves: QuestEnemyWave[];
   arenaTheme: 'plains' | 'ruins' | 'volcano';
 }
 
 export interface PlayerState {
   gold: number;
+  wood: number;
+  crystal: number;
   reputation: number;
+  systemTalent: SystemTalentId | null;
+  buildings: Record<BuildingId, number>;
+  systemLogs: string[];
   clearedQuests: string[];
   heroes: OwnedHero[];
   soldiers: Record<SoldierType, number>;
@@ -105,7 +139,14 @@ export interface BattleResult {
   victory: boolean;
   quest: Quest;
   goldEarned: number;
+  woodEarned: number;
+  crystalEarned: number;
   expEarned: number;
+  critTriggered: boolean;
+  territoryCaptured: boolean;
+  passiveGold: number;
+  passiveWood: number;
+  passiveCrystal: number;
   damageDealt: number;
   survivors: number;
   durationSec: number;

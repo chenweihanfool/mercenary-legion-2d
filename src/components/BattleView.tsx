@@ -175,41 +175,104 @@ export const BattleView: React.FC<BattleViewProps> = ({
               </div>
               <h3
                 style={{
-                  fontSize: 26,
+                  fontSize: 25,
                   fontWeight: 800,
                   color: result.victory ? '#fde68a' : '#fda4af',
                   marginBottom: 6,
                 }}
               >
-                {result.victory ? '委託達成・大獲全勝！' : '軍團撤退・再接再厲'}
+                {result.victory ? '出征大勝・戰利品滿載！' : '軍團撤退・整軍再戰'}
               </h3>
-              <p style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
+              <p style={{ fontSize: 13, color: '#94a3b8', marginBottom: 12 }}>
                 戰鬥耗時 {result.durationSec} 秒・總輸出傷害 {result.damageDealt.toLocaleString()}
               </p>
+
+              {result.critTriggered && (
+                <div
+                  style={{
+                    marginBottom: 10,
+                    padding: '6px 12px',
+                    borderRadius: 10,
+                    background: 'rgba(245, 158, 11, 0.22)',
+                    border: '1px solid #fbbf24',
+                    color: '#fde047',
+                    fontSize: 13,
+                    fontWeight: 800,
+                  }}
+                >
+                  ★ 叮！觸發【神級掠奪暴擊】戰利品資源 2.5 倍！
+                </div>
+              )}
+
+              {result.territoryCaptured && (
+                <div
+                  style={{
+                    marginBottom: 10,
+                    padding: '6px 12px',
+                    borderRadius: 10,
+                    background: 'rgba(16, 185, 129, 0.2)',
+                    border: '1px solid #34d399',
+                    color: '#6ee7b7',
+                    fontSize: 13,
+                    fontWeight: 800,
+                  }}
+                >
+                  🚩 成功插旗佔領【{result.quest.regionName}】！領地稅收永久提升！
+                </div>
+              )}
 
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: 10,
-                  marginBottom: 20,
-                  padding: 14,
+                  gridTemplateColumns: 'repeat(4, 1fr)',
+                  gap: 8,
+                  marginBottom: 10,
+                  padding: 12,
                   borderRadius: 12,
-                  background: 'rgba(30, 41, 59, 0.7)',
+                  background: 'rgba(30, 41, 59, 0.75)',
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 12, color: '#94a3b8' }}>獲得金幣</div>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: '#fbbf24' }}>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>戰利金幣</div>
+                  <div style={{ fontSize: 17, fontWeight: 800, color: '#fbbf24' }}>
                     +{result.goldEarned}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 12, color: '#94a3b8' }}>英雄經驗</div>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: '#34d399' }}>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>領地建材</div>
+                  <div style={{ fontSize: 17, fontWeight: 800, color: '#fdba74' }}>
+                    +{result.woodEarned}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>魔晶</div>
+                  <div style={{ fontSize: 17, fontWeight: 800, color: '#c084fc' }}>
+                    +{result.crystalEarned}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>英雄經驗</div>
+                  <div style={{ fontSize: 17, fontWeight: 800, color: '#34d399' }}>
                     +{result.expEarned}
                   </div>
                 </div>
+              </div>
+
+              <div
+                style={{
+                  marginBottom: 18,
+                  padding: '8px 12px',
+                  borderRadius: 10,
+                  background: 'rgba(15, 23, 42, 0.85)',
+                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  fontSize: 12,
+                  color: '#cbd5e1',
+                }}
+              >
+                🏰 領地每戰自動收菜：
+                <span style={{ color: '#fbbf24', fontWeight: 700 }}> +{result.passiveGold}G</span> /
+                <span style={{ color: '#fdba74', fontWeight: 700 }}> +{result.passiveWood} 建材</span> /
+                <span style={{ color: '#c084fc', fontWeight: 700 }}> +{result.passiveCrystal} 魔晶</span>
               </div>
 
               <button
@@ -217,7 +280,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 style={{ width: '100%' }}
                 onClick={() => onComplete(result)}
               >
-                領取戰利品並返回營地
+                領取戰利品並返回領地
               </button>
             </div>
           </div>

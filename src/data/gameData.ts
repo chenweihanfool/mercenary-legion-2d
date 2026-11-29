@@ -1,4 +1,6 @@
 import {
+  BuildingId,
+  BuildingTemplate,
   HeroTemplate,
   MAX_HEROES_PER_SQUAD,
   MAX_SQUADS,
@@ -8,7 +10,132 @@ import {
   SoldierTemplate,
   SoldierType,
   SquadConfig,
+  SystemTalent,
+  SystemTalentId,
 } from '../types/game';
+
+export const SYSTEM_TALENTS: Record<SystemTalentId, SystemTalent> = {
+  plunder_x10: {
+    id: 'plunder_x10',
+    name: '神級掠奪・資源暴擊',
+    tagline: '叮！十倍收菜爽感流',
+    description: '戰鬥勝利時 50% 機率觸發【系統暴擊】，金幣／建材／魔晶翻倍（2.5x），且領地每戰自動稅收 +35%！',
+    color: '#fbbf24',
+  },
+  infinite_legion: {
+    id: 'infinite_legion',
+    name: '無限暴兵・鐵血兵工廠',
+    tagline: '叮！60 人海輾壓流',
+    description: '全軍士兵招募費用 -50%，且領主大廳每升 1 級額外賦予全軍士兵生命 +12%、攻擊 +8%！',
+    color: '#38bdf8',
+  },
+  goddess_charm: {
+    id: 'goddess_charm',
+    name: '女神親和・魅惑領主',
+    tagline: '叮！12 美女無雙流',
+    description: '女英雄招募費用 -35%、訓練升級費用 -25%，全體女英雄實戰生命／攻擊／奧義威力永久 +20%！',
+    color: '#fb7185',
+  },
+};
+
+export const BUILDING_TEMPLATES: Record<BuildingId, BuildingTemplate> = {
+  lord_hall: {
+    id: 'lord_hall',
+    name: '領主大廳',
+    role: '領地核心・解鎖小隊與上限',
+    maxLevel: 6,
+    baseGold: 180,
+    baseWood: 80,
+    baseCrystal: 15,
+    effectSummary: (lv) =>
+      `解鎖 ${Math.min(3, lv)} 支小隊・單隊上限 ${Math.min(20, 10 + (lv - 1) * 2)} 人`,
+    nextEffect: (lv) =>
+      lv === 1
+        ? '解鎖【第 2 支軍團小隊】且單隊上限 +2'
+        : lv === 2
+        ? '解鎖【第 3 支軍團小隊】且單隊上限 +2'
+        : '所有小隊上限再 +2（最高 60 人滿編）',
+  },
+  resource_mill: {
+    id: 'resource_mill',
+    name: '資源工坊 & 魔晶礦',
+    role: '領地產出・每戰自動收菜',
+    maxLevel: 6,
+    baseGold: 140,
+    baseWood: 60,
+    baseCrystal: 10,
+    effectSummary: (lv) =>
+      `每戰自動產出 +${lv * 45} 金幣 / +${lv * 30} 建材 / +${lv * 8} 魔晶`,
+    nextEffect: () => '每戰自動稅收大幅提升（+45G / +30 建材 / +8 魔晶）',
+  },
+  goddess_tavern: {
+    id: 'goddess_tavern',
+    name: '女神酒館',
+    role: '女神光環・強化全體女英雄',
+    maxLevel: 6,
+    baseGold: 160,
+    baseWood: 70,
+    baseCrystal: 20,
+    effectSummary: (lv) =>
+      `全體女英雄攻擊 +${(lv - 1) * 10}%・戰後經驗 +${(lv - 1) * 15}%`,
+    nextEffect: () => '全體女英雄攻擊 +10%、戰後經驗獲取 +15%',
+  },
+  war_academy: {
+    id: 'war_academy',
+    name: '皇家練兵場',
+    role: '軍團光環・強化全體士兵',
+    maxLevel: 6,
+    baseGold: 150,
+    baseWood: 75,
+    baseCrystal: 12,
+    effectSummary: (lv) =>
+      `全軍士兵生命 +${(lv - 1) * 12}%・攻擊 +${(lv - 1) * 10}%`,
+    nextEffect: () => '全軍士兵生命 +12%、攻擊 +10%',
+  },
+};
+
+export function getBuildingUpgradeCost(id: BuildingId, currentLevel: number) {
+  const b = BUILDING_TEMPLATES[id];
+  const scale = Math.pow(1.55, currentLevel - 1);
+  return {
+    gold: Math.round(b.baseGold * scale),
+    wood: Math.round(b.baseWood * scale),
+    crystal: Math.round(b.baseCrystal * scale),
+  };
+}
+
+export function getTerritoryTitle(state: PlayerState): string {
+  const hallLv = state.buildings.lord_hall;
+  const conquered = state.clearedQuests.length;
+  const score = hallLv + conquered;
+  if (score >= 9) return '黃金女神帝國・浮空王都';
+  if (score >= 7) return '翡翠公爵領・鋼鐵要塞';
+  if (score >= 5) return '開拓伯爵領・繁榮主城';
+  if (score >= 3) return '邊境男爵領・石牆堡壘';
+  return '邊境開拓營地・破敗小村';
+}
+
+export function getTerritoryPerBattleIncome(state: PlayerState) {
+  const millLv = state.buildings.resource_mill;
+  let gold = millLv * 45;
+  let wood = millLv * 30;
+  let crystal = millLv * 8;
+
+  for (const q of QUESTS) {
+    if (state.clearedQuests.includes(q.id)) {
+      gold += q.territoryIncomeGold;
+      wood += q.territoryIncomeWood;
+      crystal += 4;
+    }
+  }
+
+  if (state.systemTalent === 'plunder_x10') {
+    gold = Math.round(gold * 1.35);
+    wood = Math.round(wood * 1.35);
+    crystal = Math.round(crystal * 1.35);
+  }
+  return { gold, wood, crystal };
+}
 
 export const HERO_TEMPLATES: Record<string, HeroTemplate> = {
   valkyrie: {
@@ -145,13 +272,18 @@ export const DEFAULT_SQUADS: SquadConfig[] = [
 export const QUESTS: Quest[] = [
   {
     id: 'q1_goblin_scouts',
+    regionName: '翡翠林道・伐木據點',
     title: '邊境哥布林驅逐',
     client: '艾爾登村長',
     difficulty: '簡單',
     recommendedPower: 220,
-    description: '一群哥布林斥候在商道附近劫掠商隊，請率領傭兵團將牠們擊退。',
+    description: '收復被哥布林佔據的林道伐木場，為你的領地打通首批建材補給線！',
     rewardGold: 160,
+    rewardWood: 90,
+    rewardCrystal: 18,
     rewardExp: 80,
+    territoryIncomeGold: 35,
+    territoryIncomeWood: 30,
     arenaTheme: 'plains',
     waves: [
       {
@@ -182,13 +314,18 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'q2_bandit_ambush',
+    regionName: '赤狼峽谷・商貿關卡',
     title: '荒野強盜團攔截',
     client: '商會會長馬可',
     difficulty: '普通',
     recommendedPower: 450,
-    description: '赤狼盜賊團佔據了峽谷遺跡，護送商隊強行突破並擊敗他們的頭目！',
+    description: '擊潰佔據峽谷關卡的赤狼盜賊團，將這條黃金商道納入你的領地版圖！',
     rewardGold: 290,
+    rewardWood: 140,
+    rewardCrystal: 30,
     rewardExp: 150,
+    territoryIncomeGold: 65,
+    territoryIncomeWood: 40,
     arenaTheme: 'ruins',
     waves: [
       {
@@ -232,13 +369,18 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'q3_iron_mercenaries',
+    regionName: '黑鐵堡壘・精鋼礦脈',
     title: '黑鐵傭兵團決鬥',
     client: '王城治安官',
     difficulty: '困難',
     recommendedPower: 760,
-    description: '叛變的黑鐵傭兵團拒絕繳械，這是一場正規軍團間的正面硬仗。',
+    description: '攻克叛變黑鐵傭兵團盤踞的要塞，奪取高純度建材與魔晶礦脈！',
     rewardGold: 460,
+    rewardWood: 220,
+    rewardCrystal: 50,
     rewardExp: 250,
+    territoryIncomeGold: 95,
+    territoryIncomeWood: 65,
     arenaTheme: 'ruins',
     waves: [
       {
@@ -282,13 +424,18 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'q4_crimson_cult',
+    regionName: '焦土高地・烈焰魔晶礦',
     title: '焦土魔導教團討伐',
     client: '大主教艾琳',
     difficulty: '極難',
     recommendedPower: 1150,
-    description: '火焰教團正在火山遺跡召喚魔物，小心敵方後排暗影術士的高額轟炸！',
+    description: '清剿火山遺跡的魔導教團，收歸整座高能魔晶礦場為女神戰隊供能！',
     rewardGold: 720,
+    rewardWood: 340,
+    rewardCrystal: 95,
     rewardExp: 400,
+    territoryIncomeGold: 140,
+    territoryIncomeWood: 90,
     arenaTheme: 'volcano',
     waves: [
       {
@@ -332,13 +479,18 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'q5_demon_vanguard',
+    regionName: '深淵王座前哨・帝國邊界',
     title: '魔王軍先鋒・百人會戰',
     client: '帝國女皇',
     difficulty: '首領',
     recommendedPower: 1850,
-    description: '魔王軍 60 人滿編軍團兵臨城下！率領你的 3 支女神小隊展開 60 vs 60 史詩對決！',
+    description: '魔王軍 60 人滿編軍團兵臨城下！率領你的 3 支女神小隊展開 60 vs 60 史詩征服戰！',
     rewardGold: 1500,
+    rewardWood: 650,
+    rewardCrystal: 180,
     rewardExp: 850,
+    territoryIncomeGold: 260,
+    territoryIncomeWood: 160,
     arenaTheme: 'volcano',
     waves: [
       {
@@ -382,9 +534,21 @@ export const QUESTS: Quest[] = [
   },
 ];
 
+export const INITIAL_BUILDINGS: Record<BuildingId, number> = {
+  lord_hall: 1,
+  resource_mill: 1,
+  goddess_tavern: 1,
+  war_academy: 1,
+};
+
 export const INITIAL_PLAYER_STATE: PlayerState = {
-  gold: 350,
+  gold: 380,
+  wood: 120,
+  crystal: 30,
   reputation: 0,
+  systemTalent: null,
+  buildings: { ...INITIAL_BUILDINGS },
+  systemLogs: ['叮！【女神領主系統】已載入！請覺醒你的初始金手指天賦，開始打造最強美女領地！'],
   clearedQuests: [],
   heroes: [{ id: 'valkyrie', level: 1, exp: 0, deployed: true }],
   soldiers: {
@@ -400,13 +564,23 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
 
 export function normalizePlayerState(raw: Partial<PlayerState> | null | undefined): PlayerState {
   if (!raw) return INITIAL_PLAYER_STATE;
-  const heroes = Array.isArray(raw.heroes) && raw.heroes.length > 0
-    ? raw.heroes
-    : INITIAL_PLAYER_STATE.heroes;
-  const unlockedSquads = Math.min(MAX_SQUADS, Math.max(1, raw.unlockedSquads ?? 1));
+  const heroes =
+    Array.isArray(raw.heroes) && raw.heroes.length > 0
+      ? raw.heroes
+      : INITIAL_PLAYER_STATE.heroes;
+  const buildings: Record<BuildingId, number> = {
+    lord_hall: Math.max(1, raw.buildings?.lord_hall ?? (raw.unlockedSquads ?? 1)),
+    resource_mill: Math.max(1, raw.buildings?.resource_mill ?? 1),
+    goddess_tavern: Math.max(1, raw.buildings?.goddess_tavern ?? 1),
+    war_academy: Math.max(1, raw.buildings?.war_academy ?? 1),
+  };
+  const unlockedSquads = Math.min(
+    MAX_SQUADS,
+    Math.max(1, raw.unlockedSquads ?? 1, buildings.lord_hall)
+  );
   const maxUnitsPerSquad = Math.min(
     MAX_UNITS_PER_SQUAD,
-    Math.max(10, raw.maxUnitsPerSquad ?? Math.max(10, raw.maxSquadSoldiers ?? 10))
+    Math.max(10, raw.maxUnitsPerSquad ?? 10, 10 + (buildings.lord_hall - 1) * 2)
   );
 
   let squads: SquadConfig[];
@@ -415,11 +589,16 @@ export function normalizePlayerState(raw: Partial<PlayerState> | null | undefine
       ...DEFAULT_SQUADS[idx],
       ...s,
       heroIds: (s.heroIds || []).slice(0, MAX_HEROES_PER_SQUAD),
-      soldierCount: Math.max(0, Math.min(maxUnitsPerSquad - (s.heroIds?.length ?? 0), s.soldierCount ?? 0)),
+      soldierCount: Math.max(
+        0,
+        Math.min(maxUnitsPerSquad - (s.heroIds?.length ?? 0), s.soldierCount ?? 0)
+      ),
     }));
   } else {
-    // Migrate v0.1.0 save cleanly
-    const deployedHeroIds = heroes.filter((h) => h.deployed).map((h) => h.id).slice(0, MAX_HEROES_PER_SQUAD);
+    const deployedHeroIds = heroes
+      .filter((h) => h.deployed)
+      .map((h) => h.id)
+      .slice(0, MAX_HEROES_PER_SQUAD);
     const oldSoldiers = raw.soldiers ?? INITIAL_PLAYER_STATE.soldiers;
     const totalOld = (oldSoldiers.shield || 0) + (oldSoldiers.spear || 0) + (oldSoldiers.archer || 0);
     squads = DEFAULT_SQUADS.map((s, idx) => {
@@ -437,7 +616,15 @@ export function normalizePlayerState(raw: Partial<PlayerState> | null | undefine
 
   return {
     gold: typeof raw.gold === 'number' ? raw.gold : INITIAL_PLAYER_STATE.gold,
+    wood: typeof raw.wood === 'number' ? raw.wood : INITIAL_PLAYER_STATE.wood,
+    crystal: typeof raw.crystal === 'number' ? raw.crystal : INITIAL_PLAYER_STATE.crystal,
     reputation: typeof raw.reputation === 'number' ? raw.reputation : 0,
+    systemTalent: raw.systemTalent ?? null,
+    buildings,
+    systemLogs:
+      Array.isArray(raw.systemLogs) && raw.systemLogs.length > 0
+        ? raw.systemLogs.slice(0, 5)
+        : INITIAL_PLAYER_STATE.systemLogs,
     clearedQuests: Array.isArray(raw.clearedQuests) ? raw.clearedQuests : [],
     heroes,
     soldiers: raw.soldiers ?? INITIAL_PLAYER_STATE.soldiers,
@@ -479,14 +666,45 @@ export function expToNextLevel(level: number): number {
   return level * 100;
 }
 
-export function getHeroStats(heroId: string, level: number) {
+export function getHeroStats(heroId: string, level: number, state?: PlayerState) {
   const t = HERO_TEMPLATES[heroId];
   const scale = 1 + (level - 1) * 0.22;
+  const charmBonus = state?.systemTalent === 'goddess_charm' ? 1.2 : 1.0;
+  const tavernBonus = state ? 1 + (state.buildings.goddess_tavern - 1) * 0.1 : 1.0;
   return {
-    hp: Math.round(t.baseHp * scale),
-    atk: Math.round(t.baseAtk * scale),
-    def: Math.round(t.baseDef * (1 + (level - 1) * 0.16)),
+    hp: Math.round(t.baseHp * scale * charmBonus),
+    atk: Math.round(t.baseAtk * scale * charmBonus * tavernBonus),
+    def: Math.round(t.baseDef * (1 + (level - 1) * 0.16) * charmBonus),
   };
+}
+
+export function getSoldierStats(type: SoldierType, state?: PlayerState) {
+  const st = SOLDIER_TEMPLATES[type];
+  const academyLv = state ? state.buildings.war_academy - 1 : 0;
+  const hallBonusHp =
+    state?.systemTalent === 'infinite_legion' ? state.buildings.lord_hall * 0.12 : 0;
+  const hallBonusAtk =
+    state?.systemTalent === 'infinite_legion' ? state.buildings.lord_hall * 0.08 : 0;
+  return {
+    hp: Math.round(st.hp * (1 + academyLv * 0.12 + hallBonusHp)),
+    atk: Math.round(st.atk * (1 + academyLv * 0.1 + hallBonusAtk)),
+    def: st.def,
+  };
+}
+
+export function getEffectiveHeroRecruitCost(heroId: string, state: PlayerState): number {
+  const base = HERO_TEMPLATES[heroId].recruitCost;
+  return state.systemTalent === 'goddess_charm' ? Math.round(base * 0.65) : base;
+}
+
+export function getEffectiveHeroTrainCost(level: number, state: PlayerState): number {
+  const base = 70 + level * 45;
+  return state.systemTalent === 'goddess_charm' ? Math.round(base * 0.75) : base;
+}
+
+export function getEffectiveSoldierHireCost(type: SoldierType, state: PlayerState): number {
+  const base = SOLDIER_TEMPLATES[type].hireCost;
+  return state.systemTalent === 'infinite_legion' ? Math.round(base * 0.5) : base;
 }
 
 export function calculateSquadPower(state: PlayerState): number {
@@ -496,11 +714,11 @@ export function calculateSquadPower(state: PlayerState): number {
     for (const hid of sq.heroIds) {
       const owned = state.heroes.find((h) => h.id === hid);
       const level = owned ? owned.level : 1;
-      const stats = getHeroStats(hid, level);
+      const stats = getHeroStats(hid, level, state);
       power += Math.round(stats.hp * 0.25 + stats.atk * 2.5 + stats.def * 2);
     }
-    const st = SOLDIER_TEMPLATES[sq.soldierType];
-    power += sq.soldierCount * Math.round(st.hp * 0.2 + st.atk * 2.0 + st.def * 1.5);
+    const stStats = getSoldierStats(sq.soldierType, state);
+    power += sq.soldierCount * Math.round(stStats.hp * 0.2 + stStats.atk * 2.0 + stStats.def * 1.5);
   }
   return power;
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Coins,
-  Crown,
   ScrollText,
   Shield,
   Sparkles,
@@ -13,32 +12,47 @@ import {
   RotateCcw,
   ArrowUpCircle,
   Lock,
+  Castle,
+  Hammer,
+  Gem,
+  Zap,
+  Flag,
 } from 'lucide-react';
 import {
+  BUILDING_TEMPLATES,
   HERO_TEMPLATES,
   INITIAL_PLAYER_STATE,
   QUESTS,
   SOLDIER_TEMPLATES,
+  SYSTEM_TALENTS,
   calculateSquadPower,
   expToNextLevel,
+  getBuildingUpgradeCost,
+  getEffectiveHeroRecruitCost,
+  getEffectiveHeroTrainCost,
+  getEffectiveSoldierHireCost,
   getHeroStats,
+  getTerritoryPerBattleIncome,
+  getTerritoryTitle,
   getTotalDeployedCount,
   normalizePlayerState,
 } from './data/gameData';
 import {
   BattleResult,
+  BuildingId,
   MAX_HEROES_PER_SQUAD,
   MAX_SQUADS,
   MAX_UNITS_PER_SQUAD,
   PlayerState,
   Quest,
   SoldierType,
+  SystemTalentId,
 } from './types/game';
 import { BattleView } from './components/BattleView';
 
 const STORAGE_KEY = 'mercenary_legion_save_v1';
 
-type Tab = 'quests' | 'heroes' | 'barracks';
+type Tab = 'quests' | 'territory' | 'heroes' | 'barracks';
 
 export function App() {
   const [player, setPlayer] = useState<PlayerState>(() => {
@@ -68,11 +82,14 @@ export function App() {
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2600);
+    setTimeout(() => setToast(null), 2800);
   };
 
   const deployedInfo = getTotalDeployedCount(player);
   const squadPower = calculateSquadPower(player);
+  const territoryTitle = getTerritoryTitle(player);
+  const perBattleIncome = getTerritoryPerBattleIncome(player);
+  const activeTalent = player.systemTalent ? SYSTEM_TALENTS[player.systemTalent] : null;
 
   const findHeroSquadId = (heroId: string): number | null => {
     for (let i = 0; i < player.unlockedSquads; i++) {
@@ -81,21 +98,77 @@ export function App() {
     return null;
   };
 
+  const handleSelectTalent = (talentId: SystemTalentId) => {
+    const t = SYSTEM_TALENTS[talentId];
+    setPlayer((prev) => ({
+      ...prev,
+      systemTalent: talentId,
+      systemLogs: [
+        `叮！宿主成功覺醒【${t.name}】！${t.tagline}，立刻開始征服領地吧！`,
+        ...prev.systemLogs,
+      ].slice(0, 5),
+    }));
+    showToast(`系統天賦已覺醒：【${t.name}】！`);
+  };
+
+  const handleUpgradeBuilding = (buildingId: BuildingId) => {
+    const tpl = BUILDING_TEMPLATES[buildingId];
+    const currentLv = player.buildings[buildingId];
+    if (currentLv >= tpl.maxLevel) {
+      showToast(`${tpl.name}已達最高等級！`);
+      return;
+    }
+    const cost = getBuildingUpgradeCost(buildingId, currentLv);
+    if (player.gold < cost.gold || player.wood < cost.wood || player.crystal < cost.crystal) {
+      showToast(`資源不足！升級需要 ${cost.gold}G、${cost.wood} 建材、${cost.crystal} 魔晶`);
+      return;
+    }
+
+    const nextLv = currentLv + 1;
+    setPlayer((prev) => {
+      const nextBuildings = { ...prev.buildings, [buildingId]: nextLv };
+      const nextUnlockedSquads =
+        buildingId === 'lord_hall'
+          ? Math.min(MAX_SQUADS, Math.max(prev.unlockedSquads, nextLv))
+          : prev.unlockedSquads;
+      const nextMaxUnitsPerSquad =
+        buildingId === 'lord_hall'
+          ? Math.min(MAX_UNITS_PER_SQUAD, Math.max(prev.maxUnitsPerSquad, 10 + (nextLv - 1) * 2))
+          : prev.maxUnitsPerSquad;
+
+      const logMsg =
+        buildingId === 'lord_hall'
+          ? `叮！領主大廳升至 Lv.${nextLv}！領地規模擴張，小隊數 ${nextUnlockedSquads} 隊・單隊上限 ${nextMaxUnitsPerSquad} 人！`
+          : `叮！【${tpl.name}】升至 Lv.${nextLv}！${tpl.effectSummary(nextLv)}`;
+
+      return {
+        ...prev,
+        gold: prev.gold - cost.gold,
+        wood: prev.wood - cost.wood,
+        crystal: prev.crystal - cost.crystal,
+        buildings: nextBuildings,
+        unlockedSquads: nextUnlockedSquads,
+        maxUnitsPerSquad: nextMaxUnitsPerSquad,
+        systemLogs: [logMsg, ...prev.systemLogs].slice(0, 5),
+      };
+    });
+    showToast(`${tpl.name} 升級至 Lv.${nextLv}！`);
+  };
+
   const handleRecruitHero = (heroId: string) => {
     const t = HERO_TEMPLATES[heroId];
-    if (player.gold < t.recruitCost) {
-      showToast('金幣不足，先去接委託賺取賞金吧！');
+    const cost = getEffectiveHeroRecruitCost(heroId, player);
+    if (player.gold < cost) {
+      showToast(`金幣不足（需要 ${cost}G），先出征掠奪或領地收菜吧！`);
       return;
     }
     setPlayer((prev) => {
-      // Auto-assign to first unlocked squad with hero slot & unit room
       const nextSquads = prev.squads.map((sq) => ({ ...sq, heroIds: [...sq.heroIds] }));
       let assigned = false;
       for (let i = 0; i < prev.unlockedSquads; i++) {
         const sq = nextSquads[i];
         if (sq.heroIds.length < MAX_HEROES_PER_SQUAD) {
           sq.heroIds.push(heroId);
-          // Trim 1 soldier if squad was full
           if (sq.heroIds.length + sq.soldierCount > prev.maxUnitsPerSquad && sq.soldierCount > 0) {
             sq.soldierCount -= 1;
           }
@@ -105,9 +178,13 @@ export function App() {
       }
       return {
         ...prev,
-        gold: prev.gold - t.recruitCost,
+        gold: prev.gold - cost,
         heroes: [...prev.heroes, { id: heroId, level: 1, exp: 0, deployed: assigned }],
         squads: nextSquads,
+        systemLogs: [
+          `叮！絕美女神【${t.name}・${t.title}】宣誓效忠，加入宿主領地戰隊！`,
+          ...prev.systemLogs,
+        ].slice(0, 5),
       };
     });
     showToast(`成功招募「${t.name}」加入女神戰隊！`);
@@ -165,7 +242,7 @@ export function App() {
   const handleTrainHero = (heroId: string) => {
     const owned = player.heroes.find((h) => h.id === heroId);
     if (!owned) return;
-    const cost = 70 + owned.level * 45;
+    const cost = getEffectiveHeroTrainCost(owned.level, player);
     if (player.gold < cost) {
       showToast(`強化訓練需要 ${cost} 金幣！`);
       return;
@@ -193,15 +270,16 @@ export function App() {
     const sq = player.squads[squadId];
     if (!sq) return;
     const st = SOLDIER_TEMPLATES[sq.soldierType];
+    const unitCost = getEffectiveSoldierHireCost(sq.soldierType, player);
     const maxSoldiers = Math.max(0, player.maxUnitsPerSquad - sq.heroIds.length);
 
     if (delta > 0) {
       const canAdd = Math.min(delta, maxSoldiers - sq.soldierCount);
       if (canAdd <= 0) {
-        showToast('此小隊已滿編，請先擴編單隊上限！');
+        showToast('此小隊已滿編，請至「領地建設」升級領主大廳！');
         return;
       }
-      const totalCost = st.hireCost * canAdd;
+      const totalCost = unitCost * canAdd;
       if (player.gold < totalCost) {
         showToast(`招募 ${canAdd} 名${st.name}需要 ${totalCost} 金幣！`);
         return;
@@ -216,7 +294,7 @@ export function App() {
     } else {
       const canRemove = Math.min(-delta, sq.soldierCount);
       if (canRemove <= 0) return;
-      const refund = Math.floor(st.hireCost * 0.5) * canRemove;
+      const refund = Math.floor(unitCost * 0.5) * canRemove;
       setPlayer((prev) => ({
         ...prev,
         gold: prev.gold + refund,
@@ -225,39 +303,6 @@ export function App() {
         ),
       }));
     }
-  };
-
-  const expandSquadCapCost = 160 + (player.maxUnitsPerSquad - 10) * 60;
-  const handleExpandSquadCap = () => {
-    if (player.maxUnitsPerSquad >= MAX_UNITS_PER_SQUAD) {
-      showToast(`單隊編制已達上限（${MAX_UNITS_PER_SQUAD} 人）！`);
-      return;
-    }
-    if (player.gold < expandSquadCapCost) {
-      showToast(`擴編單隊上限需要 ${expandSquadCapCost} 金幣！`);
-      return;
-    }
-    setPlayer((prev) => ({
-      ...prev,
-      gold: prev.gold - expandSquadCapCost,
-      maxUnitsPerSquad: Math.min(MAX_UNITS_PER_SQUAD, prev.maxUnitsPerSquad + 2),
-    }));
-    showToast('所有小隊編制上限 +2！');
-  };
-
-  const unlockSquadCost = player.unlockedSquads === 1 ? 320 : 680;
-  const handleUnlockSquad = () => {
-    if (player.unlockedSquads >= MAX_SQUADS) return;
-    if (player.gold < unlockSquadCost) {
-      showToast(`解鎖新小隊需要 ${unlockSquadCost} 金幣！`);
-      return;
-    }
-    setPlayer((prev) => ({
-      ...prev,
-      gold: prev.gold - unlockSquadCost,
-      unlockedSquads: Math.min(MAX_SQUADS, prev.unlockedSquads + 1),
-    }));
-    showToast(`成功解鎖第 ${player.unlockedSquads + 1} 支軍團小隊！`);
   };
 
   const handleBattleComplete = (result: BattleResult) => {
@@ -281,65 +326,180 @@ export function App() {
           ? [...prev.clearedQuests, result.quest.id]
           : prev.clearedQuests;
 
+      const totalGold = result.goldEarned + result.passiveGold;
+      const totalWood = result.woodEarned + result.passiveWood;
+      const totalCrystal = result.crystalEarned + result.passiveCrystal;
+
+      let sysLog = result.victory
+        ? `叮！出征【${result.quest.regionName}】大捷！收穫 ${totalGold}G、${totalWood} 建材、${totalCrystal} 魔晶！`
+        : `叮！領地自動稅收已入帳（+${result.passiveGold}G / +${result.passiveWood} 建材），整軍再戰！`;
+
+      if (result.territoryCaptured && result.critTriggered) {
+        sysLog = `叮！觸發【神級暴擊 2.5x】並成功插旗征服【${result.quest.regionName}】！領地稅收永久暴漲！`;
+      } else if (result.territoryCaptured) {
+        sysLog = `叮！成功插旗征服新領地【${result.quest.regionName}】！每戰自動稅收永久提升！`;
+      } else if (result.critTriggered) {
+        sysLog = `叮！觸發【神級掠奪暴擊 2.5x】！本戰狂賺 ${totalGold}G、${totalWood} 建材、${totalCrystal} 魔晶！`;
+      }
+
       return {
         ...prev,
-        gold: prev.gold + result.goldEarned,
+        gold: prev.gold + totalGold,
+        wood: prev.wood + totalWood,
+        crystal: prev.crystal + totalCrystal,
         reputation: prev.reputation + (result.victory ? 25 : 5),
         clearedQuests: cleared,
         heroes: updatedHeroes,
+        systemLogs: [sysLog, ...prev.systemLogs].slice(0, 5),
       };
     });
     setActiveQuest(null);
-    showToast(
-      result.victory
-        ? `委託勝利！獲得 ${result.goldEarned} 金幣與 ${result.expEarned} 經驗`
-        : `雖敗猶榮，獲得 ${result.goldEarned} 金幣補償`
-    );
   };
 
   const handleReset = () => {
-    if (window.confirm('確定要重置傭兵團存檔，重新開始嗎？')) {
+    if (window.confirm('確定要重置領地與傭兵團存檔，重新覺醒系統天賦嗎？')) {
       setPlayer(INITIAL_PLAYER_STATE);
       setActiveQuest(null);
-      showToast('存檔已重置');
+      showToast('存檔已重置，請重新覺醒系統天賦');
     }
   };
 
   return (
     <div className="app-shell">
+      {/* System Awakening Modal (Opening Golden Finger 3-choose-1) */}
+      {!player.systemTalent && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 50,
+            background: 'rgba(2, 6, 23, 0.88)',
+            backdropFilter: 'blur(8px)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: 20,
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 880,
+              background: 'linear-gradient(180deg, #111827, #0b0f19)',
+              border: '1.5px solid rgba(251, 191, 36, 0.6)',
+              borderRadius: 20,
+              padding: 26,
+              boxShadow: '0 24px 70px rgba(0,0,0,0.85)',
+            }}
+          >
+            <div style={{ textAlign: 'center', marginBottom: 22 }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '4px 14px',
+                  borderRadius: 999,
+                  background: 'rgba(245, 158, 11, 0.2)',
+                  border: '1px solid #fbbf24',
+                  color: '#fde047',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  marginBottom: 10,
+                }}
+              >
+                <Zap size={14} /> 系統覺醒・開局金手指
+              </div>
+              <h2 style={{ fontSize: 26, fontWeight: 900, color: '#fef08a' }}>
+                叮！恭喜宿主綁定【女神領主系統】
+              </h2>
+              <p style={{ fontSize: 14, color: '#94a3b8', marginTop: 6 }}>
+                請選擇你的初始系統特性：招募絕美英雄 → 60 vs 60 軍團出征 → 掠奪資源打造帝國領地！
+              </p>
+            </div>
+
+            <div className="grid-3">
+              {(Object.keys(SYSTEM_TALENTS) as SystemTalentId[]).map((tid) => {
+                const t = SYSTEM_TALENTS[tid];
+                return (
+                  <div
+                    key={tid}
+                    className="card"
+                    style={{
+                      borderColor: t.color,
+                      background: 'rgba(15, 23, 42, 0.92)',
+                    }}
+                  >
+                    <div className="card-body">
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: t.color,
+                        }}
+                      >
+                        {t.tagline}
+                      </span>
+                      <h3 style={{ fontSize: 19, fontWeight: 900 }}>{t.name}</h3>
+                      <p style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.6 }}>
+                        {t.description}
+                      </p>
+                      <button
+                        className="btn btn-primary"
+                        style={{ marginTop: 'auto' }}
+                        onClick={() => handleSelectTalent(tid)}
+                      >
+                        <Zap size={15} />
+                        覺醒此系統天賦
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Bar */}
       <header className="top-bar">
         <div className="brand">
           <div className="brand-badge">女</div>
           <div>
-            <h1>女神傭兵團・2D 即時軍團戰記</h1>
-            <p>3 小隊 × 20 人（最高 12 女英雄 + 48 士兵 = 60 vs 60 即時軍團對決）</p>
+            <h1>女神領主・60v60 軍團征戰錄</h1>
+            <p>
+              🏰 {territoryTitle}
+              {activeTalent ? ` ・ ⚡ ${activeTalent.name}` : ''}
+            </p>
           </div>
         </div>
 
         <div className="resource-row">
           <div className="stat-pill">
-            <Coins size={16} color="#fbbf24" />
-            <span style={{ color: '#fde68a' }}>{player.gold.toLocaleString()} 金幣</span>
+            <Coins size={15} color="#fbbf24" />
+            <span style={{ color: '#fde68a' }}>{player.gold.toLocaleString()}</span>
           </div>
           <div className="stat-pill">
-            <Swords size={16} color="#fb7185" />
+            <Hammer size={15} color="#fdba74" />
+            <span style={{ color: '#fed7aa' }}>{player.wood.toLocaleString()} 建材</span>
+          </div>
+          <div className="stat-pill">
+            <Gem size={15} color="#c084fc" />
+            <span style={{ color: '#e9d5ff' }}>{player.crystal.toLocaleString()} 魔晶</span>
+          </div>
+          <div className="stat-pill">
+            <Swords size={15} color="#fb7185" />
             <span>戰力 {squadPower.toLocaleString()}</span>
           </div>
           <div className="stat-pill">
-            <Users size={16} color="#38bdf8" />
+            <Users size={15} color="#38bdf8" />
             <span>
-              出戰 {deployedInfo.total}/{deployedInfo.maxTotal}（英雄 {deployedInfo.heroes}/{deployedInfo.maxHeroes}）
+              {deployedInfo.total}/{deployedInfo.maxTotal}（英雄 {deployedInfo.heroes}/{deployedInfo.maxHeroes}）
             </span>
-          </div>
-          <div className="stat-pill">
-            <Crown size={16} color="#34d399" />
-            <span>聲望 {player.reputation}</span>
           </div>
           <button
             className="btn btn-ghost"
             onClick={handleReset}
-            title="重置存檔"
+            title="重置存檔（可重選系統天賦）"
             style={{ padding: '7px 10px' }}
           >
             <RotateCcw size={15} />
@@ -347,15 +507,35 @@ export function App() {
         </div>
       </header>
 
+      {/* System Broadcast Ticker */}
+      <div
+        style={{
+          marginBottom: 14,
+          padding: '9px 14px',
+          borderRadius: 12,
+          background: 'linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(30, 41, 59, 0.72))',
+          border: '1px solid rgba(251, 191, 36, 0.35)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          fontSize: 13,
+          fontWeight: 700,
+          color: '#fef08a',
+        }}
+      >
+        <Zap size={16} color="#fbbf24" />
+        <span>{player.systemLogs[0]}</span>
+      </div>
+
       {toast && (
         <div
           style={{
             marginBottom: 14,
             padding: '10px 16px',
             borderRadius: 10,
-            background: 'rgba(245, 158, 11, 0.2)',
-            border: '1px solid rgba(251, 191, 36, 0.5)',
-            color: '#fde68a',
+            background: 'rgba(16, 185, 129, 0.2)',
+            border: '1px solid rgba(52, 211, 153, 0.5)',
+            color: '#6ee7b7',
             fontWeight: 700,
             fontSize: 14,
           }}
@@ -380,7 +560,14 @@ export function App() {
               onClick={() => setTab('quests')}
             >
               <ScrollText size={17} />
-              委託任務板 ({player.clearedQuests.length}/{QUESTS.length})
+              領地擴張出征 ({player.clearedQuests.length}/{QUESTS.length})
+            </button>
+            <button
+              className={`nav-tab ${tab === 'territory' ? 'active' : ''}`}
+              onClick={() => setTab('territory')}
+            >
+              <Castle size={17} />
+              領地建設 (大廳 Lv.{player.buildings.lord_hall})
             </button>
             <button
               className={`nav-tab ${tab === 'heroes' ? 'active' : ''}`}
@@ -398,7 +585,7 @@ export function App() {
             </button>
           </nav>
 
-          {/* Tab 1: Quests */}
+          {/* Tab 1: Territory Expansion Quests */}
           {tab === 'quests' && (
             <div className="grid-2">
               {QUESTS.map((q) => {
@@ -431,7 +618,7 @@ export function App() {
                         >
                           {q.difficulty}・敵軍 {totalEnemies} 人・推薦戰力 {q.recommendedPower}
                         </span>
-                        {isCleared && (
+                        {isCleared ? (
                           <span
                             style={{
                               display: 'inline-flex',
@@ -442,24 +629,27 @@ export function App() {
                               color: '#34d399',
                             }}
                           >
-                            <CheckCircle2 size={14} /> 已完成
+                            <Flag size={14} /> 已佔領（每戰 +{q.territoryIncomeGold}G / +{q.territoryIncomeWood}建材）
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: 12, color: '#fbbf24', fontWeight: 700 }}>
+                            未征服據點
                           </span>
                         )}
                       </div>
 
-                      <h3 style={{ fontSize: 19, fontWeight: 800 }}>{q.title}</h3>
+                      <div>
+                        <div style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700 }}>
+                          📍 {q.regionName}
+                        </div>
+                        <h3 style={{ fontSize: 19, fontWeight: 800 }}>{q.title}</h3>
+                      </div>
+
                       <p style={{ fontSize: 13, color: '#94a3b8', lineHeight: 1.55 }}>
-                        委託人：{q.client} — {q.description}
+                        {q.description}
                       </p>
 
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          gap: 6,
-                          marginTop: 2,
-                        }}
-                      >
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                         {q.waves.map((w, idx) => (
                           <span
                             key={idx}
@@ -486,21 +676,23 @@ export function App() {
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: 8,
                           borderTop: '1px solid rgba(148, 163, 184, 0.14)',
                         }}
                       >
-                        <div style={{ fontSize: 13, fontWeight: 700 }}>
-                          報酬：
-                          <span style={{ color: '#fbbf24' }}>{q.rewardGold} 金幣</span>
-                          {' ・ '}
-                          <span style={{ color: '#34d399' }}>{q.rewardExp} 經驗</span>
+                        <div style={{ fontSize: 12, fontWeight: 700 }}>
+                          <span style={{ color: '#fbbf24' }}>{q.rewardGold}G</span> ・{' '}
+                          <span style={{ color: '#fdba74' }}>{q.rewardWood}建材</span> ・{' '}
+                          <span style={{ color: '#c084fc' }}>{q.rewardCrystal}魔晶</span> ・{' '}
+                          <span style={{ color: '#34d399' }}>{q.rewardExp}EXP</span>
                         </div>
                         <button
                           className={`btn ${powerOk ? 'btn-primary' : 'btn-rose'}`}
                           onClick={() => setActiveQuest(q)}
                         >
                           <Swords size={16} />
-                          {powerOk ? '接受委託出擊' : '強行出擊'}
+                          {isCleared ? '再次掃蕩資源' : powerOk ? '出征佔領據點' : '強行出征'}
                         </button>
                       </div>
                     </div>
@@ -510,15 +702,201 @@ export function App() {
             </div>
           )}
 
-          {/* Tab 2: Heroes & Tavern */}
+          {/* Tab 2: Territory Construction & Expansion */}
+          {tab === 'territory' && (
+            <div>
+              {/* Territory Overview Banner */}
+              <div
+                className="card card-gold"
+                style={{ marginBottom: 16, padding: 18 }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 14,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 12, color: '#fbbf24', fontWeight: 800 }}>
+                      🏰 我的專屬領地・版圖已佔領 {player.clearedQuests.length} / {QUESTS.length} 處據點
+                    </div>
+                    <h2 style={{ fontSize: 22, fontWeight: 900, marginTop: 2 }}>
+                      {territoryTitle}
+                    </h2>
+                    <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
+                      升級【領主大廳】可直接解鎖新小隊與單隊上限；佔領愈多據點，每場戰鬥後自動收菜愈豐厚！
+                    </p>
+                  </div>
+
+                  <div
+                    style={{
+                      padding: '12px 16px',
+                      borderRadius: 12,
+                      background: 'rgba(15, 23, 42, 0.88)',
+                      border: '1px solid rgba(52, 211, 153, 0.35)',
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4 }}>
+                      每戰自動領地稅收（收菜收益）
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 800 }}>
+                      <span style={{ color: '#fbbf24' }}>+{perBattleIncome.gold}G</span> ・{' '}
+                      <span style={{ color: '#fdba74' }}>+{perBattleIncome.wood} 建材</span> ・{' '}
+                      <span style={{ color: '#c084fc' }}>+{perBattleIncome.crystal} 魔晶</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Conquered Regions Progress Strip */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+                  {QUESTS.map((q) => {
+                    const owned = player.clearedQuests.includes(q.id);
+                    return (
+                      <div
+                        key={q.id}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: 999,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          background: owned
+                            ? 'rgba(16, 185, 129, 0.18)'
+                            : 'rgba(30, 41, 59, 0.75)',
+                          border: owned
+                            ? '1px solid rgba(52, 211, 153, 0.5)'
+                            : '1px solid rgba(148, 163, 184, 0.2)',
+                          color: owned ? '#6ee7b7' : '#94a3b8',
+                        }}
+                      >
+                        {owned ? <CheckCircle2 size={14} /> : <Lock size={13} />}
+                        {q.regionName}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 4 Core Buildings */}
+              <div className="grid-2">
+                {(Object.keys(BUILDING_TEMPLATES) as BuildingId[]).map((bid) => {
+                  const b = BUILDING_TEMPLATES[bid];
+                  const lv = player.buildings[bid];
+                  const isMax = lv >= b.maxLevel;
+                  const cost = getBuildingUpgradeCost(bid, lv);
+                  const canAfford =
+                    player.gold >= cost.gold &&
+                    player.wood >= cost.wood &&
+                    player.crystal >= cost.crystal;
+
+                  return (
+                    <div key={bid} className="card">
+                      <div className="card-body">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div>
+                            <div style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700 }}>
+                              {b.role}
+                            </div>
+                            <h3 style={{ fontSize: 19, fontWeight: 800 }}>{b.name}</h3>
+                          </div>
+                          <span
+                            style={{
+                              fontSize: 14,
+                              fontWeight: 900,
+                              padding: '4px 12px',
+                              borderRadius: 999,
+                              background: 'rgba(245, 158, 11, 0.18)',
+                              color: '#fde68a',
+                            }}
+                          >
+                            Lv.{lv} / {b.maxLevel}
+                          </span>
+                        </div>
+
+                        <div
+                          style={{
+                            padding: 10,
+                            borderRadius: 10,
+                            background: 'rgba(15, 23, 42, 0.8)',
+                            fontSize: 13,
+                            color: '#6ee7b7',
+                            fontWeight: 700,
+                          }}
+                        >
+                          目前效果：{b.effectSummary(lv)}
+                        </div>
+
+                        {!isMax && (
+                          <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+                            下一級：{b.nextEffect(lv)}
+                          </div>
+                        )}
+
+                        <div
+                          style={{
+                            marginTop: 'auto',
+                            paddingTop: 10,
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            borderTop: '1px solid rgba(148, 163, 184, 0.14)',
+                          }}
+                        >
+                          {isMax ? (
+                            <span style={{ fontSize: 13, color: '#fbbf24', fontWeight: 800 }}>
+                              ★ 已達領地最高建築等級
+                            </span>
+                          ) : (
+                            <>
+                              <div style={{ fontSize: 12, fontWeight: 700 }}>
+                                消耗：
+                                <span style={{ color: player.gold >= cost.gold ? '#fbbf24' : '#f87171' }}>
+                                  {cost.gold}G
+                                </span>{' '}
+                                /{' '}
+                                <span style={{ color: player.wood >= cost.wood ? '#fdba74' : '#f87171' }}>
+                                  {cost.wood}建材
+                                </span>{' '}
+                                /{' '}
+                                <span style={{ color: player.crystal >= cost.crystal ? '#c084fc' : '#f87171' }}>
+                                  {cost.crystal}魔晶
+                                </span>
+                              </div>
+                              <button
+                                className={`btn ${canAfford ? 'btn-primary' : 'btn-ghost'}`}
+                                disabled={!canAfford}
+                                onClick={() => handleUpgradeBuilding(bid)}
+                              >
+                                <ArrowUpCircle size={15} />
+                                升級建築
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Tab 3: Heroes & Tavern */}
           {tab === 'heroes' && (
             <div className="grid-3">
               {Object.values(HERO_TEMPLATES).map((t) => {
                 const owned = player.heroes.find((h) => h.id === t.id);
                 const level = owned ? owned.level : 1;
-                const stats = getHeroStats(t.id, level);
+                const stats = getHeroStats(t.id, level, player);
                 const nextExp = expToNextLevel(level);
-                const trainCost = 70 + level * 45;
+                const trainCost = getEffectiveHeroTrainCost(level, player);
+                const recruitCost = getEffectiveHeroRecruitCost(t.id, player);
                 const assignedSquadId = owned ? findHeroSquadId(t.id) : null;
 
                 return (
@@ -536,7 +914,6 @@ export function App() {
                           第 {assignedSquadId + 1} 小隊
                         </span>
                       )}
-                      {/* Chibi battle sprite preview badge */}
                       <div
                         title="戰場 Q 版小人預覽"
                         style={{
@@ -682,7 +1059,7 @@ export function App() {
                           onClick={() => handleRecruitHero(t.id)}
                         >
                           <Sparkles size={16} />
-                          招募加入戰隊 ({t.recruitCost} 金幣)
+                          招募加入戰隊 ({recruitCost} 金幣)
                         </button>
                       )}
                     </div>
@@ -692,7 +1069,7 @@ export function App() {
             </div>
           )}
 
-          {/* Tab 3: 3-Squad Formation & Barracks (Up to 12 Heroes + 48 Soldiers = 60 vs 60) */}
+          {/* Tab 4: 3-Squad Formation & Barracks (Up to 12 Heroes + 48 Soldiers = 60 vs 60) */}
           {tab === 'barracks' && (
             <div>
               <div
@@ -712,34 +1089,17 @@ export function App() {
                     軍團總編制：{player.unlockedSquads} / {MAX_SQUADS} 支小隊・單隊上限 {player.maxUnitsPerSquad} / {MAX_UNITS_PER_SQUAD} 人（最高 60 vs 60）
                   </h3>
                   <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 2 }}>
-                    每支小隊最多可編入 <strong>{MAX_HEROES_PER_SQUAD} 位女英雄</strong>（全軍最高 12 英雄），其餘席位配置精銳士兵。
+                    升級「領地建設 → 領主大廳」即可解鎖更多小隊與 20 人滿編上限！
                   </p>
                 </div>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  {player.unlockedSquads < MAX_SQUADS && (
-                    <button className="btn btn-rose" onClick={handleUnlockSquad}>
-                      <Plus size={16} />
-                      解鎖第 {player.unlockedSquads + 1} 小隊 ({unlockSquadCost}G)
-                    </button>
-                  )}
-                  <button
-                    className="btn btn-primary"
-                    disabled={player.maxUnitsPerSquad >= MAX_UNITS_PER_SQUAD}
-                    onClick={handleExpandSquadCap}
-                  >
-                    <Plus size={16} />
-                    {player.maxUnitsPerSquad >= MAX_UNITS_PER_SQUAD
-                      ? '單隊已達 20 人滿編'
-                      : `單隊上限 +2 (${expandSquadCapCost}G)`}
-                  </button>
-                </div>
+                <button className="btn btn-primary" onClick={() => setTab('territory')}>
+                  <Castle size={16} />
+                  前往領主大廳擴編
+                </button>
               </div>
 
               {/* Owned Heroes Quick-Assign Roster */}
-              <div
-                className="card"
-                style={{ marginBottom: 16, padding: 14 }}
-              >
+              <div className="card" style={{ marginBottom: 16, padding: 14 }}>
                 <div
                   style={{
                     display: 'flex',
@@ -751,11 +1111,11 @@ export function App() {
                   }}
                 >
                   <div style={{ fontSize: 14, fontWeight: 800, color: '#fde68a' }}>
-                    已招募女英雄編隊（{player.heroes.length} 位）— 點選英雄後點「空位」，或直接點按鈕指派小隊
+                    已招募女英雄編隊（{player.heroes.length} 位）— 點按鈕直接調派至第 1～3 隊，或點選後點下方「空位」
                   </div>
                   {selectedHeroId && HERO_TEMPLATES[selectedHeroId] && (
                     <span style={{ fontSize: 12, color: '#34d399', fontWeight: 700 }}>
-                      已選取：{HERO_TEMPLATES[selectedHeroId].name}（請點擊下方任一解鎖小隊的「空位」上場）
+                      已選取：{HERO_TEMPLATES[selectedHeroId].name}（請點下方「點此上場」空位）
                     </span>
                   )}
                 </div>
@@ -852,6 +1212,7 @@ export function App() {
                 {player.squads.map((sq) => {
                   const unlocked = sq.id < player.unlockedSquads;
                   const st = SOLDIER_TEMPLATES[sq.soldierType];
+                  const unitCost = getEffectiveSoldierHireCost(sq.soldierType, player);
                   const usedUnits = sq.heroIds.length + sq.soldierCount;
                   const maxSoldiers = Math.max(0, player.maxUnitsPerSquad - sq.heroIds.length);
 
@@ -884,12 +1245,11 @@ export function App() {
                             </span>
                           ) : (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#94a3b8' }}>
-                              <Lock size={14} /> 未解鎖
+                              <Lock size={14} /> 升級領主大廳解鎖
                             </span>
                           )}
                         </div>
 
-                        {/* Hero Slots (4 slots per squad) */}
                         <div>
                           <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 6 }}>
                             小隊女英雄席位 ({sq.heroIds.length}/{MAX_HEROES_PER_SQUAD})
@@ -904,9 +1264,10 @@ export function App() {
                                   style={{
                                     aspectRatio: '1 / 1',
                                     borderRadius: 10,
-                                    background: !ht && unlocked && selectedHeroId
-                                      ? 'rgba(52, 211, 153, 0.14)'
-                                      : 'rgba(15, 23, 42, 0.85)',
+                                    background:
+                                      !ht && unlocked && selectedHeroId
+                                        ? 'rgba(52, 211, 153, 0.14)'
+                                        : 'rgba(15, 23, 42, 0.85)',
                                     border: ht
                                       ? `1px solid ${ht.accentColor}`
                                       : unlocked && selectedHeroId
@@ -918,13 +1279,6 @@ export function App() {
                                     position: 'relative',
                                     cursor: unlocked ? 'pointer' : 'default',
                                   }}
-                                  title={
-                                    ht
-                                      ? `${ht.name}（點擊下場待命）`
-                                      : unlocked
-                                      ? '點擊安排女英雄上場到此小隊'
-                                      : '未解鎖'
-                                  }
                                   onClick={() => {
                                     if (!unlocked) return;
                                     if (hid) {
@@ -962,7 +1316,6 @@ export function App() {
                           </div>
                         </div>
 
-                        {/* Soldier Type Selector + Chibi Preview */}
                         <div
                           style={{
                             display: 'flex',
@@ -1008,10 +1361,9 @@ export function App() {
                           </div>
                         </div>
 
-                        {/* Soldier Hire Controls */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
                           <span style={{ color: '#94a3b8' }}>
-                            {st.name}（單價 {st.hireCost}G）
+                            {st.name}（單價 {unitCost}G）
                           </span>
                           <span style={{ fontWeight: 800, color: '#fde68a' }}>
                             {sq.soldierCount} / {maxSoldiers} 名
