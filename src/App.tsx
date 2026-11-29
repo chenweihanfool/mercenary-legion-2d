@@ -56,6 +56,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>('quests');
   const [activeQuest, setActiveQuest] = useState<Quest | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -734,6 +735,119 @@ export function App() {
                 </div>
               </div>
 
+              {/* Owned Heroes Quick-Assign Roster */}
+              <div
+                className="card"
+                style={{ marginBottom: 16, padding: 14 }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    marginBottom: 10,
+                  }}
+                >
+                  <div style={{ fontSize: 14, fontWeight: 800, color: '#fde68a' }}>
+                    已招募女英雄編隊（{player.heroes.length} 位）— 點選英雄後點「空位」，或直接點按鈕指派小隊
+                  </div>
+                  {selectedHeroId && HERO_TEMPLATES[selectedHeroId] && (
+                    <span style={{ fontSize: 12, color: '#34d399', fontWeight: 700 }}>
+                      已選取：{HERO_TEMPLATES[selectedHeroId].name}（請點擊下方任一解鎖小隊的「空位」上場）
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {player.heroes.map((owned) => {
+                    const ht = HERO_TEMPLATES[owned.id];
+                    if (!ht) return null;
+                    const assignedId = findHeroSquadId(owned.id);
+                    const isSelected = selectedHeroId === owned.id;
+                    return (
+                      <div
+                        key={owned.id}
+                        onClick={() => setSelectedHeroId(isSelected ? null : owned.id)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          padding: '8px 10px',
+                          borderRadius: 12,
+                          background: isSelected
+                            ? 'rgba(251, 191, 36, 0.16)'
+                            : 'rgba(15, 23, 42, 0.85)',
+                          border: isSelected
+                            ? '1.5px solid #fbbf24'
+                            : assignedId !== null
+                            ? `1px solid ${ht.accentColor}`
+                            : '1px solid rgba(148, 163, 184, 0.25)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <img
+                          src={ht.sprite}
+                          alt={ht.name}
+                          style={{ width: 46, height: 46, objectFit: 'contain' }}
+                        />
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 800 }}>
+                            {ht.name}{' '}
+                            <span style={{ fontSize: 11, color: '#94a3b8' }}>Lv.{owned.level}</span>
+                          </div>
+                          <div style={{ display: 'flex', gap: 4, marginTop: 5 }}>
+                            {player.squads.slice(0, player.unlockedSquads).map((sq) => {
+                              const active = assignedId === sq.id;
+                              return (
+                                <button
+                                  key={sq.id}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleAssignHeroToSquad(owned.id, sq.id);
+                                    setSelectedHeroId(null);
+                                  }}
+                                  style={{
+                                    padding: '3px 8px',
+                                    borderRadius: 6,
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    background: active ? '#fbbf24' : 'rgba(30, 41, 59, 0.95)',
+                                    color: active ? '#0f172a' : '#cbd5e1',
+                                    border: active ? 'none' : '1px solid rgba(148, 163, 184, 0.25)',
+                                  }}
+                                >
+                                  {sq.id + 1}隊
+                                </button>
+                              );
+                            })}
+                            {assignedId !== null && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleAssignHeroToSquad(owned.id, null);
+                                  setSelectedHeroId(owned.id);
+                                }}
+                                style={{
+                                  padding: '3px 7px',
+                                  borderRadius: 6,
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  background: 'rgba(244, 63, 94, 0.18)',
+                                  color: '#fda4af',
+                                }}
+                              >
+                                下場
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid-3">
                 {player.squads.map((sq) => {
                   const unlocked = sq.id < player.unlockedSquads;
@@ -790,28 +904,57 @@ export function App() {
                                   style={{
                                     aspectRatio: '1 / 1',
                                     borderRadius: 10,
-                                    background: 'rgba(15, 23, 42, 0.85)',
+                                    background: !ht && unlocked && selectedHeroId
+                                      ? 'rgba(52, 211, 153, 0.14)'
+                                      : 'rgba(15, 23, 42, 0.85)',
                                     border: ht
                                       ? `1px solid ${ht.accentColor}`
+                                      : unlocked && selectedHeroId
+                                      ? '1.5px dashed #34d399'
                                       : '1px dashed rgba(148, 163, 184, 0.3)',
                                     display: 'grid',
                                     placeItems: 'center',
                                     padding: 4,
                                     position: 'relative',
+                                    cursor: unlocked ? 'pointer' : 'default',
                                   }}
-                                  title={ht ? `${ht.name}（點擊移出小隊）` : '空英雄席位'}
+                                  title={
+                                    ht
+                                      ? `${ht.name}（點擊下場待命）`
+                                      : unlocked
+                                      ? '點擊安排女英雄上場到此小隊'
+                                      : '未解鎖'
+                                  }
                                   onClick={() => {
-                                    if (unlocked && hid) handleAssignHeroToSquad(hid, null);
+                                    if (!unlocked) return;
+                                    if (hid) {
+                                      handleAssignHeroToSquad(hid, null);
+                                      setSelectedHeroId(hid);
+                                    } else if (selectedHeroId) {
+                                      handleAssignHeroToSquad(selectedHeroId, sq.id);
+                                      setSelectedHeroId(null);
+                                    } else {
+                                      const reserve = player.heroes.find(
+                                        (h) => findHeroSquadId(h.id) === null
+                                      );
+                                      if (reserve) {
+                                        handleAssignHeroToSquad(reserve.id, sq.id);
+                                      } else {
+                                        showToast('請先點選上方女英雄，再點空位指派至此小隊！');
+                                      }
+                                    }
                                   }}
                                 >
                                   {ht ? (
                                     <img
                                       src={ht.sprite}
                                       alt={ht.name}
-                                      style={{ width: '100%', height: '100%', objectFit: 'contain', cursor: 'pointer' }}
+                                      style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                     />
                                   ) : (
-                                    <span style={{ fontSize: 11, color: '#64748b' }}>空位</span>
+                                    <span style={{ fontSize: 11, color: unlocked && selectedHeroId ? '#34d399' : '#64748b' }}>
+                                      {unlocked && selectedHeroId ? '點此上場' : '空位'}
+                                    </span>
                                   )}
                                 </div>
                               );
