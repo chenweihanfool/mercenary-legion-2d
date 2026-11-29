@@ -100,7 +100,7 @@ interface Particle {
 
 function spriteToSheet(spritePath: string): string {
   const filename = spritePath.split('/').pop() || '';
-  return `/assets/sheets/sheet_${filename}`;
+  return `/assets/sheets/sheet_${filename}?v=31`;
 }
 
 export interface HeroHudInfo {
@@ -1026,28 +1026,38 @@ export class BattleEngine {
     const isDying = u.hp <= 0 && u.deathTimer > 0;
     const deathProgress = isDying ? 1 - u.deathTimer / 0.55 : 0;
 
-    // Pick 6-frame sprite sheet index:
-    // 0: idle0, 1: idle1, 2: walk0, 3: walk1, 4: attackWindup, 5: attackStrike
+    // Pick 8-frame sprite sheet index:
+    // 0: idle0, 1: idle1, 2..5: 4-beat cohesive run cycle, 6: attackWindup, 7: attackStrike
     let frameIdx = 0;
     let isStrikeFrame = false;
+    let isWalking = false;
+    let runBeat = 0;
     if (!isDying) {
       if (u.attackAnim > 0) {
         if (u.attackAnim > 0.24) {
-          frameIdx = 4; // Windup
+          frameIdx = 6; // Windup
         } else {
-          frameIdx = 5; // Strike
+          frameIdx = 7; // Strike
           isStrikeFrame = true;
         }
       } else if (u.animState === 'walk') {
-        frameIdx = Math.floor(u.animTime * 7.5) % 2 === 0 ? 2 : 3;
+        isWalking = true;
+        runBeat = Math.floor(u.animTime * 9.5) % 4; // 0: airborne, 1: landing, 2: airborne, 3: landing
+        frameIdx = 2 + runBeat;
       } else {
         frameIdx = Math.floor(u.animTime * 2.2) % 2 === 0 ? 0 : 1;
       }
     }
 
-    const bob =
-      isDying || u.animState !== 'walk' ? 0 : Math.abs(Math.sin(u.walkPhase)) * 3.5;
-    const tilt = isDying ? -u.facing * deathProgress * 1.4 : 0;
+    // Dynamic hop + forward lean + shadow shrink synced to the 4-beat run cycle
+    const isAirborne = isWalking && (runBeat === 0 || runBeat === 2);
+    const hop = isWalking ? (isAirborne ? 5.5 : 0) : 0;
+    const shadowScale = isWalking ? (isAirborne ? 0.78 : 1.06) : 1.0;
+    const tilt = isDying
+      ? -u.facing * deathProgress * 1.4
+      : isWalking
+      ? u.facing * (isAirborne ? 0.08 : 0.03)
+      : 0;
     const lungeX =
       !isDying && isStrikeFrame ? u.facing * (u.isHero ? 7 : 4) : 0;
 
@@ -1057,10 +1067,18 @@ export class BattleEngine {
       ctx.globalAlpha = Math.max(0, 1 - deathProgress);
     }
 
-    // Ground shadow
+    // Ground shadow (shrinks when feet leave the ground!)
     ctx.fillStyle = 'rgba(0,0,0,0.42)';
     ctx.beginPath();
-    ctx.ellipse(0, 3, drawSize * 0.26, drawSize * 0.1, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      0,
+      3,
+      drawSize * 0.26 * shadowScale,
+      drawSize * 0.1 * shadowScale,
+      0,
+      0,
+      Math.PI * 2
+    );
     ctx.fill();
 
     // Hero / Boss glowing aura ring (pulses brighter on strike)
@@ -1082,13 +1100,13 @@ export class BattleEngine {
 
     // Sprite sheet transform
     ctx.save();
-    ctx.translate(0, -bob);
+    ctx.translate(0, -hop);
     ctx.rotate(tilt);
     ctx.scale(u.facing, 1);
 
     const sheetImg = this.loadImage(u.sheet);
     const frameW = 256;
-    if (sheetImg.complete && sheetImg.naturalWidth >= frameW * 6) {
+    if (sheetImg.complete && sheetImg.naturalWidth >= frameW * 8) {
       // Hero strike motion afterimage ghost
       if (u.isHero && isStrikeFrame && !isDying) {
         ctx.save();
