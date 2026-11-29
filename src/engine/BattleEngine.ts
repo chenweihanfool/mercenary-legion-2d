@@ -17,6 +17,10 @@ export interface BattleUnit {
   soldierType?: SoldierType;
   squadId?: number;
   sprite: string;
+  sheet: string;
+  animState: 'idle' | 'walk' | 'attack';
+  animTime: number;
+  dustTimer: number;
   x: number;
   y: number;
   hp: number;
@@ -82,6 +86,23 @@ interface SlashVfx {
   maxLife: number;
 }
 
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  kind: 'dust' | 'spark';
+}
+
+function spriteToSheet(spritePath: string): string {
+  const filename = spritePath.split('/').pop() || '';
+  return `/assets/sheets/sheet_${filename}`;
+}
+
 export interface HeroHudInfo {
   heroId: string;
   name: string;
@@ -122,6 +143,7 @@ export class BattleEngine {
   texts: FloatingText[] = [];
   shockwaves: Shockwave[] = [];
   slashes: SlashVfx[] = [];
+  particles: Particle[] = [];
   cutIn: SkillCutIn | null = null;
 
   quest: Quest;
@@ -173,8 +195,10 @@ export class BattleEngine {
         if (!t) return;
         const level = owned ? owned.level : 1;
         const stats = getHeroStats(heroId, level);
+        const sheet = spriteToSheet(t.sprite);
         this.loadImage(t.portrait);
         this.loadImage(t.sprite);
+        this.loadImage(sheet);
 
         const isFront = t.heroClass === 'vanguard';
         const baseX = isFront ? 380 : 240;
@@ -189,6 +213,10 @@ export class BattleEngine {
           heroClass: t.heroClass,
           squadId: squad.id,
           sprite: t.sprite,
+          sheet,
+          animState: 'idle',
+          animTime: hIdx * 0.27,
+          dustTimer: 0,
           x: baseX - (hIdx % 2) * 28,
           y: this.clampY(laneY + offsetY),
           hp: stats.hp,
@@ -213,7 +241,9 @@ export class BattleEngine {
 
       // Spawn soldiers assigned to this squad (grid formation)
       const st = SOLDIER_TEMPLATES[squad.soldierType];
+      const stSheet = spriteToSheet(st.sprite);
       this.loadImage(st.sprite);
+      this.loadImage(stSheet);
       const isFrontSoldier = squad.soldierType !== 'archer';
       const cols = 4;
       for (let i = 0; i < squad.soldierCount; i++) {
@@ -231,6 +261,10 @@ export class BattleEngine {
           soldierType: squad.soldierType,
           squadId: squad.id,
           sprite: st.sprite,
+          sheet: stSheet,
+          animState: 'idle',
+          animTime: Math.random() * 1.2,
+          dustTimer: Math.random() * 0.25,
           x,
           y,
           hp: st.hp,
@@ -267,7 +301,9 @@ export class BattleEngine {
           : wave.attackRange > 100
           ? '/assets/sprites/chibi_enemy_ranged.png'
           : '/assets/sprites/chibi_enemy_melee.png');
+      const sheet = spriteToSheet(sprite);
       this.loadImage(sprite);
+      this.loadImage(sheet);
 
       const isRanged = wave.attackRange > 100;
       for (let i = 0; i < wave.count; i++) {
@@ -288,6 +324,10 @@ export class BattleEngine {
           heroClass: wave.heroClass,
           soldierType: wave.soldierType,
           sprite,
+          sheet,
+          animState: 'idle',
+          animTime: Math.random() * 1.2,
+          dustTimer: Math.random() * 0.25,
           x,
           y,
           hp: wave.hp,
@@ -446,6 +486,23 @@ export class BattleEngine {
     if (attacker.team === 'ally') {
       this.totalDamageDealt += dmg;
     }
+    // Hit spark burst
+    const sparkCount = isSkill ? 7 : 3;
+    for (let s = 0; s < sparkCount; s++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 45 + Math.random() * 95;
+      this.particles.push({
+        x: target.x + (Math.random() - 0.5) * 14,
+        y: target.y - 26 + (Math.random() - 0.5) * 14,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        size: isSkill ? 3.5 : 2.2,
+        color: isSkill ? '#fde047' : attacker.team === 'ally' ? '#f8fafc' : '#f87171',
+        life: 0.24 + Math.random() * 0.14,
+        maxLife: 0.38,
+        kind: 'spark',
+      });
+    }
     this.texts.push({
       x: target.x + (Math.random() - 0.5) * 18,
       y: target.y - (target.isHero ? 64 : 46),
@@ -512,6 +569,8 @@ export class BattleEngine {
       u.hitFlash = Math.max(0, u.hitFlash - dt);
       u.attackAnim = Math.max(0, u.attackAnim - dt);
       u.attackTimer += dt;
+      u.animTime += dt;
+      u.dustTimer -= dt;
 
       if (u.isHero && u.skillCooldown > 0) {
         u.skillTimer = Math.min(u.skillCooldown, u.skillTimer + dt);
@@ -551,9 +610,25 @@ export class BattleEngine {
         u.x += nx * u.moveSpeed * dt;
         u.y = this.clampY(u.y + ny * u.moveSpeed * 0.62 * dt);
         u.walkPhase += dt * 10;
+        u.animState = u.attackAnim > 0 ? 'attack' : 'walk';
+        if (u.dustTimer <= 0 && this.particles.length < 180) {
+          u.dustTimer = u.isHero ? 0.14 : 0.24;
+          this.particles.push({
+            x: u.x - u.facing * 12 + (Math.random() - 0.5) * 6,
+            y: u.y + 1,
+            vx: -u.facing * (18 + Math.random() * 18),
+            vy: -10 - Math.random() * 14,
+            size: u.isHero ? 5.5 : 3.8,
+            color: 'rgba(226, 232, 240, 0.45)',
+            life: 0.34,
+            maxLife: 0.34,
+            kind: 'dust',
+          });
+        }
       } else if (u.attackTimer >= u.attackCooldown) {
         u.attackTimer = 0;
-        u.attackAnim = 0.26;
+        u.attackAnim = 0.36;
+        u.animState = 'attack';
         const isRanged = u.attackRange > 100;
         if (isRanged) {
           const isFire = u.heroClass === 'mage';
@@ -583,6 +658,8 @@ export class BattleEngine {
           });
           this.applyDamage(u, target, u.atk);
         }
+      } else {
+        u.animState = u.attackAnim > 0 ? 'attack' : 'idle';
       }
     }
 
@@ -702,6 +779,18 @@ export class BattleEngine {
     }
     this.slashes = this.slashes.filter((s) => s.life > 0);
 
+    for (const pt of this.particles) {
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.kind === 'spark') {
+        pt.vy += 180 * dt;
+      } else {
+        pt.size += 5 * dt;
+      }
+      pt.life -= dt;
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+
     // Check battle end
     const alliesAlive = this.units.filter((u) => u.team === 'ally' && u.hp > 0).length;
     const enemiesAlive = this.units.filter((u) => u.team === 'enemy' && u.hp > 0).length;
@@ -760,6 +849,18 @@ export class BattleEngine {
       ctx.restore();
     }
 
+    // Ground dust puffs (behind units)
+    for (const pt of this.particles) {
+      if (pt.kind !== 'dust') continue;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (pt.life / pt.maxLife) * 0.55);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Depth sort visible units (alive + dying) by Y
     const visibleUnits = this.units
       .filter((u) => u.hp > 0 || u.deathTimer > 0)
@@ -782,6 +883,18 @@ export class BattleEngine {
       ctx.beginPath();
       ctx.arc(0, 0, sl.radius, -Math.PI * 0.45, Math.PI * 0.35);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hit spark particles (in front of units)
+    for (const pt of this.particles) {
+      if (pt.kind !== 'spark') continue;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -913,16 +1026,30 @@ export class BattleEngine {
     const isDying = u.hp <= 0 && u.deathTimer > 0;
     const deathProgress = isDying ? 1 - u.deathTimer / 0.55 : 0;
 
-    const bob = isDying ? 0 : Math.abs(Math.sin(u.walkPhase)) * 4.5;
-    const tilt = isDying
-      ? -u.facing * deathProgress * 1.4
-      : u.attackAnim > 0
-      ? u.facing * Math.sin((u.attackAnim / 0.26) * Math.PI) * 0.22
-      : Math.sin(u.walkPhase) * 0.055;
+    // Pick 6-frame sprite sheet index:
+    // 0: idle0, 1: idle1, 2: walk0, 3: walk1, 4: attackWindup, 5: attackStrike
+    let frameIdx = 0;
+    let isStrikeFrame = false;
+    if (!isDying) {
+      if (u.attackAnim > 0) {
+        if (u.attackAnim > 0.24) {
+          frameIdx = 4; // Windup
+        } else {
+          frameIdx = 5; // Strike
+          isStrikeFrame = true;
+        }
+      } else if (u.animState === 'walk') {
+        frameIdx = Math.floor(u.animTime * 7.5) % 2 === 0 ? 2 : 3;
+      } else {
+        frameIdx = Math.floor(u.animTime * 2.2) % 2 === 0 ? 0 : 1;
+      }
+    }
+
+    const bob =
+      isDying || u.animState !== 'walk' ? 0 : Math.abs(Math.sin(u.walkPhase)) * 3.5;
+    const tilt = isDying ? -u.facing * deathProgress * 1.4 : 0;
     const lungeX =
-      !isDying && u.attackAnim > 0
-        ? u.facing * Math.sin((u.attackAnim / 0.26) * Math.PI) * (u.isHero ? 10 : 7)
-        : 0;
+      !isDying && isStrikeFrame ? u.facing * (u.isHero ? 7 : 4) : 0;
 
     ctx.save();
     ctx.translate(u.x + lungeX, u.y);
@@ -936,34 +1063,74 @@ export class BattleEngine {
     ctx.ellipse(0, 3, drawSize * 0.26, drawSize * 0.1, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hero / Boss glowing aura ring
+    // Hero / Boss glowing aura ring (pulses brighter on strike)
     if ((u.isHero || u.isBoss) && !isDying) {
       ctx.strokeStyle = u.isBoss ? '#ef4444' : u.color;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = isStrikeFrame ? 3.2 : 2.2;
       ctx.beginPath();
-      ctx.ellipse(0, 3, drawSize * 0.34, drawSize * 0.13, 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        0,
+        3,
+        drawSize * (isStrikeFrame ? 0.39 : 0.34),
+        drawSize * (isStrikeFrame ? 0.15 : 0.13),
+        0,
+        0,
+        Math.PI * 2
+      );
       ctx.stroke();
     }
 
-    // Sprite transform
+    // Sprite sheet transform
     ctx.save();
     ctx.translate(0, -bob);
     ctx.rotate(tilt);
     ctx.scale(u.facing, 1);
 
-    const img = this.loadImage(u.sprite);
-    if (img.complete && img.naturalWidth > 0) {
+    const sheetImg = this.loadImage(u.sheet);
+    const frameW = 256;
+    if (sheetImg.complete && sheetImg.naturalWidth >= frameW * 6) {
+      // Hero strike motion afterimage ghost
+      if (u.isHero && isStrikeFrame && !isDying) {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(
+          sheetImg,
+          frameIdx * frameW,
+          0,
+          frameW,
+          frameW,
+          -drawSize * 0.5 - 10,
+          -drawSize + 8,
+          drawSize,
+          drawSize
+        );
+        ctx.restore();
+      }
       if (u.hitFlash > 0) {
         ctx.filter = 'brightness(2.2) contrast(1.1)';
       }
-      ctx.drawImage(img, -drawSize * 0.5, -drawSize + 8, drawSize, drawSize);
+      ctx.drawImage(
+        sheetImg,
+        frameIdx * frameW,
+        0,
+        frameW,
+        frameW,
+        -drawSize * 0.5,
+        -drawSize + 8,
+        drawSize,
+        drawSize
+      );
       ctx.filter = 'none';
     } else {
-      // Fallback while image loads
-      ctx.fillStyle = u.color;
-      ctx.beginPath();
-      ctx.arc(0, -24, 16, 0, Math.PI * 2);
-      ctx.fill();
+      const img = this.loadImage(u.sprite);
+      if (img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, -drawSize * 0.5, -drawSize + 8, drawSize, drawSize);
+      } else {
+        ctx.fillStyle = u.color;
+        ctx.beginPath();
+        ctx.arc(0, -24, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
 
