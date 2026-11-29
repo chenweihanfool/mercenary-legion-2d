@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.5.1';
+export const APP_VERSION = 'v0.5.2';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.5.2',
+    date: '2026-11-29',
+    title: '角色屬性詳情頁',
+    highlights: [
+      '酒館英雄卡新增「角色詳情」入口：大幅動態立繪、稀有度星級、職業屬性標籤、戰力與升級後預覽。',
+      '屬性分頁：生命／攻擊／防禦／秒傷動畫長條與升級增量、六角資質雷達圖（S～D 評級）、加成來源一覽。',
+      '技能分頁（奧義／天賦被動／普攻）與檔案分頁（背景故事、角色資料、可切換語錄）；支援 ← → 切換角色與 Esc 關閉。',
+    ],
+  },
   {
     version: 'v0.5.1',
     date: '2026-11-29',

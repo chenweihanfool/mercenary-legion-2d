@@ -53,6 +53,7 @@ import {
 } from './types/game';
 import { BattleView } from './components/BattleView';
 import { LivePortrait } from './components/LivePortrait';
+import { HeroDetailModal } from './components/HeroDetailModal';
 
 const STORAGE_KEY = 'mercenary_legion_save_v1';
 
@@ -76,6 +77,7 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [showChangelog, setShowChangelog] = useState(false);
+  const [detailHeroId, setDetailHeroId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -371,6 +373,23 @@ export function App() {
 
   return (
     <div className="app-shell">
+      {/* Hero Detail Modal */}
+      {detailHeroId && HERO_TEMPLATES[detailHeroId] && (
+        <HeroDetailModal
+          heroId={detailHeroId}
+          heroOrder={Object.keys(HERO_TEMPLATES)}
+          player={player}
+          assignedSquadId={
+            player.heroes.some((h) => h.id === detailHeroId) ? findHeroSquadId(detailHeroId) : null
+          }
+          onClose={() => setDetailHeroId(null)}
+          onNavigate={setDetailHeroId}
+          onTrain={handleTrainHero}
+          onRecruit={handleRecruitHero}
+          onAssign={handleAssignHeroToSquad}
+        />
+      )}
+
       {/* Changelog Modal */}
       {showChangelog && (
         <div
@@ -1105,6 +1124,14 @@ export function App() {
                           第 {assignedSquadId + 1} 小隊
                         </span>
                       )}
+                      <button
+                        className="hd-open-btn"
+                        onClick={() => setDetailHeroId(t.id)}
+                        aria-label={`查看${t.name}詳細屬性`}
+                      >
+                        <ScrollText size={13} />
+                        角色詳情
+                      </button>
                       <div
                         title="戰場 Q 版小人預覽"
                         style={{
@@ -1135,7 +1162,13 @@ export function App() {
                         <div style={{ fontSize: 12, color: t.accentColor, fontWeight: 700 }}>
                           {t.title}
                         </div>
-                        <h3 style={{ fontSize: 20, fontWeight: 800 }}>{t.name}</h3>
+                        <h3
+                          style={{ fontSize: 20, fontWeight: 800, cursor: 'pointer' }}
+                          onClick={() => setDetailHeroId(t.id)}
+                          title="查看角色詳情"
+                        >
+                          {t.name}
+                        </h3>
                       </div>
 
                       <div
