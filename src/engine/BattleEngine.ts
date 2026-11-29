@@ -1031,20 +1031,27 @@ export class BattleEngine {
     const isWindup = isAttacking && u.attackAnim > 0.23;
     const isStrike = isAttacking && u.attackAnim <= 0.23;
 
-    // Smooth 60fps skeletal leg & torso angles (NO pogo-stick hopping!)
+    // Smooth 60fps skeletal leg & torso angles with D-shaped forward stride ellipse
     let backLegAngle = 0;
     let frontLegAngle = 0;
+    let backLegLift = 0;
+    let frontLegLift = 0;
     let bodyAngle = 0;
     let bodyBob = 0;
     let breatheScaleY = 1;
     let lungeX = 0;
 
     if (isWalking) {
-      const stride = Math.sin(u.walkPhase);
-      frontLegAngle = stride * 0.54;       // ±31° smooth alternating stride
-      backLegAngle = -stride * 0.54;
-      bodyAngle = 0.075 + Math.sin(u.walkPhase * 2) * 0.02; // gentle forward sprint lean
-      bodyBob = Math.abs(stride) * 2.2;    // subtle natural 2.2px stride bob
+      // Canvas +angle is clockwise (foot swings back); -angle is counter-clockwise (foot swings forward)
+      const s = Math.sin(u.walkPhase);
+      const c = Math.cos(u.walkPhase);
+      frontLegAngle = -s * 0.52;
+      backLegAngle = s * 0.52;
+      // Lift foot while swinging forward (c > 0 for front leg, c < 0 for back leg); plant flat while pushing backward!
+      frontLegLift = c > 0 ? c * 4.8 : 0;
+      backLegLift = c < 0 ? -c * 4.8 : 0;
+      bodyAngle = 0.08 + Math.abs(s) * 0.025; // forward sprint lean
+      bodyBob = Math.abs(s) * 2.0;            // subtle natural stride bob
     } else if (isWindup) {
       frontLegAngle = 0.18;
       backLegAngle = -0.18;
@@ -1136,10 +1143,10 @@ export class BattleEngine {
         ctx.restore();
       }
 
-      // 1. Back leg (pivots from rear hip)
-      drawRigPart(1, -drawSize * 0.04, hipY, backLegAngle, 1);
-      // 2. Front leg (pivots from front hip)
-      drawRigPart(2, drawSize * 0.04, hipY, frontLegAngle, 1);
+      // 1. Back leg (pivots from rear hip, lifts when swinging forward)
+      drawRigPart(1, -drawSize * 0.04, hipY - backLegLift, backLegAngle, 1);
+      // 2. Front leg (pivots from front hip, lifts when swinging forward)
+      drawRigPart(2, drawSize * 0.04, hipY - frontLegLift, frontLegAngle, 1);
       // 3. Upper body + head + weapon (pivots smoothly from waist/hip)
       drawRigPart(0, 0, hipY, bodyAngle, breatheScaleY);
 
