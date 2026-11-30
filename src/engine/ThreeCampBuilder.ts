@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ControlPointState } from './BattleTypes';
+import { getPbrTextures } from './ThreePbrTextures';
 
 const OWNER_PALETTE = {
   neutral: { hex: 0xeab308, dark: 0xa16207 },
@@ -50,12 +51,50 @@ export function buildCamp3D(cp: ControlPointState, terrainY: number): CampVisual
   const accentMats: THREE.MeshStandardMaterial[] = [];
   const pal = OWNER_PALETTE[cp.owner];
 
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
-  const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 });
-  const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.65 });
-  const canvasMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: pal.hex, roughness: 0.55 });
+  const pbr = getPbrTextures();
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    map: pbr.stone.map,
+    bumpMap: pbr.stone.bumpMap,
+    bumpScale: 1.4,
+    roughness: 0.85,
+  });
+  const darkStoneMat = new THREE.MeshStandardMaterial({
+    color: 0x526072,
+    map: pbr.stone.map,
+    bumpMap: pbr.stone.bumpMap,
+    bumpScale: 1.5,
+    roughness: 0.88,
+  });
+  const woodMat = new THREE.MeshStandardMaterial({
+    color: 0xb87b44,
+    map: pbr.wood.map,
+    bumpMap: pbr.wood.bumpMap,
+    bumpScale: 1.3,
+    roughness: 0.84,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    map: pbr.armor.map,
+    bumpMap: pbr.armor.bumpMap,
+    bumpScale: 1.1,
+    roughness: 0.34,
+    metalness: 0.78,
+  });
+  const canvasMat = new THREE.MeshStandardMaterial({
+    color: 0xf1f5f9,
+    map: pbr.canvas.map,
+    bumpMap: pbr.canvas.bumpMap,
+    bumpScale: 0.9,
+    roughness: 0.86,
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: pal.hex,
+    map: pbr.cloth.map,
+    bumpMap: pbr.cloth.bumpMap,
+    bumpScale: 0.8,
+    roughness: 0.68,
+  });
   const accentDarkMat = new THREE.MeshStandardMaterial({ color: pal.dark, roughness: 0.65 });
   accentMats.push(accentMat);
   disposables.push(stoneMat, darkStoneMat, woodMat, ironMat, canvasMat, accentMat, accentDarkMat);
@@ -197,10 +236,13 @@ export function buildCamp3D(cp: ControlPointState, terrainY: number): CampVisual
   const flagGeo = new THREE.PlaneGeometry(24, 13, 8, 2);
   const flagMat = new THREE.MeshStandardMaterial({
     color: pal.hex,
+    map: pbr.cloth.map,
+    bumpMap: pbr.cloth.bumpMap,
+    bumpScale: 0.7,
     emissive: pal.dark,
     emissiveIntensity: 0.25,
     side: THREE.DoubleSide,
-    roughness: 0.65,
+    roughness: 0.72,
   });
   accentMats.push(flagMat);
   const flagMesh = new THREE.Mesh(flagGeo, flagMat);

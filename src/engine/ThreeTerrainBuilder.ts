@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ControlPointState } from './BattleTypes';
 import { buildBattlefieldTerrainCanvas } from './TerrainArtRenderer';
+import { getPbrTextures } from './ThreePbrTextures';
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -216,17 +217,26 @@ export function buildThreeTerrain(
   group.add(waterMesh);
   disposables.push(waterGeo, waterMat);
 
-  // 3. 3D Bridges across the River / Magma Fissure
+  // 3. 3D Bridges across the River / Magma Fissure (with PBR wood/stone textures)
+  const pbr = getPbrTextures();
   const deckGeo = new THREE.BoxGeometry(82, 4, 48);
   const railGeo = new THREE.BoxGeometry(84, 6, 4);
   const postGeo = new THREE.CylinderGeometry(2.2, 2.6, 14, 8);
+  const useStoneBridge = theme !== 'plains';
+  const bridgePair = useStoneBridge ? pbr.stone : pbr.wood;
   const bridgeMat = new THREE.MeshStandardMaterial({
-    color: theme === 'volcano' ? 0x44403c : theme === 'ruins' ? 0x64748b : 0x78350f,
-    roughness: 0.85,
+    color: theme === 'volcano' ? 0x6b6460 : theme === 'ruins' ? 0x94a3b8 : 0xb87b44,
+    map: bridgePair.map,
+    bumpMap: bridgePair.bumpMap,
+    bumpScale: 1.4,
+    roughness: 0.82,
   });
   const railMat = new THREE.MeshStandardMaterial({
-    color: theme === 'volcano' ? 0x78716c : theme === 'ruins' ? 0x94a3b8 : 0xb45309,
-    roughness: 0.75,
+    color: theme === 'volcano' ? 0x9c948e : theme === 'ruins' ? 0xcbd5e1 : 0xd99b52,
+    map: bridgePair.map,
+    bumpMap: bridgePair.bumpMap,
+    bumpScale: 1.1,
+    roughness: 0.76,
   });
   disposables.push(deckGeo, railGeo, postGeo, bridgeMat, railMat);
 
@@ -320,7 +330,13 @@ export function buildThreeTerrain(
       disposables.push(spireGeo, spireMat);
     } else if (theme === 'ruins') {
       const colGeo = new THREE.CylinderGeometry(5.5, 6.5, 34, 8);
-      const colMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
+      const colMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        map: pbr.stone.map,
+        bumpMap: pbr.stone.bumpMap,
+        bumpScale: 1.2,
+        roughness: 0.82,
+      });
       const capGeo = new THREE.BoxGeometry(15, 5, 15);
       const colInst = new THREE.InstancedMesh(colGeo, colMat, treeTransforms.length);
       const capInst = new THREE.InstancedMesh(capGeo, colMat, treeTransforms.length);
@@ -377,7 +393,9 @@ export function buildThreeTerrain(
   if (rockTransforms.length > 0) {
     const rockGeo = new THREE.DodecahedronGeometry(9, 0);
     const rockMat = new THREE.MeshStandardMaterial({
-      color: theme === 'volcano' ? 0x3b3532 : theme === 'ruins' ? 0x475569 : 0x6b7280,
+      color: theme === 'volcano' ? 0x57504c : theme === 'ruins' ? 0x64748b : 0x9ca3af,
+      bumpMap: pbr.stone.bumpMap,
+      bumpScale: 1.6,
       roughness: 0.9,
       flatShading: true,
     });

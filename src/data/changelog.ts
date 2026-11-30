@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.9.0';
+export const APP_VERSION = 'v0.9.5';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.9.5',
+    date: '2026-11-30',
+    title: 'HD-2D 黃金混合升級（PBR 金屬木石貼圖＋HDRI 反射＋韓系厚塗女英雄真實立體投影）',
+    highlights: [
+      '新增程序化 PBR 材質庫（鍛造鋼板與鎖子甲、盾牌徽記、織布紋、砌石城磚、木板釘紋、軍帳帆布與對應凹凸法線）及主題 HDRI 天空反射環境貼圖，消除士兵、木橋與 3D 營寨的塑膠感，展現冷兵器金屬反光。',
+      '全 10 位韓系 2.5D 厚塗女英雄與首領以 HD-2D 立體立牌回歸 3D 戰場：整合 4 格關鍵影格動作（蕾娜、千鶴、霓裳、維多利亞）與完整去背立繪（其餘女英雄無斷腳切件），直接接收 3D 太陽光照與營地火光並投射真實輪廓地面陰影！',
+      '保留「俯視沙盤 / 貼地寫實」3D 視角與 500v500 GPU 實例化大軍同屏流暢體驗。',
+    ],
+  },
   {
     version: 'v0.9.0',
     date: '2026-11-30',

@@ -345,7 +345,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 border: '1px solid rgba(52, 211, 153, 0.5)',
                 color: '#6ee7b7',
               }}
-              title="Three.js 真 3D 渲染與即時幀率"
+              title="HD-2D 混合 3D 渲染與即時幀率"
             >
               ⚡ {renderBackend} • {fps} FPS
             </span>

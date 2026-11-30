@@ -115,7 +115,17 @@
   3. 實作 [ThreeUnitSystem.ts](src/engine/ThreeUnitSystem.ts) 與 [ThreeBattleRenderer.ts](src/engine/ThreeBattleRenderer.ts)，以 GPU `InstancedMesh` 驅動全兵種 5.5 頭身 3D 無縫關節小人與四足戰馬，為全 10 位女英雄與首領建置專屬 3D 造型與 360° 動作，並實作 `2048×2048` 太陽光影、透視射線佈陣與「俯視沙盤 / 貼地寫實」視角切換（保留 2.5D 韓系立繪作大招切入）。
 - **卡在哪**：無。
 - **下一步**：實戰測試 3D 視角流暢度與千人會戰張力，後續接入官爵分封與 SLG 大陸地圖。
-- **commit**：待推送 `v0.9.0`
+- **commit**：`9f9583a`
+
+### [v0.9.5] HD-2D 黃金混合升級（PBR 金屬木石貼圖＋HDRI 反射＋韓系厚塗女英雄回歸 3D 戰場）
+- **日期**：2026-11-30 21:22
+- **做了什麼**：
+  1. 新增 [ThreePbrTextures.ts](src/engine/ThreePbrTextures.ts)：程序化產製鋼甲鎖子甲、盾牌徽記、織布、砌石磚塊、木板與軍帳帆布之 Albedo＋Bump 法線貼圖，並實作 `PMREMGenerator` 主題 HDRI 天空反射貼圖。
+  2. 將 PBR 貼圖套用至 3D 橋樑、石柱、營寨建築與千人實例化士兵鎧甲／盾牌／武器，使金屬甲冑與盾面呈現真實環境反光。
+  3. 於 [ThreeUnitSystem.ts](src/engine/ThreeUnitSystem.ts) 與 [ThreeBattleRenderer.ts](src/engine/ThreeBattleRenderer.ts) 實作 HD-2D 混合方案：全 10 位女英雄與敵方首領使用韓系 2.5D 厚塗原畫（含 4 態關鍵影格與雙層 3D 殘影），支援圓柱對齊鏡頭、雙面真實輪廓陰影投射、3D 火光／陽光受光與零斷腳切件。
+- **卡在哪**：無。
+- **下一步**：實戰試玩確認 HD-2D 女英雄與 PBR 士兵的視覺融合度。
+- **commit**：待推送 `v0.9.5`
 
 ---
 

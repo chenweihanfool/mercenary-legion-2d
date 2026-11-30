@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { SquadOrderStance, WaypointAction } from '../types/game';
 import { RenderContextState, getRadarRect } from './BattleRenderer';
 import { CampVisual3D, buildCamp3D, updateCampVisual3D } from './ThreeCampBuilder';
+import { buildArenaEnvMap } from './ThreePbrTextures';
 import { ThreeTerrainResult, buildThreeTerrain, getTerrainHeight } from './ThreeTerrainBuilder';
 import { ThreeUnitSystem } from './ThreeUnitSystem';
 
 export type CameraAngleMode = 'tactical' | 'cinematic';
-export type RenderBackendType = 'Three.js 3D';
+export type RenderBackendType = 'HD-2D 3D';
 
 const STANCE_LABELS: Record<SquadOrderStance, string> = {
   assault: '全速突擊',
@@ -52,6 +53,7 @@ export class ThreeBattleRenderer {
   private worldHeight = 1040;
   private theme: 'plains' | 'ruins' | 'volcano' = 'plains';
   private terrainResult: ThreeTerrainResult | null = null;
+  private envMap: THREE.Texture | null = null;
   private campGroup = new THREE.Group();
   private campVisuals: CampVisual3D[] = [];
 
@@ -221,11 +223,11 @@ export class ThreeBattleRenderer {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.16;
 
     if (this.destroyed) {
       renderer.dispose();
-      return 'Three.js 3D';
+      return 'HD-2D 3D';
     }
 
     this.renderer = renderer;
@@ -248,7 +250,7 @@ export class ThreeBattleRenderer {
     hostElement.insertBefore(glCanvas, hudCanvas);
 
     this.initialized = true;
-    return 'Three.js 3D';
+    return 'HD-2D 3D';
   }
 
   setCameraAngleMode(mode: CameraAngleMode) {
@@ -332,6 +334,15 @@ export class ThreeBattleRenderer {
     );
     this.scene.add(this.terrainResult.group);
 
+    if (this.renderer) {
+      if (this.envMap) this.envMap.dispose();
+      this.envMap = buildArenaEnvMap(this.renderer, state.quest.arenaTheme);
+      this.scene.environment = this.envMap;
+      if ('environmentIntensity' in this.scene) {
+        (this.scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = 0.85;
+      }
+    }
+
     for (const cp of state.controlPoints) {
       const cy = this.sampleHeight(cp.x, cp.y);
       const vis = buildCamp3D(cp, cy);
@@ -393,7 +404,13 @@ export class ThreeBattleRenderer {
     }
 
     const largeCount = state.units.length > 200;
-    this.unitSystem.update(state.units, state.elapsedSec, this.sampleHeight, largeCount);
+    this.unitSystem.update(
+      state.units,
+      state.elapsedSec,
+      this.sampleHeight,
+      largeCount,
+      this.camera.position
+    );
 
     // 4. 3D Planning Zones & Waypoints
     this.updatePlanning3D(state);
@@ -687,7 +704,7 @@ export class ThreeBattleRenderer {
       if (!u.isHero && !u.isBoss && u.hp >= u.maxHp && !u.encircled) continue;
 
       const gy = this.sampleHeight(u.x, u.y);
-      const heightOff = u.isBoss ? 36 : u.isHero ? 30 : 21;
+      const heightOff = u.isBoss ? 58 : u.isHero ? 50 : 21;
       const p = this.projectPoint(u.x, gy + u.z + heightOff, u.y);
       if (!p.visible || p.sx < -40 || p.sx > viewWidth + 40 || p.sy < -20 || p.sy > viewHeight + 20) {
         continue;
@@ -927,6 +944,10 @@ export class ThreeBattleRenderer {
     if (this.terrainResult) {
       this.terrainResult.dispose();
       this.terrainResult = null;
+    }
+    if (this.envMap) {
+      this.envMap.dispose();
+      this.envMap = null;
     }
     for (const cv of this.campVisuals) cv.dispose();
     this.campVisuals = [];
