@@ -105,11 +105,21 @@
   4. 場景與營寨美術升級：新增 [TerrainArtRenderer.ts](src/engine/TerrainArtRenderer.ts) 與 [CampArtRenderer.ts](src/engine/CampArtRenderer.ts)，繪製手繪質感三種主題戰場（溪流木橋、古道石碑、熔岩裂谷、樹林與草叢）、5 大 2.5D 建築營寨（含新增「野戰鍛爐」暴擊破甲加成）與天候光影氛圍層。
 - **卡在哪**：生成「維多利亞」關鍵影格第 3 輪精修時觸及單日生圖配額上限（HTTP 429），改以完整無裁切之 v2 版切圖上線。
 - **下一步**：實戰試玩驗證各新英雄數值與寫實節奏，後續推進官爵分封制度與 SLG 大陸地圖。
-- **commit**：待推送 `v0.8.0`
+- **commit**：`81b3eb8`
+
+### [v0.9.0] 戰場真 3D 化（Three.js PBR 地形／360° 關節小人與 10 位 3D 女英雄／3D 建築營寨）
+- **日期**：2026-11-30 21:00
+- **做了什麼**：
+  1. 安裝 `three` 與 `@types/three`，實作 [ThreeTerrainBuilder.ts](src/engine/ThreeTerrainBuilder.ts)（高低起伏地形網格、河道／熔岩裂隙、3 座 3D 木石橋樑、實例化 3D 樹林／石柱／山崖）。
+  2. 實作 [ThreeCampBuilder.ts](src/engine/ThreeCampBuilder.ts)，將 5 大功能性營寨改為真 3D 建築群、3D 頂點波浪軍旗與動態點光源。
+  3. 實作 [ThreeUnitSystem.ts](src/engine/ThreeUnitSystem.ts) 與 [ThreeBattleRenderer.ts](src/engine/ThreeBattleRenderer.ts)，以 GPU `InstancedMesh` 驅動全兵種 5.5 頭身 3D 無縫關節小人與四足戰馬，為全 10 位女英雄與首領建置專屬 3D 造型與 360° 動作，並實作 `2048×2048` 太陽光影、透視射線佈陣與「俯視沙盤 / 貼地寫實」視角切換（保留 2.5D 韓系立繪作大招切入）。
+- **卡在哪**：無。
+- **下一步**：實戰測試 3D 視角流暢度與千人會戰張力，後續接入官爵分封與 SLG 大陸地圖。
+- **commit**：待推送 `v0.9.0`
 
 ---
 
 ## 📝 日記筆記摘要
 
-- **架構決策**：HTML/React 負責 RPG／SLG 複雜介面＋ PixiJS v8 WebGPU 負責千人戰場，是目前兼顧視覺精緻度、千人同屏 FPS 與 AI 協作迭代速度的最優組合；未來打包桌面單機版可直接接 Tauri / Electron。
+- **架構決策**：HTML/React 負責 RPG／SLG 複雜介面＋ Three.js 真 3D 負責千人戰場（保留 2.5D 韓系立繪做角色養成與奧義切入），徹底解決 2D 紙片感與斷腳骨骼問題。
 - **生圖省流策略**：小兵維持單張 3 段骨骼（34px 看不出多幀差異），所有動作精靈表（每人僅需 1 張 2×2）集中投資在主角女英雄群上。

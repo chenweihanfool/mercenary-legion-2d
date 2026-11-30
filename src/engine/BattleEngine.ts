@@ -126,6 +126,7 @@ export class BattleEngine {
 
   quest: Quest;
   audio = new BattleAudio();
+  customScreenToWorld: ((sx: number, sy: number) => { x: number; y: number } | null) | null = null;
 
   private playerState: PlayerState;
   private imageCache: Record<string, HTMLImageElement> = {};
@@ -691,6 +692,10 @@ export class BattleEngine {
   // ===== Planning & Camera API =====
 
   screenToWorld(sx: number, sy: number): { x: number; y: number } {
+    if (this.customScreenToWorld) {
+      const hit = this.customScreenToWorld(sx, sy);
+      if (hit) return hit;
+    }
     return {
       x: (sx - this.viewWidth * 0.5) / this.cameraZoom + this.camCenterX,
       y: (sy - this.viewHeight * 0.5) / this.cameraZoom + this.camCenterY,
@@ -705,7 +710,7 @@ export class BattleEngine {
     );
     this.camCenterY = Math.max(
       140,
-      Math.min(this.worldHeight - 140, this.camCenterY - dsy / this.cameraZoom)
+      Math.min(this.worldHeight - 140, this.camCenterY - dsy / (this.cameraZoom * 0.78))
     );
   }
 

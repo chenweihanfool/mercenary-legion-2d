@@ -5,9 +5,20 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.8.0';
+export const APP_VERSION = 'v0.9.0';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.9.0',
+    date: '2026-11-30',
+    title: '戰場真 3D 化（Three.js PBR 地形／360° 關節小人與女英雄／3D 建築營寨）',
+    highlights: [
+      '戰鬥渲染底座全面升級為 Three.js 真 3D PBR 引擎：具備 2048×2048 即時太陽光影、大氣遠景霧、高低起伏 3D 地形、中場溪流／熔岩與 3 座立體木石橋樑，以及實例化 3D 樹林／石柱／火山尖峰。',
+      '徹底告別 2D 紙片與斷腳骨骼：所有士兵改由 GPU InstancedMesh 驅動 5.5 頭身立體關節模型（無縫髖關節擺動＋物理盾牌格擋／長槍突刺／四足奔馳戰馬，支援 500v500 同屏流暢渲染）；10 位女英雄與敵方首領全數建置專屬高細節 3D 立體武器與披風模型，支援 360° 平滑轉向。',
+      '5 大功能性營寨全面升級為 3D 立體建築群（點將台帳篷火盆、哨塔木樁、醫療軍帳箱桶、石砌要塞角塔、野戰鍛爐熔爐與鐵砧），搭配隨風波浪飄動的 3D 軍旗與火光點光源。',
+      '新增「俯視沙盤 / 貼地寫實」3D 鏡頭俯角切換，並維持 3D 投影高解析 2D HUD 名牌與韓系 2.5D 奧義切入立繪。',
+    ],
+  },
   {
     version: 'v0.8.0',
     date: '2026-11-30',

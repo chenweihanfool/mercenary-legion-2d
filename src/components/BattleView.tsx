@@ -15,12 +15,13 @@ import {
   Sparkles,
   Swords,
   Trophy,
+  Video,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { BattleEngine } from '../engine/BattleEngine';
 import { BattleOrderId, EngineSnapshot } from '../engine/BattleTypes';
-import { PixiBattleRenderer, RenderBackendType } from '../engine/PixiBattleRenderer';
+import { CameraAngleMode, RenderBackendType, ThreeBattleRenderer } from '../engine/ThreeBattleRenderer';
 import { BattleResult, PlayerState, Quest, SquadOrderStance, WaypointAction } from '../types/game';
 
 interface BattleViewProps {
@@ -58,7 +59,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
 }) => {
   const stageHostRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<BattleEngine | null>(null);
-  const rendererRef = useRef<PixiBattleRenderer | null>(null);
+  const rendererRef = useRef<ThreeBattleRenderer | null>(null);
   const isPanningRef = useRef(false);
   const lastPanPosRef = useRef({ x: 0, y: 0 });
 
@@ -67,6 +68,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [muted, setMuted] = useState(false);
   const [result, setResult] = useState<BattleResult | null>(null);
   const [renderBackend, setRenderBackend] = useState<RenderBackendType | 'Init'>('Init');
+  const [cameraAngle, setCameraAngle] = useState<CameraAngleMode>('tactical');
   const [fps, setFps] = useState<number>(60);
 
   useEffect(() => {
@@ -80,11 +82,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
     setSnapshot(engine.getSnapshot());
     setResult(null);
 
-    const pixiRenderer = new PixiBattleRenderer();
-    rendererRef.current = pixiRenderer;
+    const threeRenderer = new ThreeBattleRenderer();
+    threeRenderer.setCameraAngleMode(cameraAngle);
+    rendererRef.current = threeRenderer;
+    engine.customScreenToWorld = (sx, sy) => threeRenderer.screenToWorld(sx, sy);
     let disposed = false;
 
-    pixiRenderer.init(hostEl, engine.viewWidth, engine.viewHeight).then((backend) => {
+    threeRenderer.init(hostEl, engine.viewWidth, engine.viewHeight).then((backend) => {
       if (!disposed) {
         setRenderBackend(backend);
       }
@@ -102,7 +106,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       lastTime = now;
 
       engine.update(dt);
-      pixiRenderer.render(engine.getRenderState());
+      threeRenderer.render(engine.getRenderState());
 
       frameCount += 1;
       fpsTimer += dt;
@@ -162,7 +166,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       cancelAnimationFrame(animId);
       hostEl.removeEventListener('wheel', onNativeWheel);
       window.removeEventListener('keydown', onKeyDown);
-      pixiRenderer.destroy();
+      threeRenderer.destroy();
       rendererRef.current = null;
     };
   }, [player, quest]);
@@ -273,6 +277,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
     setSnapshot(engine.getSnapshot());
   };
 
+  const toggleCameraAngle = () => {
+    const next: CameraAngleMode = cameraAngle === 'tactical' ? 'cinematic' : 'tactical';
+    setCameraAngle(next);
+    rendererRef.current?.setCameraAngleMode(next);
+  };
+
   const handleStartBattle = () => {
     const engine = engineRef.current;
     if (!engine) return;
@@ -331,19 +341,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 fontWeight: 800,
                 padding: '2px 10px',
                 borderRadius: 999,
-                background:
-                  renderBackend === 'WebGPU'
-                    ? 'rgba(16, 185, 129, 0.2)'
-                    : 'rgba(56, 189, 248, 0.16)',
-                border:
-                  renderBackend === 'WebGPU'
-                    ? '1px solid rgba(52, 211, 153, 0.5)'
-                    : '1px solid rgba(56, 189, 248, 0.4)',
-                color: renderBackend === 'WebGPU' ? '#6ee7b7' : '#7dd3fc',
+                background: 'rgba(16, 185, 129, 0.2)',
+                border: '1px solid rgba(52, 211, 153, 0.5)',
+                color: '#6ee7b7',
               }}
-              title="PixiJS v8 GPU 渲染後端與即時幀率"
+              title="Three.js 真 3D 渲染與即時幀率"
             >
-              ⚡ PixiJS {renderBackend} • {fps} FPS
+              ⚡ {renderBackend} • {fps} FPS
             </span>
           </div>
 
@@ -420,6 +424,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
               </button>
             </>
           )}
+          <button
+            className={`btn ${cameraAngle === 'cinematic' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={toggleCameraAngle}
+            style={{ padding: '7px 11px', fontSize: 12 }}
+            title="切換 3D 鏡頭俯角（俯視沙盤 / 貼地寫實）"
+          >
+            <Video size={14} />
+            {cameraAngle === 'cinematic' ? '貼地寫實' : '俯視沙盤'}
+          </button>
           <button
             className={`btn ${snapshot?.autoCamera ? 'btn-emerald' : 'btn-ghost'}`}
             onClick={toggleAutoCamera}
