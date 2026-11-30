@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 export type GltfAnimState = 'idle' | 'walk' | 'attack' | 'skill' | 'death';
 
 interface ManifestEntry {
   url: string;
+  runUrl?: string;
   height?: number;
   rotationOffsetY?: number;
 }
@@ -17,6 +18,10 @@ interface ManifestFile {
 interface CachedGltfAsset {
   scene: THREE.Object3D;
   clips: Record<GltfAnimState, THREE.AnimationClip | null>;
+  hasNativeIdle: boolean;
+  hasNativeAttack: boolean;
+  hasNativeSkill: boolean;
+  hasNativeDeath: boolean;
   scale: number;
   yOffset: number;
   rotationOffsetY: number;
@@ -24,7 +29,12 @@ interface CachedGltfAsset {
 
 export interface GltfModelInstance {
   root: THREE.Group;
+  modelRoot: THREE.Object3D;
   mixer: THREE.AnimationMixer;
+  hasNativeAttack: boolean;
+  hasNativeSkill: boolean;
+  hasNativeDeath: boolean;
+  auraRing?: THREE.Mesh;
   play: (state: GltfAnimState) => void;
   update: (dt: number) => void;
   dispose: () => void;
@@ -58,44 +68,63 @@ export class ThreeGltfRegistry {
   }
 
   private loadSlot(slotKey: string, entry: ManifestEntry) {
-    this.loader.load(
-      entry.url,
-      (gltf: GLTF) => {
+    Promise.all([
+      this.loader.loadAsync(entry.url),
+      entry.runUrl ? this.loader.loadAsync(entry.runUrl).catch(() => null) : Promise.resolve(null),
+    ])
+      .then(([gltf, runGltf]) => {
         const root = gltf.scene;
         root.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
+            const mesh = obj as THREE.Mesh;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const m of mats) {
+              if (m && 'envMapIntensity' in m) {
+                const stdMat = m as THREE.MeshStandardMaterial;
+                stdMat.envMapIntensity = Math.max(stdMat.envMapIntensity ?? 0.85, 0.85);
+              }
+            }
           }
         });
 
         const box = new THREE.Box3().setFromObject(root);
         const size = new THREE.Vector3();
         box.getSize(size);
-        const targetHeight = entry.height ?? 32;
+        const targetHeight = entry.height ?? 44;
         const scale = size.y > 0.001 ? targetHeight / size.y : 1;
         const yOffset = -box.min.y * scale;
 
         const clips = gltf.animations || [];
-        const idle = matchClip(clips, /idle|stand|breath/) ?? clips[0] ?? null;
-        const walk = matchClip(clips, /walk|run|jog|march|gallop/) ?? idle;
-        const attack = matchClip(clips, /attack|slash|thrust|shoot|swing|strike/) ?? idle;
-        const skill = matchClip(clips, /skill|cast|ult|jump|special/) ?? attack;
-        const death = matchClip(clips, /death|die|fall/);
+        const rawWalk = matchClip(clips, /walk|run|jog|march|gallop/) ?? clips[0] ?? null;
+        const rawIdle = matchClip(clips, /idle|stand|breath/);
+        const rawAttack = matchClip(clips, /attack|slash|thrust|shoot|swing|strike/);
+        const rawSkill = matchClip(clips, /skill|cast|ult|jump|special/);
+        const rawDeath = matchClip(clips, /death|die|fall/);
+        const runClip = runGltf?.animations?.[0] ?? null;
+
+        const idle = rawIdle ?? rawWalk;
+        const walk = runClip ?? rawWalk ?? rawIdle;
+        const attack = rawAttack ?? walk;
+        const skill = rawSkill ?? attack;
+        const death = rawDeath;
 
         this.assets.set(slotKey, {
           scene: root,
           clips: { idle, walk, attack, skill, death },
+          hasNativeIdle: rawIdle !== null,
+          hasNativeAttack: rawAttack !== null,
+          hasNativeSkill: rawSkill !== null,
+          hasNativeDeath: rawDeath !== null,
           scale,
           yOffset,
           rotationOffsetY: entry.rotationOffsetY ?? Math.PI * 0.5,
         });
-      },
-      undefined,
-      () => {
+      })
+      .catch(() => {
         // Ignore missing/invalid .glb so fallback renderer stays seamless
-      }
-    );
+      });
   }
 
   hasModel(slotKey: string): boolean {
@@ -139,6 +168,15 @@ export class ThreeGltfRegistry {
       const nextAct = actions[next] ?? actions.idle;
       currentState = next;
       if (!nextAct) return;
+      if (next === 'idle' && !asset.hasNativeIdle) {
+        nextAct.timeScale = 0.22;
+      } else if (next === 'attack' && !asset.hasNativeAttack) {
+        nextAct.timeScale = 1.45;
+      } else if (next === 'skill' && !asset.hasNativeSkill) {
+        nextAct.timeScale = 1.65;
+      } else {
+        nextAct.timeScale = 1.0;
+      }
       if (prevAct && prevAct !== nextAct) {
         prevAct.fadeOut(0.14);
       }
@@ -149,7 +187,11 @@ export class ThreeGltfRegistry {
 
     return {
       root,
+      modelRoot: cloned,
       mixer,
+      hasNativeAttack: asset.hasNativeAttack,
+      hasNativeSkill: asset.hasNativeSkill,
+      hasNativeDeath: asset.hasNativeDeath,
       play,
       update: (dt: number) => mixer.update(dt),
       dispose: () => {

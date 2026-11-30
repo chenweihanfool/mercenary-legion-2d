@@ -1,9 +1,4 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SquadOrderStance, WaypointAction } from '../types/game';
 import { RenderContextState, getRadarRect } from './BattleRenderer';
 import { CampVisual3D, buildCamp3D, updateCampVisual3D } from './ThreeCampBuilder';
@@ -12,54 +7,7 @@ import { ThreeTerrainResult, buildThreeTerrain, getTerrainHeight } from './Three
 import { ThreeUnitSystem } from './ThreeUnitSystem';
 
 export type CameraAngleMode = 'tactical' | 'cinematic';
-export type VisualMoodMode = 'diablo' | 'classic';
-export type RenderBackendType = '暗黑 HD-2D';
-
-const DiabloGradeShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uStrength: { value: 1.0 },
-    uTime: { value: 0.0 },
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float uStrength;
-    uniform float uTime;
-    varying vec2 vUv;
-
-    void main() {
-      vec4 texel = texture2D(tDiffuse, vUv);
-      vec3 col = texel.rgb;
-
-      // Dark-gothic split-tone: cool slate shadows + warm torchlight highlights
-      float lum = dot(col, vec3(0.299, 0.587, 0.114));
-      vec3 coolShadow = vec3(0.06, 0.08, 0.14);
-      vec3 warmHigh = vec3(1.06, 0.96, 0.84);
-      vec3 graded = mix(col + coolShadow * (1.0 - lum) * 0.42, col * warmHigh, smoothstep(0.35, 0.9, lum));
-      graded = (graded - 0.5) * 1.11 + 0.5;
-
-      // Radial gothic vignette
-      vec2 uvCentered = vUv - 0.5;
-      float dist = length(uvCentered) * 1.414;
-      float vig = 1.0 - smoothstep(0.45, 1.08, dist) * 0.48;
-      graded *= vig;
-
-      // Subtle filmic grain
-      float noise = fract(sin(dot(vUv * (uTime + 13.7), vec2(12.9898, 78.233))) * 43758.5453);
-      graded += (noise - 0.5) * 0.016;
-
-      vec3 finalCol = clamp(mix(col, graded, uStrength), 0.0, 1.0);
-      gl_FragColor = vec4(finalCol, texel.a);
-    }
-  `,
-};
+export type RenderBackendType = 'HD-2D 3D';
 
 const STANCE_LABELS: Record<SquadOrderStance, string> = {
   assault: '全速突擊',
@@ -98,14 +46,8 @@ export class ThreeBattleRenderer {
   private sunLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
   private rimLight: THREE.DirectionalLight;
-  private clashLight: THREE.PointLight;
   private fxLight: THREE.PointLight;
 
-  private composer: EffectComposer | null = null;
-  private bloomPass: UnrealBloomPass | null = null;
-  private gradePass: ShaderPass | null = null;
-
-  private moodMode: VisualMoodMode = 'diablo';
   private lastElapsedSec = 0;
 
   private terrainKey = '';
@@ -166,9 +108,8 @@ export class ThreeBattleRenderer {
     this.rimLight.position.set(-400, 300, -500);
     this.scene.add(this.rimLight);
 
-    this.clashLight = new THREE.PointLight(0xfb923c, 0, 260, 1.5);
     this.fxLight = new THREE.PointLight(0xf97316, 0, 320, 1.4);
-    this.scene.add(this.clashLight, this.fxLight);
+    this.scene.add(this.fxLight);
 
     this.scene.add(this.campGroup, this.unitSystem.group, this.planningGroup);
 
@@ -288,29 +229,14 @@ export class ThreeBattleRenderer {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
+    renderer.toneMappingExposure = 1.12;
 
     if (this.destroyed) {
       renderer.dispose();
-      return '暗黑 HD-2D';
+      return 'HD-2D 3D';
     }
 
     this.renderer = renderer;
-    const composer = new EffectComposer(renderer);
-    composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    composer.setSize(viewWidth, viewHeight);
-    composer.addPass(new RenderPass(this.scene, this.camera));
-
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(viewWidth, viewHeight), 0.42, 0.55, 0.8);
-    composer.addPass(bloomPass);
-    composer.addPass(new OutputPass());
-
-    const gradePass = new ShaderPass(DiabloGradeShader);
-    composer.addPass(gradePass);
-
-    this.composer = composer;
-    this.bloomPass = bloomPass;
-    this.gradePass = gradePass;
 
     const glCanvas = renderer.domElement;
     glCanvas.className = 'battle-canvas';
@@ -331,109 +257,44 @@ export class ThreeBattleRenderer {
     hostElement.insertBefore(glCanvas, hudCanvas);
 
     this.initialized = true;
-    return '暗黑 HD-2D';
+    return 'HD-2D 3D';
   }
 
-  setVisualMoodMode(mode: VisualMoodMode) {
-    if (this.moodMode === mode) return;
-    this.moodMode = mode;
-    this.applyMoodSettings();
-  }
-
-  getVisualMoodMode(): VisualMoodMode {
-    return this.moodMode;
-  }
-
-  private applyMoodSettings() {
-    const isDiablo = this.moodMode === 'diablo';
-
-    if (isDiablo) {
-      if (this.theme === 'plains') {
-        this.scene.background = new THREE.Color(0x090e17);
-        this.scene.fog = new THREE.FogExp2(0x0b121c, 0.00044);
-        this.hemiLight.color.setHex(0x64748b);
-        this.hemiLight.groundColor.setHex(0x18181b);
-        this.hemiLight.intensity = 0.38;
-        this.sunLight.color.setHex(0xfdba74);
-        this.sunLight.intensity = 2.1;
-        this.rimLight.color.setHex(0x60a5fa);
-        this.rimLight.intensity = 1.05;
-      } else if (this.theme === 'ruins') {
-        this.scene.background = new THREE.Color(0x050914);
-        this.scene.fog = new THREE.FogExp2(0x081020, 0.0005);
-        this.hemiLight.color.setHex(0x475569);
-        this.hemiLight.groundColor.setHex(0x090d16);
-        this.hemiLight.intensity = 0.34;
-        this.sunLight.color.setHex(0xbae6fd);
-        this.sunLight.intensity = 2.0;
-        this.rimLight.color.setHex(0x38bdf8);
-        this.rimLight.intensity = 1.15;
-      } else {
-        this.scene.background = new THREE.Color(0x100504);
-        this.scene.fog = new THREE.FogExp2(0x180705, 0.00048);
-        this.hemiLight.color.setHex(0x9a3412);
-        this.hemiLight.groundColor.setHex(0x140806);
-        this.hemiLight.intensity = 0.4;
-        this.sunLight.color.setHex(0xfb923c);
-        this.sunLight.intensity = 2.25;
-        this.rimLight.color.setHex(0xf97316);
-        this.rimLight.intensity = 1.1;
-      }
-      if (this.terrainResult) {
-        this.terrainResult.terrainMat.color.setHex(0x88909c);
-        this.terrainResult.mistGroup.visible = true;
-      }
-      if (this.bloomPass) {
-        this.bloomPass.strength = 0.44;
-        this.bloomPass.threshold = 0.8;
-      }
-      if (this.gradePass) {
-        this.gradePass.uniforms.uStrength.value = 1.0;
-      }
+  private applyThemeLighting() {
+    if (this.theme === 'plains') {
+      this.scene.background = new THREE.Color(0x1b3347);
+      this.scene.fog = new THREE.FogExp2(0x1b3347, 0.00024);
+      this.hemiLight.color.setHex(0xe0f2fe);
+      this.hemiLight.groundColor.setHex(0x3f4f26);
+      this.sunLight.color.setHex(0xfffbeb);
+    } else if (this.theme === 'ruins') {
+      this.scene.background = new THREE.Color(0x0f1a2b);
+      this.scene.fog = new THREE.FogExp2(0x132238, 0.00032);
+      this.hemiLight.color.setHex(0xbae6fd);
+      this.hemiLight.groundColor.setHex(0x1e293b);
+      this.sunLight.color.setHex(0xe0f2fe);
     } else {
-      if (this.theme === 'plains') {
-        this.scene.background = new THREE.Color(0x1b3347);
-        this.scene.fog = new THREE.FogExp2(0x1b3347, 0.00024);
-        this.hemiLight.color.setHex(0xe0f2fe);
-        this.hemiLight.groundColor.setHex(0x3f4f26);
-        this.sunLight.color.setHex(0xfffbeb);
-      } else if (this.theme === 'ruins') {
-        this.scene.background = new THREE.Color(0x0f1a2b);
-        this.scene.fog = new THREE.FogExp2(0x132238, 0.00032);
-        this.hemiLight.color.setHex(0xbae6fd);
-        this.hemiLight.groundColor.setHex(0x1e293b);
-        this.sunLight.color.setHex(0xe0f2fe);
-      } else {
-        this.scene.background = new THREE.Color(0x210d09);
-        this.scene.fog = new THREE.FogExp2(0x2a100b, 0.00036);
-        this.hemiLight.color.setHex(0xfdba74);
-        this.hemiLight.groundColor.setHex(0x29130c);
-        this.sunLight.color.setHex(0xfed7aa);
-      }
-      this.hemiLight.intensity = 0.9;
-      this.sunLight.intensity = 1.85;
-      this.rimLight.intensity = 0.55;
-      if (this.terrainResult) {
-        this.terrainResult.terrainMat.color.setHex(0xd4d8de);
-        this.terrainResult.mistGroup.visible = false;
-      }
-      if (this.bloomPass) {
-        this.bloomPass.strength = 0.14;
-        this.bloomPass.threshold = 0.92;
-      }
-      if (this.gradePass) {
-        this.gradePass.uniforms.uStrength.value = 0.15;
-      }
+      this.scene.background = new THREE.Color(0x210d09);
+      this.scene.fog = new THREE.FogExp2(0x2a100b, 0.00036);
+      this.hemiLight.color.setHex(0xfdba74);
+      this.hemiLight.groundColor.setHex(0x29130c);
+      this.sunLight.color.setHex(0xfed7aa);
+    }
+    this.hemiLight.intensity = 0.95;
+    this.sunLight.intensity = 1.9;
+    this.rimLight.intensity = 0.65;
+
+    if (this.terrainResult) {
+      this.terrainResult.terrainMat.color.setHex(0xe2e8f0);
+      this.terrainResult.mistGroup.visible = false;
     }
 
     if (this.renderer) {
       if (this.envMap) this.envMap.dispose();
-      this.envMap = buildArenaEnvMap(this.renderer, this.theme, isDiablo);
+      this.envMap = buildArenaEnvMap(this.renderer, this.theme, false);
       this.scene.environment = this.envMap;
       if ('environmentIntensity' in this.scene) {
-        (this.scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = isDiablo
-          ? 1.05
-          : 0.85;
+        (this.scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = 0.92;
       }
     }
   }
@@ -497,7 +358,7 @@ export class ThreeBattleRenderer {
       seed
     );
     this.scene.add(this.terrainResult.group);
-    this.applyMoodSettings();
+    this.applyThemeLighting();
 
     for (const cp of state.controlPoints) {
       const cy = this.sampleHeight(cp.x, cp.y);
@@ -530,14 +391,9 @@ export class ThreeBattleRenderer {
     this.camera.lookAt(tx, ty, tz);
     this.camera.updateMatrixWorld();
 
-    // Keep shadow frustum tight around active view (lower raking angle in Diablo mode for long dramatic shadows)
-    const isDiablo = this.moodMode === 'diablo';
+    // Keep shadow frustum tight around active view
     const shadowHalf = Math.min(1200, Math.max(420, dist * 0.88));
-    this.sunLight.position.set(
-      tx + (isDiablo ? 460 : 380),
-      isDiablo ? 360 : 620,
-      tz + (isDiablo ? 190 : 260)
-    );
+    this.sunLight.position.set(tx + 380, 620, tz + 260);
     this.sunLight.target.position.set(tx, 0, tz);
     this.sunLight.target.updateMatrixWorld();
     const sc = this.sunLight.shadow.camera;
@@ -547,7 +403,7 @@ export class ThreeBattleRenderer {
     sc.bottom = -shadowHalf * 0.85;
     sc.updateProjectionMatrix();
 
-    // 2. Water / Lava shimmer & Drifting Valley Mist
+    // 2. Water / Lava shimmer
     if (this.terrainResult?.waterMesh) {
       const mat = this.terrainResult.waterMesh.material as THREE.MeshStandardMaterial;
       if (this.theme === 'volcano') {
@@ -556,28 +412,8 @@ export class ThreeBattleRenderer {
         mat.emissiveIntensity = 0.24 + Math.sin(state.elapsedSec * 2.2) * 0.06;
       }
     }
-    if (this.terrainResult?.mistGroup && this.terrainResult.mistGroup.visible) {
-      for (const m of this.terrainResult.mistGroup.children) {
-        const baseX = m.userData.baseX as number;
-        const speed = m.userData.speed as number;
-        const phase = m.userData.phase as number;
-        m.position.x = ((baseX + state.elapsedSec * speed) % (state.worldWidth + 240)) - 120;
-        m.position.y += Math.sin(state.elapsedSec * 1.4 + phase) * 0.04;
-      }
-    }
 
-    // Dynamic battle clash & magic point lights
-    if (state.phase === 'fighting' && isDiablo) {
-      this.clashLight.position.set(
-        tx + Math.sin(state.elapsedSec * 2.5) * 35,
-        24,
-        tz + Math.cos(state.elapsedSec * 2.1) * 28
-      );
-      this.clashLight.intensity = 2.0 + Math.sin(state.elapsedSec * 11) * 0.55;
-    } else {
-      this.clashLight.intensity = 0;
-    }
-
+    // Dynamic magic point light for active meteors / shockwaves / spells
     const activeMeteor = state.meteors[0];
     const activeOrb = state.projectiles.find(
       (p) => p.kind === 'fireball' || p.kind === 'cannonball' || p.kind === 'shadow_bolt'
@@ -624,15 +460,8 @@ export class ThreeBattleRenderer {
     // 5. 3D Projectiles, Persistent Scars & Particles
     this.updateVfx3D(state);
 
-    // 6. Render via Diablo Post-Processing Composer + Projected 2D HUD Overlay
-    if (this.gradePass) {
-      this.gradePass.uniforms.uTime.value = state.elapsedSec;
-    }
-    if (this.composer) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    // 6. Render WebGL 3D Scene + Projected 2D HUD Overlay
+    this.renderer.render(this.scene, this.camera);
     this.renderHudOverlay(state);
   }
 
@@ -1173,10 +1002,6 @@ export class ThreeBattleRenderer {
     for (const d of this.disposables) d.dispose();
     if (this.hudCanvas && this.hudCanvas.parentElement) {
       this.hudCanvas.parentElement.removeChild(this.hudCanvas);
-    }
-    if (this.composer) {
-      this.composer.dispose();
-      this.composer = null;
     }
     if (this.renderer) {
       if (this.renderer.domElement.parentElement) {

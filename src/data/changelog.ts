@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.10.0';
+export const APP_VERSION = 'v0.10.5';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.10.5',
+    date: '2026-11-30',
+    title: '恢復清亮 MSAA 3D 光影＆「蕾娜」Meshy 真 3D 骨骼模型實戰登場',
+    highlights: [
+      '應試玩回饋移除暗黑後製濾鏡與壓暗霧效，恢復原生 WebGL MSAA 清透銳利 3D 戰場光影，確保千人軍團與英雄辨識度最大化。',
+      '首位真 3D 骨骼動畫女英雄實戰上陣！透過 Meshy AI 先將「蕾娜（hero_valkyrie）」韓系原畫補全為全身 T-Pose 基準圖，再生成智慧拓撲 3D 模型（meshy-t2.5＋meshy-n1）並完成人形自動綁骨與步行／奔跑雙動作 `.glb`，正式登記至 `manifest.json`。',
+      '升級 `ThreeGltfRegistry` 與 `ThreeUnitSystem`：支援主檔＋額外跑步動作檔（`runUrl`）無競態並聯載入、待機緩動防僵直 T-Pose、腳底英雄光環、跳劈／突刺／倒地物理動態回饋，並為 3D 模型材質補足 `envMapIntensity`。',
+    ],
+  },
   {
     version: 'v0.10.0',
     date: '2026-11-30',

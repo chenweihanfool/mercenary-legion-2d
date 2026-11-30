@@ -1,3 +1,10 @@
 {
-  "models": {}
+  "models": {
+    "hero_valkyrie": {
+      "url": "/assets/models/hero_valkyrie_walk.glb",
+      "runUrl": "/assets/models/hero_valkyrie_run.glb",
+      "height": 46,
+      "rotationOffsetY": 1.5708
+    }
+  }
 }

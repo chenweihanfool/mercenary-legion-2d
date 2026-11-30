@@ -449,14 +449,56 @@ export class ThreeUnitSystem {
         if (!inst) {
           inst = this.gltfRegistry.instantiate(slotKey) ?? undefined;
           if (inst) {
+            if (u.isHero || u.isBoss) {
+              const baseColorHex = u.isBoss ? 0xef4444 : new THREE.Color(u.color).getHex();
+              const auraGeo = new THREE.RingGeometry(13, 17, 36);
+              const auraMat = new THREE.MeshBasicMaterial({
+                color: baseColorHex,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.82,
+              });
+              const auraRing = new THREE.Mesh(auraGeo, auraMat);
+              auraRing.rotation.x = -Math.PI / 2;
+              auraRing.position.y = 1.0;
+              inst.root.add(auraRing);
+              inst.auraRing = auraRing;
+              this.disposables.push(auraGeo, auraMat);
+            }
             this.group.add(inst.root);
             this.gltfInstances.set(u.uid, inst);
           }
         }
         if (inst) {
           inst.root.visible = true;
-          inst.root.position.set(u.x, groundY + u.z, u.y);
-          inst.root.rotation.set(0, yaw, 0);
+          let posX = u.x;
+          let posZ = u.y;
+          let jumpY = 0;
+          let tiltZ = 0;
+          let spinYaw = 0;
+
+          if (isDying && !inst.hasNativeDeath) {
+            tiltZ = -deathProg * 1.35;
+          } else if (u.skillAnimTimer > 0 && !inst.hasNativeSkill) {
+            const prog = 1 - u.skillAnimTimer / 0.95;
+            jumpY = Math.sin(prog * Math.PI) * 16;
+            spinYaw = prog * Math.PI * 2;
+          } else if (isAttacking && !inst.hasNativeAttack) {
+            const lunge = isStrike ? 9 : -3;
+            posX += Math.cos(u.facingAngle) * lunge;
+            posZ += Math.sin(u.facingAngle) * lunge;
+            tiltZ = isStrike ? -0.18 : 0.12;
+          }
+
+          inst.root.position.set(posX, groundY + u.z + jumpY, posZ);
+          inst.root.rotation.set(0, yaw + spinYaw, tiltZ);
+
+          if (inst.auraRing) {
+            inst.auraRing.visible = !isDying && u.z < 5;
+            const pulse = 1 + Math.sin(elapsedSec * 4.5 + i) * 0.08;
+            inst.auraRing.scale.setScalar(pulse);
+          }
+
           const animState: GltfAnimState = isDying
             ? 'death'
             : u.skillAnimTimer > 0

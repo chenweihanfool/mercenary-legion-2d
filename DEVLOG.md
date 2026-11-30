@@ -135,7 +135,17 @@
   3. 新增 [ThreeGltfRegistry.ts](src/engine/ThreeGltfRegistry.ts)、[public/assets/models/manifest.json](public/assets/models/manifest.json) 與 [public/assets/models/README.md](public/assets/models/README.md)，並整合至 [ThreeUnitSystem.ts](src/engine/ThreeUnitSystem.ts)：支援免改程式碼熱插拔 `.glb` 骨骼 3D 模型（`GLTFLoader` + `SkeletonUtils` + 自動身高縮放與動作模糊配對），同時調高鋼甲反光與 HD-2D 立牌暗影自發光邊緣補償，確保 500v500 維持 GPU Instancing 高幀率。
 - **卡在哪**：無。
 - **下一步**：實戰試玩驗證暗黑模式與亮暗切換張力；可選以 Tripo3D／Mixamo 產出 1～2 位主力英雄 `.glb` 測試熱插拔管線，後續推進官爵分封與 SLG 大陸地圖。
-- **commit**：待推送 `v0.10.0`
+- **commit**：`84d60c7`
+
+### [v0.10.5] 恢復清亮 MSAA 3D 光影＆「蕾娜」Meshy 真 3D 骨骼模型實戰登場
+- **日期**：2026-11-30 22:32
+- **做了什麼**：
+  1. 依試玩回饋調整 [ThreeBattleRenderer.ts](src/engine/ThreeBattleRenderer.ts) 與 [BattleView.tsx](src/components/BattleView.tsx)：移除暗黑後製調色濾鏡／壓暗山谷霧／氣氛切換鈕，回歸原生 WebGL MSAA 直出與清晰明亮的 `applyThemeLighting()`（`HD-2D 3D`）。
+  2. 透過 Meshy AI 產出首位真 3D 女英雄「蕾娜（`hero_valkyrie`）」：以 [hero_valkyrie.jpg](public/assets/heroes/hero_valkyrie.jpg) 產出全身正面 T-Pose 基準圖，再透過 `image_to_3d`（`meshy-t2.5` + `meshy-n1`，`15000` 面、`t-pose`）與 `rig_model` 自動綁定人形骨架並下載 [hero_valkyrie_walk.glb](public/assets/models/hero_valkyrie_walk.glb) 與 [hero_valkyrie_run.glb](public/assets/models/hero_valkyrie_run.glb)。
+  3. 升級 [ThreeGltfRegistry.ts](src/engine/ThreeGltfRegistry.ts)、[ThreeUnitSystem.ts](src/engine/ThreeUnitSystem.ts) 與 [manifest.json](public/assets/models/manifest.json)：實作 `runUrl` 並聯預載、缺失 Idle/Attack/Skill/Death 軌跡之緩動與程式動作回饋、英雄光環及 `envMapIntensity` 亮度補強，使蕾娜進戰場直接以真 3D 骨骼模型作戰。
+- **卡在哪**：Meshy `rig_model` 自動偵測骨架時因模型飄帶／高馬尾左右不對稱而略有微歪；若於實戰近景視角觀察仍覺得明顯，之後可將原未綁骨模型匯入 Mixamo 手動點 6 關節重綁免費修正。
+- **下一步**：進遊戲測試蕾娜真 3D 模型於「貼地寫實 / 俯視沙盤」視角中的體感與動作流暢度，決定是否維持 Meshy 綁骨或用 Mixamo 重綁，後續依此流程擴展其他女英雄與士兵。
+- **commit**：待推送 `v0.10.5`
 
 ---
 
