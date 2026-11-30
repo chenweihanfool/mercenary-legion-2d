@@ -1,12 +1,12 @@
 import { HeroClass, SoldierType } from '../types/game';
 
 export const COMBAT_BALANCE = {
-  allyAtkScale: 0.66,
-  enemyAtkScale: 0.92,
-  globalDamageScale: 0.82,
-  defSoftCapK: 42,
+  allyAtkScale: 0.64,
+  enemyAtkScale: 0.84,
+  globalDamageScale: 0.68,
+  defSoftCapK: 48,
   critMultiplier: 1.65,
-  rearFlankMultiplier: 1.22,
+  rearFlankMultiplier: 1.24,
   encircled: {
     defMult: 0.70,
     atkMult: 0.80,
@@ -14,7 +14,7 @@ export const COMBAT_BALANCE = {
     moveMult: 0.78,
     moraleDrainPerSec: 1.4,
   },
-  classCounterEnabled: false,
+  classCounterEnabled: true,
   classCounters: {
     spearVsShield: 1.28,
     swordVsSpearOrArcher: 1.25,
@@ -68,7 +68,7 @@ export function calculateCombatDamage(input: CombatDamageInput): CombatDamageRes
       isCounter = true;
     } else if (
       aType === 'cavalry' &&
-      (tType === 'archer' || input.targetHeroClass === 'mage')
+      (tType === 'archer' || input.targetHeroClass === 'mage' || input.targetHeroClass === 'gunner')
     ) {
       mult *= COMBAT_BALANCE.classCounters.cavalryVsRanged;
       isCounter = true;

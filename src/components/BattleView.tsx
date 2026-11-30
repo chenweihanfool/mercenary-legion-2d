@@ -7,17 +7,19 @@ import {
   FastForward,
   Flag,
   LogOut,
+  Pause,
   Play,
   RotateCcw,
   Shield,
   Skull,
+  Sparkles,
   Swords,
   Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { BattleEngine } from '../engine/BattleEngine';
-import { EngineSnapshot } from '../engine/BattleTypes';
+import { BattleOrderId, EngineSnapshot } from '../engine/BattleTypes';
 import { PixiBattleRenderer, RenderBackendType } from '../engine/PixiBattleRenderer';
 import { BattleResult, PlayerState, Quest, SquadOrderStance, WaypointAction } from '../types/game';
 
@@ -61,7 +63,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const lastPanPosRef = useRef({ x: 0, y: 0 });
 
   const [snapshot, setSnapshot] = useState<EngineSnapshot | null>(null);
-  const [speed, setSpeed] = useState<0.5 | 1 | 2>(0.5);
+  const [speed, setSpeed] = useState<0.25 | 0.5 | 1 | 2>(0.5);
   const [muted, setMuted] = useState(false);
   const [result, setResult] = useState<BattleResult | null>(null);
   const [renderBackend, setRenderBackend] = useState<RenderBackendType | 'Init'>('Init');
@@ -143,10 +145,23 @@ export const BattleView: React.FC<BattleViewProps> = ({
     };
     hostEl.addEventListener('wheel', onNativeWheel, { passive: false });
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+      const eng = engineRef.current;
+      if (!eng || eng.phase !== 'fighting') return;
+      e.preventDefault();
+      eng.togglePause();
+      setSnapshot(eng.getSnapshot());
+    };
+    window.addEventListener('keydown', onKeyDown);
+
     return () => {
       disposed = true;
       cancelAnimationFrame(animId);
       hostEl.removeEventListener('wheel', onNativeWheel);
+      window.removeEventListener('keydown', onKeyDown);
       pixiRenderer.destroy();
       rendererRef.current = null;
     };
@@ -215,10 +230,33 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const toggleSpeed = () => {
-    const next: 0.5 | 1 | 2 = speed === 0.5 ? 1 : speed === 1 ? 2 : 0.5;
+    const next: 0.25 | 0.5 | 1 | 2 =
+      speed === 0.25 ? 0.5 : speed === 0.5 ? 1 : speed === 1 ? 2 : 0.25;
     setSpeed(next);
     if (engineRef.current) {
       engineRef.current.speedMultiplier = next;
+    }
+  };
+
+  const togglePause = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.togglePause();
+    setSnapshot(engine.getSnapshot());
+  };
+
+  const toggleAutoSkill = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.setAutoSkill(!engine.autoSkill);
+    setSnapshot(engine.getSnapshot());
+  };
+
+  const handleIssueOrder = (order: BattleOrderId) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (engine.issueBattleOrder(order)) {
+      setSnapshot(engine.getSnapshot());
     }
   };
 
@@ -272,6 +310,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 ? snapshot?.outroVictory
                   ? '凱旋慶祝中'
                   : '戰局落幕'
+                : snapshot?.paused
+                ? '戰術暫停中（Space 繼續）'
                 : `第 ${snapshot?.elapsedSec ?? 0} 秒・實戰演示`}
             </span>
             <span
@@ -357,7 +397,29 @@ export const BattleView: React.FC<BattleViewProps> = ({
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {phase === 'fighting' && (
+            <>
+              <button
+                className={`btn ${snapshot?.paused ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={togglePause}
+                style={{ padding: '7px 11px', fontSize: 12 }}
+                title="暫停／繼續戰鬥（空白鍵 Space）"
+              >
+                {snapshot?.paused ? <Play size={14} /> : <Pause size={14} />}
+                {snapshot?.paused ? '繼續' : '暫停'}
+              </button>
+              <button
+                className={`btn ${snapshot?.autoSkill ? 'btn-emerald' : 'btn-ghost'}`}
+                onClick={toggleAutoSkill}
+                style={{ padding: '7px 11px', fontSize: 12 }}
+                title="切換英雄奧義為自動或手動點放"
+              >
+                <Sparkles size={14} />
+                {snapshot?.autoSkill ? '自動奧義' : '手動奧義'}
+              </button>
+            </>
+          )}
           <button
             className={`btn ${snapshot?.autoCamera ? 'btn-emerald' : 'btn-ghost'}`}
             onClick={toggleAutoCamera}
@@ -367,10 +429,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
             {snapshot?.autoCamera ? '自動鏡頭' : '自由視角（點此重置）'}
           </button>
           <button
-            className={`btn ${speed > 0.5 ? 'btn-primary' : 'btn-ghost'}`}
+            className={`btn ${speed !== 0.5 ? 'btn-primary' : 'btn-ghost'}`}
             onClick={toggleSpeed}
             style={{ padding: '7px 11px', fontSize: 12 }}
-            title="切換播放速度（0.5x / 1x / 2x）"
+            title="切換播放速度（0.25x 子彈時間 / 0.5x 寫實 / 1x 標準 / 2x 加速）"
           >
             <FastForward size={14} />
             {speed}x 速度
@@ -875,6 +937,57 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
           {phase !== 'planning' && snapshot && (
             <div className="spectate-hud-grid">
+              {/* Live Tactical Horn Orders */}
+              {phase === 'fighting' && (
+                <div className="battle-orders-bar">
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      marginBottom: 5,
+                    }}
+                  >
+                    <span style={{ color: '#fde68a' }}>戰場臨場號令</span>
+                    <span style={{ color: snapshot.activeOrder ? '#34d399' : '#94a3b8', fontSize: 10 }}>
+                      {snapshot.activeOrder
+                        ? `${snapshot.activeOrder.label} (${snapshot.activeOrder.remainingSec}s)`
+                        : snapshot.orderCooldownSec > 0
+                        ? `號令冷卻 ${snapshot.orderCooldownSec}s`
+                        : '就緒可吹響'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+                    <button
+                      className={`battle-order-btn ${snapshot.activeOrder?.id === 'charge' ? 'active' : ''}`}
+                      disabled={snapshot.orderCooldownSec > 0}
+                      onClick={() => handleIssueOrder('charge')}
+                      title="5.5 秒內全軍移速 +25%、鐵騎蓄力加速"
+                    >
+                      🎺 全軍突擊
+                    </button>
+                    <button
+                      className={`battle-order-btn ${snapshot.activeOrder?.id === 'hold_line' ? 'active' : ''}`}
+                      disabled={snapshot.orderCooldownSec > 0}
+                      onClick={() => handleIssueOrder('hold_line')}
+                      title="5.5 秒內全軍防禦 +35%、盾兵格擋 +18%"
+                    >
+                      🛡️ 固守結陣
+                    </button>
+                    <button
+                      className={`battle-order-btn ${snapshot.activeOrder?.id === 'volley_focus' ? 'active' : ''}`}
+                      disabled={snapshot.orderCooldownSec > 0}
+                      onClick={() => handleIssueOrder('volley_focus')}
+                      title="5.5 秒內遠程攻速大幅提升、全軍暴擊 +20%"
+                    >
+                      🔥 集火齊射
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {snapshot.squadHud.map((sq) => (
                 <div key={sq.squadId} className="squad-live-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 4 }}>
@@ -915,13 +1028,36 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
               <div className="battle-skill-bar">
                 {snapshot.heroHud.map((h) => (
-                  <div key={h.heroId} className="skill-card-btn" style={{ opacity: h.alive ? 1 : 0.55, padding: '6px 8px' }}>
+                  <div
+                    key={h.heroId}
+                    className={`skill-card-btn ${h.skillReady ? 'ready' : ''}`}
+                    style={{
+                      opacity: h.alive ? 1 : 0.55,
+                      padding: '6px 8px',
+                      cursor: h.skillReady ? 'pointer' : 'default',
+                    }}
+                    title={h.skillReady ? `點擊立即施放【${h.skillName}】` : h.skillName}
+                    onClick={() => {
+                      if (h.skillReady && engineRef.current?.manualCastHeroSkill(h.heroId)) {
+                        setSnapshot(engineRef.current.getSnapshot());
+                      }
+                    }}
+                  >
                     <img src={h.portrait} alt={h.name} className="skill-avatar" style={{ width: 40, height: 40 }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, gap: 4 }}>
                         <span style={{ fontWeight: 800, fontSize: 12 }}>{h.name}</span>
-                        <span style={{ fontSize: 10, color: h.alive ? '#fbbf24' : '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {!h.alive ? '已陣亡' : h.skillName}
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: h.skillReady ? 800 : 600,
+                            color: !h.alive ? '#94a3b8' : h.skillReady ? '#fde047' : '#fbbf24',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {!h.alive ? '已陣亡' : h.skillReady ? `⚡ ${h.skillName}` : h.skillName}
                         </span>
                       </div>
                       <div className="progress-track" style={{ height: 5, marginBottom: 3 }}>

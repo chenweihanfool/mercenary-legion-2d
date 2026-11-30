@@ -13,6 +13,8 @@ import {
 import { SquadOrderStance, WaypointAction } from '../types/game';
 import { RenderContextState, getRadarRect } from './BattleRenderer';
 import { BattleUnit } from './BattleTypes';
+import { getCampTexture } from './CampArtRenderer';
+import { buildBattlefieldTerrainCanvas } from './TerrainArtRenderer';
 
 export type RenderBackendType = 'WebGPU' | 'WebGL2';
 
@@ -51,14 +53,23 @@ interface RigParts {
   frontLeg: Texture;
 }
 
+interface KeyframeFrames {
+  idle: Texture;
+  run: Texture;
+  attack: Texture;
+  skill: Texture;
+}
+
 interface UnitVisualNode {
   root: Container;
   body: Container;
   afterimage: Sprite;
+  afterimage2: Sprite;
   backLeg: Sprite;
   frontLeg: Sprite;
   torso: Sprite;
   fullSprite: Sprite;
+  keyframeSprite: Sprite;
   nameText: Text | null;
   lastSheet: string;
   lastSprite: string;
@@ -73,11 +84,15 @@ export class PixiBattleRenderer {
   private worldContainer = new Container();
   private terrainSprite = new Sprite();
   private groundGfx = new Graphics();
+  private campContainer = new Container();
+  private campSprites: Sprite[] = [];
   private unitShadowGfx = new Graphics();
   private unitContainer = new Container();
   private unitEquipAndHpGfx = new Graphics();
   private vfxGfx = new Graphics();
+  private atmosphereGfx = new Graphics();
   private hudContainer = new Container();
+  private vignetteGfx = new Graphics();
   private radarGfx = new Graphics();
   private radarLabel: Text;
   private cutInContainer = new Container();
@@ -93,6 +108,7 @@ export class PixiBattleRenderer {
   private textureCache = new Map<string, Texture>();
   private loadingUrls = new Set<string>();
   private rigCache = new Map<string, RigParts>();
+  private keyframeCache = new Map<string, KeyframeFrames>();
   private terrainKey = '';
   private terrainTexture: Texture | null = null;
 
@@ -238,10 +254,12 @@ export class PixiBattleRenderer {
     this.worldContainer.addChild(
       this.terrainSprite,
       this.groundGfx,
+      this.campContainer,
       this.unitShadowGfx,
       this.unitContainer,
       this.unitEquipAndHpGfx,
       this.vfxGfx,
+      this.atmosphereGfx,
       this.deployTitleLeft,
       this.deployTitleRight
     );
@@ -261,6 +279,7 @@ export class PixiBattleRenderer {
     this.outroContainer.visible = false;
 
     this.hudContainer.addChild(
+      this.vignetteGfx,
       this.radarGfx,
       this.radarLabel,
       this.cutInContainer,
@@ -317,103 +336,42 @@ export class PixiBattleRenderer {
     return parts;
   }
 
+  private getKeyframeFrames(sheetUrl: string): KeyframeFrames | null {
+    if (!sheetUrl) return null;
+    const cached = this.keyframeCache.get(sheetUrl);
+    if (cached) return cached;
+
+    const tex = this.getTexture(sheetUrl);
+    if (!tex || tex.width < 1024 || tex.height < 256) return null;
+
+    const frames: KeyframeFrames = {
+      idle: new Texture({ source: tex.source, frame: new Rectangle(0, 0, 256, 256) }),
+      run: new Texture({ source: tex.source, frame: new Rectangle(256, 0, 256, 256) }),
+      attack: new Texture({ source: tex.source, frame: new Rectangle(512, 0, 256, 256) }),
+      skill: new Texture({ source: tex.source, frame: new Rectangle(768, 0, 256, 256) }),
+    };
+    this.keyframeCache.set(sheetUrl, frames);
+    return frames;
+  }
+
   private ensureTerrain(state: RenderContextState) {
-    const key = `${state.quest.id}_${state.worldWidth}_${state.worldHeight}_${state.quest.arenaTheme}`;
+    const cpKey = state.controlPoints.map((c) => `${Math.round(c.x)},${Math.round(c.y)}`).join(';');
+    const key = `${state.quest.id}_${state.worldWidth}_${state.worldHeight}_${state.quest.arenaTheme}_${cpKey}`;
     if (this.terrainKey === key && this.terrainTexture) return;
     this.terrainKey = key;
 
-    const { worldWidth, worldHeight, quest } = state;
-    const theme = quest.arenaTheme;
-    const canvas = document.createElement('canvas');
-    canvas.width = worldWidth;
-    canvas.height = worldHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const bg = ctx.createLinearGradient(0, 0, 0, worldHeight);
-    if (theme === 'plains') {
-      bg.addColorStop(0, '#1e3a1e');
-      bg.addColorStop(0.5, '#2b4c22');
-      bg.addColorStop(1, '#1a3219');
-    } else if (theme === 'ruins') {
-      bg.addColorStop(0, '#1e293b');
-      bg.addColorStop(0.5, '#293548');
-      bg.addColorStop(1, '#172033');
-    } else {
-      bg.addColorStop(0, '#2a120b');
-      bg.addColorStop(0.5, '#3b1910');
-      bg.addColorStop(1, '#220e09');
-    }
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, worldWidth, worldHeight);
-
-    // Subtle tactical roads connecting west -> 3 lanes -> east
-    ctx.save();
-    ctx.strokeStyle =
-      theme === 'plains'
-        ? 'rgba(161, 130, 88, 0.25)'
-        : theme === 'ruins'
-        ? 'rgba(148, 163, 184, 0.16)'
-        : 'rgba(234, 88, 12, 0.18)';
-    ctx.lineWidth = worldWidth > 2000 ? 84 : 64;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    const midY = worldHeight * 0.5;
-    for (const laneY of [worldHeight * 0.21, midY, worldHeight * 0.79]) {
-      ctx.beginPath();
-      ctx.moveTo(140, midY);
-      ctx.quadraticCurveTo(worldWidth * 0.28, laneY, worldWidth * 0.5, laneY);
-      ctx.quadraticCurveTo(worldWidth * 0.72, laneY, worldWidth - 160, midY);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Tactical grid
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
-    ctx.lineWidth = 1.2;
-    for (let gx = 120; gx < worldWidth; gx += 120) {
-      ctx.beginPath();
-      ctx.moveTo(gx, 60);
-      ctx.lineTo(gx, worldHeight - 60);
-      ctx.stroke();
-    }
-    for (let gy = 120; gy < worldHeight; gy += 120) {
-      ctx.beginPath();
-      ctx.moveTo(60, gy);
-      ctx.lineTo(worldWidth - 60, gy);
-      ctx.stroke();
+    let seed = 1337;
+    for (let i = 0; i < key.length; i++) {
+      seed = (seed * 31 + key.charCodeAt(i)) | 0;
     }
 
-    // Decorative terrain accents
-    const props = [
-      { x: worldWidth * 0.31, y: 120, r: 22 },
-      { x: worldWidth * 0.62, y: 135, r: 24 },
-      { x: worldWidth * 0.35, y: worldHeight - 115, r: 26 },
-      { x: worldWidth * 0.65, y: worldHeight - 130, r: 22 },
-      { x: worldWidth * 0.41, y: worldHeight * 0.35, r: 16 },
-      { x: worldWidth * 0.6, y: worldHeight * 0.66, r: 18 },
-      { x: worldWidth * 0.82, y: 140, r: 22 },
-      { x: worldWidth * 0.14, y: worldHeight - 100, r: 20 },
-    ];
-    for (const p of props) {
-      ctx.fillStyle =
-        theme === 'plains'
-          ? 'rgba(21, 128, 61, 0.35)'
-          : theme === 'ruins'
-          ? 'rgba(71, 85, 105, 0.45)'
-          : 'rgba(249, 115, 22, 0.22)';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(48, 68, worldWidth - 96, worldHeight - 136);
+    const canvas = buildBattlefieldTerrainCanvas(
+      state.worldWidth,
+      state.worldHeight,
+      state.quest.arenaTheme,
+      state.controlPoints,
+      seed
+    );
 
     if (this.terrainTexture) {
       this.terrainTexture.destroy(true);
@@ -438,6 +396,7 @@ export class PixiBattleRenderer {
     this.renderGroundAndOverlay(state);
     this.renderUnits(state);
     this.renderVfx(state);
+    this.renderAtmosphere(state);
     this.renderFloatingTexts(state);
     this.renderHud(state);
 
@@ -487,6 +446,28 @@ export class PixiBattleRenderer {
       g.ellipse(m.x, m.y, m.radius * 0.55, m.radius * 0.35).fill({ color: 0x7c2d12, alpha: a * 0.5 });
     }
 
+    // Battle decals (persistent bloodstains, fallen gear, frost runes, hoofprints)
+    for (const d of state.battleDecals) {
+      const a = Math.min(0.75, (d.life / d.maxLife) * 0.8);
+      if (d.kind === 'blood') {
+        g.ellipse(d.x, d.y, 13 * d.scale, 6.5 * d.scale).fill({ color: 0x7f1d1d, alpha: a * 0.65 });
+      } else if (d.kind === 'hoof') {
+        g.ellipse(d.x, d.y, 4.5, 2.5).fill({ color: 0x291509, alpha: a * 0.48 });
+      } else if (d.kind === 'frost') {
+        g.ellipse(d.x, d.y, 38 * d.scale, 24 * d.scale).fill({ color: 0x67e8f9, alpha: a * 0.16 });
+        g.ellipse(d.x, d.y, 38 * d.scale, 24 * d.scale).stroke({ color: 0xe0f2fe, width: 2, alpha: a * 0.55 });
+      } else if (d.kind === 'shield') {
+        g.roundRect(d.x - 5, d.y - 4, 10, 8, 2).fill({ color: 0x1e3a8a, alpha: a * 0.78 });
+        g.roundRect(d.x - 5, d.y - 4, 10, 8, 2).stroke({ color: 0xfbbf24, width: 1.2, alpha: a * 0.7 });
+      } else {
+        const cos = Math.cos(d.angle);
+        const sin = Math.sin(d.angle);
+        g.moveTo(d.x - 7 * cos, d.y - 7 * sin)
+          .lineTo(d.x + 7 * cos, d.y + 7 * sin)
+          .stroke({ color: 0xcbd5e1, width: 2.2, alpha: a * 0.78 });
+      }
+    }
+
     // Corpses
     for (const c of state.corpses) {
       const a = Math.max(0, (c.life / c.maxLife) * 0.55);
@@ -497,20 +478,29 @@ export class PixiBattleRenderer {
       });
     }
 
-    // Control points
+    // Control points (2.5D architectural camp dioramas + animated banners/lights)
+    while (this.campSprites.length < state.controlPoints.length) {
+      const sp = new Sprite();
+      sp.anchor.set(0.5, 0.54);
+      this.campContainer.addChild(sp);
+      this.campSprites.push(sp);
+    }
     while (this.cpLabelPool.length < state.controlPoints.length) {
       const pill = new Text({
         text: '',
-        style: new TextStyle({ fontFamily: 'sans-serif', fontSize: 16, fontWeight: 'bold', fill: 0xf8fafc }),
+        style: new TextStyle({ fontFamily: 'sans-serif', fontSize: 15, fontWeight: 'bold', fill: 0xf8fafc }),
       });
       pill.anchor.set(0.5);
       const desc = new Text({
         text: '',
-        style: new TextStyle({ fontFamily: 'sans-serif', fontSize: 12, fontWeight: 'bold', fill: 0xcbd5e1 }),
+        style: new TextStyle({ fontFamily: 'sans-serif', fontSize: 11, fontWeight: 'bold', fill: 0xcbd5e1 }),
       });
       desc.anchor.set(0.5);
       this.worldContainer.addChild(pill, desc);
       this.cpLabelPool.push({ pill, desc });
+    }
+    for (let i = 0; i < this.campSprites.length; i++) {
+      this.campSprites[i].visible = i < state.controlPoints.length;
     }
     for (let i = 0; i < this.cpLabelPool.length; i++) {
       const pair = this.cpLabelPool[i];
@@ -522,13 +512,13 @@ export class PixiBattleRenderer {
       const cp = state.controlPoints[i];
       const ownerColor =
         cp.owner === 'ally' ? 0x38bdf8 : cp.owner === 'enemy' ? 0xf43f5e : 0xeab308;
-      const fillAlpha = cp.owner === 'neutral' ? 0.09 : 0.14;
+      const fillAlpha = cp.owner === 'neutral' ? 0.08 : 0.13;
 
       g.ellipse(cp.x, cp.y, cp.radius, cp.radius * 0.84).fill({ color: ownerColor, alpha: fillAlpha });
       g.ellipse(cp.x, cp.y, cp.radius, cp.radius * 0.84).stroke({
         color: ownerColor,
         width: 2.5,
-        alpha: 0.9,
+        alpha: 0.88,
       });
 
       const pct = Math.abs(cp.captureProgress) / 100;
@@ -547,32 +537,42 @@ export class PixiBattleRenderer {
         g.stroke({ color: ringColor, width: 6, alpha: 0.95 });
       }
 
-      // Center icon pedestal
-      g.circle(cp.x, cp.y, 22).fill({ color: 0x0f172a, alpha: 0.88 });
-      g.circle(cp.x, cp.y, 22).stroke({ color: ownerColor, width: 2.5 });
+      // 2.5D architectural diorama sprite
+      const campSp = this.campSprites[i];
+      campSp.texture = getCampTexture(cp.type, cp.owner);
+      campSp.position.set(cp.x, cp.y + 4);
+      const campScale = cp.radius > 105 ? 1.18 : 0.96;
+      campSp.scale.set(campScale);
 
-      const wave = Math.sin(state.elapsedSec * 4 + cp.x * 0.01) * 3;
-      if (cp.type === 'watchtower') {
-        g.rect(cp.x - 7, cp.y - 14, 14, 22).fill(0xcbd5e1);
-        g.rect(cp.x - 10, cp.y - 20, 20, 7).fill(ownerColor);
+      // Animated wind-rippling faction banner & flickering camp glow
+      const wave = Math.sin(state.elapsedSec * 4.5 + cp.x * 0.02) * 3.5;
+      const flicker = 0.2 + Math.sin(state.elapsedSec * 9 + cp.y * 0.03) * 0.07;
+      if (cp.type === 'forge' || cp.type === 'banner') {
+        const gx = cp.type === 'forge' ? cp.x - 19 * campScale : cp.x;
+        const gy = cp.type === 'forge' ? cp.y - 2 * campScale : cp.y + 10 * campScale;
+        g.circle(gx, gy, 24 * campScale).fill({ color: 0xf97316, alpha: flicker });
       } else if (cp.type === 'supply') {
-        g.rect(cp.x - 3, cp.y - 11, 6, 22).fill(0x22c55e);
-        g.rect(cp.x - 11, cp.y - 3, 22, 6).fill(0x22c55e);
-      } else if (cp.type === 'stronghold') {
-        g.rect(cp.x - 12, cp.y - 10, 24, 18).fill(0x94a3b8);
-        g.rect(cp.x - 14, cp.y - 15, 7, 6).fill(ownerColor);
-        g.rect(cp.x - 3, cp.y - 15, 7, 6).fill(ownerColor);
-        g.rect(cp.x + 8, cp.y - 15, 7, 6).fill(ownerColor);
-      } else {
-        g.moveTo(cp.x - 4, cp.y + 14).lineTo(cp.x - 4, cp.y - 22).stroke({ color: 0xf8fafc, width: 3 });
-        g.poly([cp.x - 2, cp.y - 22, cp.x + 18, cp.y - 16 + wave, cp.x - 2, cp.y - 9]).fill(ownerColor);
+        g.circle(cp.x, cp.y - 14 * campScale, 20 * campScale).fill({ color: 0x4ade80, alpha: flicker * 0.8 });
       }
+
+      const poleX = cp.type === 'watchtower' ? cp.x : cp.x + (cp.type === 'banner' ? 0 : 28 * campScale);
+      const poleBaseY = cp.type === 'watchtower' ? cp.y - 52 * campScale : cp.y - 12 * campScale;
+      const poleTopY = poleBaseY - 30 * campScale;
+      g.moveTo(poleX, poleBaseY).lineTo(poleX, poleTopY).stroke({ color: 0xf8fafc, width: 2.5 });
+      g.poly([
+        poleX + 1,
+        poleTopY,
+        poleX + 22 * campScale,
+        poleTopY + 5 + wave,
+        poleX + 1,
+        poleTopY + 13,
+      ]).fill(ownerColor);
 
       pair.pill.visible = true;
       pair.pill.text = cp.name;
       const pillW = Math.max(88, pair.pill.width + 24);
-      const pillY = cp.y - cp.radius * 0.84 - 17;
-      g.roundRect(cp.x - pillW / 2, pillY - 13, pillW, 26, 8).fill({ color: 0x0f172a, alpha: 0.86 });
+      const pillY = cp.y - cp.radius * 0.84 - 18;
+      g.roundRect(cp.x - pillW / 2, pillY - 13, pillW, 26, 8).fill({ color: 0x0f172a, alpha: 0.88 });
       g.roundRect(cp.x - pillW / 2, pillY - 13, pillW, 26, 8).stroke({ color: ownerColor, width: 1.5 });
       pair.pill.position.set(cp.x, pillY);
 
@@ -600,16 +600,18 @@ export class PixiBattleRenderer {
       });
     }
 
-    // Ground arrows
+    // Ground arrows (detailed shaft + fletching + subtle shadow)
     for (const ga of state.groundArrows) {
-      const alpha = Math.min(1, ga.life / 1.5) * 0.88;
+      const alpha = Math.min(1, ga.life / 2.2) * 0.88;
       const wobble = ga.wobble > 0 ? Math.sin(ga.wobble * 48) * ga.wobble * 0.25 : 0;
       const a = ga.angle + wobble;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
-      const tx = ga.x + (-14 * cos - -18 * sin);
-      const ty = ga.y + (-14 * sin + -18 * cos);
-      g.moveTo(ga.x, ga.y).lineTo(tx, ty).stroke({ color: 0xcbd5e1, width: 2, alpha });
+      const tx = ga.x + (-15 * cos - -19 * sin);
+      const ty = ga.y + (-15 * sin + -19 * cos);
+      g.moveTo(ga.x + 1, ga.y + 2).lineTo(tx + 3, ty + 3).stroke({ color: 0x000000, width: 2, alpha: alpha * 0.32 });
+      g.moveTo(ga.x, ga.y).lineTo(tx, ty).stroke({ color: 0xe2e8f0, width: 2, alpha });
+      g.circle(tx, ty, 1.8).fill({ color: hexToNumber(ga.color, 0x4ade80), alpha });
     }
 
     // Planning overlay
@@ -730,6 +732,10 @@ export class PixiBattleRenderer {
     afterimage.anchor.set(0.5, 0.79);
     afterimage.visible = false;
 
+    const afterimage2 = new Sprite();
+    afterimage2.anchor.set(0.5, 0.93);
+    afterimage2.visible = false;
+
     const backLeg = new Sprite();
     backLeg.anchor.set(0.5, 0.79);
 
@@ -743,7 +749,11 @@ export class PixiBattleRenderer {
     fullSprite.anchor.set(0.5, 0.85);
     fullSprite.visible = false;
 
-    body.addChild(afterimage, backLeg, frontLeg, torso, fullSprite);
+    const keyframeSprite = new Sprite();
+    keyframeSprite.anchor.set(0.5, 0.93);
+    keyframeSprite.visible = false;
+
+    body.addChild(afterimage2, afterimage, backLeg, frontLeg, torso, fullSprite, keyframeSprite);
     root.addChild(body);
 
     let nameText: Text | null = null;
@@ -767,10 +777,12 @@ export class PixiBattleRenderer {
       root,
       body,
       afterimage,
+      afterimage2,
       backLeg,
       frontLeg,
       torso,
       fullSprite,
+      keyframeSprite,
       nameText,
       lastSheet: '',
       lastSprite: '',
@@ -928,14 +940,101 @@ export class PixiBattleRenderer {
       }
 
       const tintColor = u.hitFlash > 0 ? 0xff9f9f : 0xffffff;
-      const rigParts = !isCavalry && u.soldierType !== 'sword' ? this.getRigParts(u.sheet) : null;
+      const kfFrames = u.keyframeSheet ? this.getKeyframeFrames(u.keyframeSheet) : null;
+      const rigParts =
+        !kfFrames && !isCavalry && u.soldierType !== 'sword' ? this.getRigParts(u.sheet) : null;
 
-      if (rigParts) {
+      if (kfFrames) {
+        // 4-Keyframe Action Sprite Sheet rendering (Idle / Run / Attack / Skill)
+        node.backLeg.visible = false;
+        node.frontLeg.visible = false;
+        node.torso.visible = false;
+        node.fullSprite.visible = false;
+        node.keyframeSprite.visible = true;
+
+        const baseScale = (drawSize * 1.18) / 256;
+        let activeTex = kfFrames.idle;
+        let sx = baseScale;
+        let sy = baseScale;
+        let tilt = 0;
+        let bounce = 0;
+
+        if (u.skillAnimTimer > 0 && !isDying) {
+          activeTex = kfFrames.skill;
+          const prog = 1 - u.skillAnimTimer / 0.95;
+          bounce = Math.sin(prog * Math.PI) * 14;
+          sx = baseScale * 1.1;
+          sy = baseScale * 1.06;
+          tilt = 0.04;
+
+          node.afterimage.visible = true;
+          node.afterimage.texture = activeTex;
+          node.afterimage.anchor.set(0.5, 0.93);
+          node.afterimage.alpha = 0.38;
+          node.afterimage.tint = hexToNumber(u.color, 0xfbbf24);
+          node.afterimage.position.set(-14, 6 - bounce * 0.7);
+          node.afterimage.scale.set(sx, sy);
+
+          node.afterimage2.visible = true;
+          node.afterimage2.texture = activeTex;
+          node.afterimage2.alpha = 0.2;
+          node.afterimage2.tint = hexToNumber(u.color, 0xfbbf24);
+          node.afterimage2.position.set(-24, 6 - bounce * 0.4);
+          node.afterimage2.scale.set(sx, sy);
+        } else if (isStrike && !isDying) {
+          activeTex = kfFrames.attack;
+          const strikeT = Math.sin((u.attackAnim / 0.2) * Math.PI);
+          sx = baseScale * (1 + 0.09 * strikeT);
+          sy = baseScale * (1 - 0.06 * strikeT);
+          tilt = 0.1 * strikeT;
+          bounce = 2 * strikeT;
+
+          node.afterimage.visible = true;
+          node.afterimage.texture = activeTex;
+          node.afterimage.anchor.set(0.5, 0.93);
+          node.afterimage.alpha = 0.28;
+          node.afterimage.tint = hexToNumber(u.color, 0xffffff);
+          node.afterimage.position.set(-10, 6);
+          node.afterimage.scale.set(baseScale, baseScale);
+          node.afterimage2.visible = false;
+        } else if (isWindup && !isDying) {
+          activeTex = kfFrames.idle;
+          sx = baseScale * 0.94;
+          sy = baseScale * 1.05;
+          tilt = -0.14;
+          node.afterimage.visible = false;
+          node.afterimage2.visible = false;
+        } else if (isWalking) {
+          activeTex = kfFrames.run;
+          const stride = Math.abs(Math.sin(u.walkPhase * 0.85));
+          bounce = stride * 4.5;
+          tilt = 0.07;
+          sx = baseScale * (1 + stride * 0.03);
+          sy = baseScale * (1 - stride * 0.03);
+          node.afterimage.visible = false;
+          node.afterimage2.visible = false;
+        } else {
+          activeTex = kfFrames.idle;
+          sy = baseScale * breatheScaleY;
+          node.afterimage.visible = false;
+          node.afterimage2.visible = false;
+        }
+
+        node.keyframeSprite.texture = activeTex;
+        node.keyframeSprite.position.set(0, 6 - bounce);
+        node.keyframeSprite.rotation = tilt;
+        node.keyframeSprite.scale.set(sx, sy);
+        node.keyframeSprite.tint = tintColor;
+      } else if (rigParts) {
         const scale = drawSize / 256;
+        node.keyframeSprite.visible = false;
+        node.afterimage2.visible = false;
         node.fullSprite.visible = false;
         node.backLeg.visible = true;
         node.frontLeg.visible = true;
         node.torso.visible = true;
+        node.afterimage.anchor.set(0.5, 0.79);
+        node.afterimage.tint = 0xffffff;
 
         if (node.lastSheet !== u.sheet) {
           node.backLeg.texture = rigParts.backLeg;
@@ -971,6 +1070,8 @@ export class PixiBattleRenderer {
           node.afterimage.visible = false;
         }
       } else {
+        node.keyframeSprite.visible = false;
+        node.afterimage2.visible = false;
         node.backLeg.visible = false;
         node.frontLeg.visible = false;
         node.torso.visible = false;
@@ -1112,7 +1213,7 @@ export class PixiBattleRenderer {
       }
     }
 
-    // Projectiles
+    // Projectiles + motion trails
     for (const p of state.projectiles) {
       const shadowAlpha = Math.max(0.15, 0.45 - p.z / 320);
       g.ellipse(p.x, p.y + 2, 6, 2.5).fill({ color: 0x000000, alpha: shadowAlpha });
@@ -1123,7 +1224,30 @@ export class PixiBattleRenderer {
       const py = p.y - p.z;
       const col = hexToNumber(p.color, 0xfef08a);
 
-      if (p.kind === 'fireball' || p.kind === 'shadow_bolt') {
+      if (p.trail && p.trail.length >= 2) {
+        for (let tIdx = 1; tIdx < p.trail.length; tIdx++) {
+          const prev = p.trail[tIdx - 1];
+          const cur = p.trail[tIdx];
+          const ta = (tIdx / p.trail.length) * 0.45;
+          g.moveTo(prev.x, prev.y - prev.z)
+            .lineTo(cur.x, cur.y - cur.z)
+            .stroke({
+              color: col,
+              width: p.kind === 'cannonball' ? 4 : p.kind === 'chakram' ? 3 : 1.8,
+              alpha: ta,
+            });
+        }
+      }
+
+      if (p.kind === 'cannonball') {
+        g.circle(px, py, 10).fill({ color: col, alpha: 0.3 });
+        g.circle(px, py, 5.5).fill(0x1e293b);
+        g.circle(px, py, 3.5).fill(0x7dd3fc);
+      } else if (p.kind === 'chakram') {
+        const spin = state.elapsedSec * 22;
+        g.circle(px, py, 9).stroke({ color: 0xfbbf24, width: 3 });
+        g.circle(px + Math.cos(spin) * 5, py + Math.sin(spin) * 5, 2.2).fill(0xfef08a);
+      } else if (p.kind === 'fireball' || p.kind === 'shadow_bolt') {
         const rad = p.kind === 'fireball' ? 7 : 5;
         g.circle(px, py, rad + 4).fill({ color: col, alpha: 0.28 });
         g.circle(px, py, rad).fill(col);
@@ -1174,15 +1298,63 @@ export class PixiBattleRenderer {
       g.circle(m.x, my, 12).fill(0xfef08a);
     }
 
-    // Air particles
+    // Air particles (velocity-aligned metallic clash streaks + blood droplets + orbs)
     for (const pt of state.particles) {
       if (pt.kind === 'dust') continue;
       const alpha = Math.max(0, pt.life / pt.maxLife);
       const col = hexToNumber(pt.color, 0xffffff);
+      const py = pt.y - pt.z;
       if (pt.kind === 'blood') {
-        g.ellipse(pt.x, pt.y - pt.z, pt.size * 1.3, pt.size * 0.8).fill({ color: col, alpha });
+        g.ellipse(pt.x, py, pt.size * 1.35, pt.size * 0.85).fill({ color: col, alpha });
+      } else if (pt.kind === 'spark') {
+        const len = Math.max(4, Math.hypot(pt.vx, pt.vy - pt.vz) * 0.045);
+        const ang = Math.atan2(pt.vy - pt.vz, pt.vx);
+        g.moveTo(pt.x, py)
+          .lineTo(pt.x - Math.cos(ang) * len, py - Math.sin(ang) * len)
+          .stroke({ color: col, width: Math.max(1.8, pt.size * 0.75), alpha });
       } else {
-        g.circle(pt.x, pt.y - pt.z, pt.size).fill({ color: col, alpha });
+        g.circle(pt.x, py, pt.size).fill({ color: col, alpha });
+      }
+    }
+  }
+
+  private renderAtmosphere(state: RenderContextState) {
+    const ag = this.atmosphereGfx;
+    ag.clear();
+    const { worldWidth, worldHeight, elapsedSec, quest } = state;
+    const theme = quest.arenaTheme;
+
+    if (theme === 'plains') {
+      // Soft diagonal warm sunbeams & gliding cloud shadows
+      for (let i = 0; i < 4; i++) {
+        const bx = ((i * 520 + elapsedSec * 14) % (worldWidth + 320)) - 160;
+        ag.poly([
+          bx,
+          0,
+          bx + 150,
+          0,
+          bx + 360,
+          worldHeight,
+          bx + 190,
+          worldHeight,
+        ]).fill({ color: 0xfef9c3, alpha: 0.032 });
+      }
+    } else if (theme === 'ruins') {
+      // Drifting valley mist & snow/ash motes
+      for (let i = 0; i < 24; i++) {
+        const mx = (i * 173 + elapsedSec * 28) % worldWidth;
+        const my = (i * 97 + Math.sin(elapsedSec * 0.8 + i) * 30 + elapsedSec * 12) % worldHeight;
+        ag.circle(mx, my, 2 + (i % 3)).fill({ color: 0xe0f2fe, alpha: 0.25 });
+      }
+    } else {
+      // Rising glowing volcanic embers
+      for (let i = 0; i < 26; i++) {
+        const ex = (i * 157 + Math.sin(elapsedSec + i) * 35) % worldWidth;
+        const ey = worldHeight - ((i * 89 + elapsedSec * 42) % worldHeight);
+        ag.circle(ex, ey, 2 + (i % 2)).fill({
+          color: i % 2 === 0 ? 0xfb923c : 0xfde047,
+          alpha: 0.38,
+        });
       }
     }
   }
@@ -1206,6 +1378,12 @@ export class PixiBattleRenderer {
   }
 
   private renderHud(state: RenderContextState) {
+    const vg = this.vignetteGfx;
+    vg.clear();
+    // Subtle dark framing along top/bottom viewport edges
+    vg.rect(0, 0, state.viewWidth, 26).fill({ color: 0x020617, alpha: 0.22 });
+    vg.rect(0, state.viewHeight - 22, state.viewWidth, 22).fill({ color: 0x020617, alpha: 0.25 });
+
     const { x: rx, y: ry, w: rw, h: rh } = getRadarRect(state.viewWidth);
     const { worldWidth, worldHeight } = state;
     const rg = this.radarGfx;
@@ -1283,7 +1461,7 @@ export class PixiBattleRenderer {
         this.cutInPortrait.visible = false;
       }
 
-      this.cutInTitleText.text = `★ ${cutIn.heroName} 奧義自動發動 ★`;
+      this.cutInTitleText.text = `★ ${cutIn.heroName} 奧義發動 ★`;
       this.cutInTitleText.style.fill = col;
       this.cutInTitleText.position.set(114, 42);
 
@@ -1344,6 +1522,7 @@ export class PixiBattleRenderer {
     }
     this.unitNodes.clear();
     this.rigCache.clear();
+    this.keyframeCache.clear();
     this.textureCache.clear();
   }
 }

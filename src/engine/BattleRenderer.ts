@@ -1,5 +1,6 @@
 import { Quest, SquadBattlePlan, SquadOrderStance } from '../types/game';
 import {
+  BattleDecal,
   BattlePhase,
   BattleUnit,
   ControlPointState,
@@ -35,6 +36,7 @@ export interface RenderContextState {
   projectiles: Projectile[];
   deflectedArrows: DeflectedArrow[];
   groundArrows: GroundArrow[];
+  battleDecals: BattleDecal[];
   corpses: CorpseRemnant[];
   scorchMarks: ScorchMark[];
   meteors: MeteorVfx[];

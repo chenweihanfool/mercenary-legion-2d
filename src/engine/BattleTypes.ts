@@ -11,6 +11,8 @@ import {
 
 export type BattlePhase = 'planning' | 'fighting' | 'outro' | 'finished';
 
+export type BattleOrderId = 'charge' | 'hold_line' | 'volley_focus';
+
 export interface BattleUnit {
   uid: string;
   statKey: string;
@@ -24,8 +26,10 @@ export interface BattleUnit {
   squadId?: number;
   sprite: string;
   sheet: string;
+  keyframeSheet?: string;
   animState: 'idle' | 'walk' | 'attack';
   animTime: number;
+  skillAnimTimer: number;
   dustTimer: number;
   x: number;
   y: number;
@@ -65,6 +69,9 @@ export interface BattleUnit {
   encircled: boolean;
   encircledTimer: number;
   engagedBy: Record<number, { angle: number; timer: number }>;
+  passiveTriggered?: boolean;
+  flameStacks?: number;
+  parryTimer?: number;
 }
 
 export interface ControlPointState {
@@ -93,11 +100,13 @@ export interface Projectile {
   attackerUid: string;
   attackerStatKey: string;
   damage: number;
-  kind: 'arrow' | 'fireball' | 'wind_arrow' | 'shadow_bolt' | 'tower_arrow';
+  kind: 'arrow' | 'fireball' | 'wind_arrow' | 'shadow_bolt' | 'tower_arrow' | 'cannonball' | 'chakram';
   color: string;
   aoeRadius?: number;
+  armorPierce?: number;
   pierceLeft?: number;
   hitUids?: Set<string>;
+  trail?: { x: number; y: number; z: number }[];
   alive: boolean;
 }
 
@@ -138,6 +147,17 @@ export interface ScorchMark {
   x: number;
   y: number;
   radius: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface BattleDecal {
+  x: number;
+  y: number;
+  angle: number;
+  kind: 'blood' | 'weapon' | 'shield' | 'frost' | 'hoof';
+  color: string;
+  scale: number;
   life: number;
   maxLife: number;
 }
@@ -253,6 +273,8 @@ export interface ControlPointHudInfo {
 
 export interface EngineSnapshot {
   phase: BattlePhase;
+  paused: boolean;
+  autoSkill: boolean;
   outroVictory: boolean | null;
   alliesAlive: number;
   enemiesAlive: number;
@@ -264,6 +286,8 @@ export interface EngineSnapshot {
   cameraZoom: number;
   elapsedSec: number;
   bannerMessage: string | null;
+  activeOrder: { id: BattleOrderId; label: string; remainingSec: number } | null;
+  orderCooldownSec: number;
   bossHud: { name: string; hp: number; maxHp: number; casting: boolean } | null;
   heroHud: HeroHudInfo[];
   squadHud: SquadHudInfo[];

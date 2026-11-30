@@ -152,6 +152,31 @@ export class BattleAudio {
     this.playTone(587, 880, 0.28, 'sine', 0.07, 0.05);
   }
 
+  playGunshot() {
+    if (!this.canPlay('gunshot', 90)) return;
+    this.playTone(170, 48, 0.19, 'sawtooth', 0.12);
+    this.playNoise(0.16, 850, 0.9, 0.11);
+  }
+
+  playKatanaSlash() {
+    if (!this.canPlay('katana', 55)) return;
+    this.playNoise(0.08, 4200, 2.4, 0.07);
+    this.playTone(880, 320, 0.09, 'triangle', 0.055);
+  }
+
+  playParryClang() {
+    if (!this.canPlay('parry', 65)) return;
+    this.playTone(1880, 1280, 0.16, 'triangle', 0.09);
+    this.playTone(2860, 2240, 0.12, 'sine', 0.07, 0.01);
+  }
+
+  playWarDrum() {
+    if (!this.canPlay('wardrum', 250)) return;
+    this.playTone(110, 52, 0.28, 'sine', 0.15, 0);
+    this.playTone(124, 56, 0.28, 'sine', 0.14, 0.16);
+    this.playTone(220, 293.66, 0.35, 'triangle', 0.08, 0.24);
+  }
+
   playPointCapture(isAlly: boolean) {
     if (!this.canPlay('capture', 250)) return;
     if (isAlly) {

@@ -5,7 +5,10 @@ export type HeroClass =
   | 'cavalry'
   | 'healer'
   | 'assassin'
-  | 'frost';
+  | 'frost'
+  | 'samurai'
+  | 'dancer'
+  | 'gunner';
 
 export type HeroPersonality =
   | 'guardian'
@@ -14,13 +17,16 @@ export type HeroPersonality =
   | 'charger'
   | 'medic'
   | 'assassin'
-  | 'commander';
+  | 'commander'
+  | 'duelist'
+  | 'tactician'
+  | 'artillery';
 
 export type SoldierType = 'shield' | 'spear' | 'sword' | 'cavalry' | 'archer';
 
 export type SquadLane = 'top' | 'mid' | 'bot';
 
-export type ControlPointType = 'banner' | 'watchtower' | 'supply' | 'stronghold';
+export type ControlPointType = 'banner' | 'watchtower' | 'supply' | 'stronghold' | 'forge';
 
 export type SquadOrderStance = 'assault' | 'hold' | 'flank' | 'volley';
 
@@ -104,6 +110,7 @@ export interface HeroTemplate {
   heroClass: HeroClass;
   portrait: string;
   sprite: string;
+  keyframeSheet?: string;
   recruitCost: number;
   baseHp: number;
   baseAtk: number;

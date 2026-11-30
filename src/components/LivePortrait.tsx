@@ -58,6 +58,21 @@ const HERO_DIALOGUES: Record<string, string[]> = {
     '「極北的風雪不會融化，但如果是領主大人的命令……我可以稍微收斂寒氣。」',
     '「膽敢阻擋在前的敵人，就由我親手將他們封進永恆冰晶吧。」',
   ],
+  samurai: [
+    '「刀鋒所指，櫻落無聲。領主大人，請在後方靜觀勝負吧。」',
+    '「千軍萬馬之中，吾亦能一刀兩斷！」',
+    '「只有在賞櫻與擦拭刀刃時，我才會稍微放下戒心……但你的話，隨時都可以靠近。」',
+  ],
+  dancer: [
+    '「聽見金鈴與戰鼓的節奏了嗎？這一支紅蓮戰舞，專為領主大人而獻♪」',
+    '「別被我的絲綢飄帶迷惑了喔——下一秒飛輪就會落在敵陣正中央。」',
+    '「大漠的星光雖美，卻不及領主大人眼中的光芒耀眼呢。」',
+  ],
+  gunner: [
+    '「風速、仰角、魔晶壓力全部校準完畢！皇家重砲隊，隨時可以轟平敵營。」',
+    '「再堅固的鐵盾，在三百磅重的魔導穿甲彈面前也跟紙糊的一樣。」',
+    '「作戰結束後，能請領主大人陪我喝一杯加了雙倍方糖的伯爵紅茶嗎？」',
+  ],
 };
 
 export const LivePortrait: React.FC<LivePortraitProps> = ({
@@ -93,6 +108,9 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
       const isPriest = heroId === 'priest';
       const isAssassin = heroId === 'assassin';
       const isFrost = heroId === 'frost';
+      const isSamurai = heroId === 'samurai';
+      const isDancer = heroId === 'dancer';
+      const isGunner = heroId === 'gunner';
 
       const colorPool = isMage
         ? ['#fb923c', '#fde047', '#f43f5e']
@@ -106,6 +124,12 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
         ? ['#c084fc', '#e879f9', '#7e22ce']
         : isFrost
         ? ['#67e8f9', '#e0f2fe', '#38bdf8']
+        : isSamurai
+        ? ['#fda4af', '#f43f5e', '#fecdd3']
+        : isDancer
+        ? ['#fbbf24', '#f97316', '#fde047']
+        : isGunner
+        ? ['#38bdf8', '#fbbf24', '#bae6fd']
         : ['#fda4af', '#fef08a', '#fb7185'];
 
       const color = burst
@@ -116,7 +140,7 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
         x: burst ? w * 0.5 + (Math.random() - 0.5) * 80 : Math.random() * w,
         y: burst
           ? h * 0.45 + (Math.random() - 0.5) * 70
-          : isMage || isPriest || isAssassin
+          : isMage || isPriest || isAssassin || isDancer || isGunner
           ? h + 6
           : isArcher
           ? Math.random() * h
@@ -125,10 +149,12 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
           ? (Math.random() - 0.5) * 95
           : isArcher
           ? 24 + Math.random() * 26
+          : isSamurai
+          ? -14 + Math.random() * 28
           : (Math.random() - 0.5) * 22,
         vy: burst
           ? -30 - Math.random() * 65
-          : isMage || isPriest || isAssassin
+          : isMage || isPriest || isAssassin || isDancer || isGunner
           ? -24 - Math.random() * 34
           : 20 + Math.random() * 28,
         size: burst ? 3.8 : 2.4 + Math.random() * 2.6,
@@ -180,13 +206,13 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
         ctx.rotate(p.rot);
         ctx.fillStyle = p.color;
 
-        if (heroId === 'valkyrie' || heroId === 'archer') {
+        if (heroId === 'valkyrie' || heroId === 'archer' || heroId === 'samurai') {
           // Petal / wind leaf shape
           ctx.beginPath();
-          ctx.ellipse(0, 0, p.size * 1.4, p.size * 0.72, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, p.size * 1.45, p.size * 0.72, 0, 0, Math.PI * 2);
           ctx.fill();
-        } else if (heroId === 'knight') {
-          // Diamond starlight feather mote
+        } else if (heroId === 'knight' || heroId === 'gunner') {
+          // Diamond starlight / brass glint mote
           ctx.beginPath();
           ctx.moveTo(0, -p.size * 1.5);
           ctx.lineTo(p.size * 0.9, 0);
