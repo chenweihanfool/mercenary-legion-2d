@@ -7,12 +7,14 @@ import {
   FastForward,
   Flag,
   LogOut,
+  Moon,
   Pause,
   Play,
   RotateCcw,
   Shield,
   Skull,
   Sparkles,
+  Sun,
   Swords,
   Trophy,
   Video,
@@ -21,7 +23,12 @@ import {
 } from 'lucide-react';
 import { BattleEngine } from '../engine/BattleEngine';
 import { BattleOrderId, EngineSnapshot } from '../engine/BattleTypes';
-import { CameraAngleMode, RenderBackendType, ThreeBattleRenderer } from '../engine/ThreeBattleRenderer';
+import {
+  CameraAngleMode,
+  RenderBackendType,
+  ThreeBattleRenderer,
+  VisualMoodMode,
+} from '../engine/ThreeBattleRenderer';
 import { BattleResult, PlayerState, Quest, SquadOrderStance, WaypointAction } from '../types/game';
 
 interface BattleViewProps {
@@ -69,6 +76,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [result, setResult] = useState<BattleResult | null>(null);
   const [renderBackend, setRenderBackend] = useState<RenderBackendType | 'Init'>('Init');
   const [cameraAngle, setCameraAngle] = useState<CameraAngleMode>('tactical');
+  const [visualMood, setVisualMood] = useState<VisualMoodMode>('diablo');
   const [fps, setFps] = useState<number>(60);
 
   useEffect(() => {
@@ -84,6 +92,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
     const threeRenderer = new ThreeBattleRenderer();
     threeRenderer.setCameraAngleMode(cameraAngle);
+    threeRenderer.setVisualMoodMode(visualMood);
     rendererRef.current = threeRenderer;
     engine.customScreenToWorld = (sx, sy) => threeRenderer.screenToWorld(sx, sy);
     let disposed = false;
@@ -283,6 +292,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
     rendererRef.current?.setCameraAngleMode(next);
   };
 
+  const toggleVisualMood = () => {
+    const next: VisualMoodMode = visualMood === 'diablo' ? 'classic' : 'diablo';
+    setVisualMood(next);
+    rendererRef.current?.setVisualMoodMode(next);
+  };
+
   const handleStartBattle = () => {
     const engine = engineRef.current;
     if (!engine) return;
@@ -345,7 +360,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 border: '1px solid rgba(52, 211, 153, 0.5)',
                 color: '#6ee7b7',
               }}
-              title="HD-2D 混合 3D 渲染與即時幀率"
+              title="暗黑破壞神風 HD-2D 後製與即時幀率"
             >
               ⚡ {renderBackend} • {fps} FPS
             </span>
@@ -424,6 +439,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
               </button>
             </>
           )}
+          <button
+            className={`btn ${visualMood === 'diablo' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={toggleVisualMood}
+            style={{ padding: '7px 11px', fontSize: 12 }}
+            title="切換畫面光影風格（暗黑寫實 / 經典明亮）"
+          >
+            {visualMood === 'diablo' ? <Moon size={14} /> : <Sun size={14} />}
+            {visualMood === 'diablo' ? '暗黑寫實' : '經典明亮'}
+          </button>
           <button
             className={`btn ${cameraAngle === 'cinematic' ? 'btn-primary' : 'btn-ghost'}`}
             onClick={toggleCameraAngle}

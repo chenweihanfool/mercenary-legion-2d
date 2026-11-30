@@ -125,7 +125,17 @@
   3. 於 [ThreeUnitSystem.ts](src/engine/ThreeUnitSystem.ts) 與 [ThreeBattleRenderer.ts](src/engine/ThreeBattleRenderer.ts) 實作 HD-2D 混合方案：全 10 位女英雄與敵方首領使用韓系 2.5D 厚塗原畫（含 4 態關鍵影格與雙層 3D 殘影），支援圓柱對齊鏡頭、雙面真實輪廓陰影投射、3D 火光／陽光受光與零斷腳切件。
 - **卡在哪**：無。
 - **下一步**：實戰試玩確認 HD-2D 女英雄與 PBR 士兵的視覺融合度。
-- **commit**：待推送 `v0.9.5`
+- **commit**：`65a3ebb`
+
+### [v0.10.0] 暗黑寫實光影管線（Post-Processing＋濕潤地形薄霧）＆ .glb 真 3D 骨骼熱插拔
+- **日期**：2026-11-30 21:40
+- **做了什麼**：
+  1. 升級 [ThreeBattleRenderer.ts](src/engine/ThreeBattleRenderer.ts) 與 [BattleView.tsx](src/components/BattleView.tsx)：建置 `EffectComposer` + `UnrealBloomPass` + `OutputPass` + 自研 `DiabloGradeShader`（冷陰影／暖高光分色、電影暗角、膠片微噪點），加入前線交鋒 (`clashLight`) 與奧義法術 (`fxLight`) 動態點光源，並提供頂部「暗黑寫實 / 經典明亮」即時切換。
+  2. 升級 [ThreePbrTextures.ts](src/engine/ThreePbrTextures.ts)、[ThreeTerrainBuilder.ts](src/engine/ThreeTerrainBuilder.ts) 與 [ThreeCampBuilder.ts](src/engine/ThreeCampBuilder.ts)：新增地面積水與濕土粗糙度貼圖 (`roughnessMap`)、16–24 層緩慢流動山谷薄霧 (`mistGroup`)、低調深色高對比暗黑 HDRI 與強化火盆／鍛爐點光源。
+  3. 新增 [ThreeGltfRegistry.ts](src/engine/ThreeGltfRegistry.ts)、[public/assets/models/manifest.json](public/assets/models/manifest.json) 與 [public/assets/models/README.md](public/assets/models/README.md)，並整合至 [ThreeUnitSystem.ts](src/engine/ThreeUnitSystem.ts)：支援免改程式碼熱插拔 `.glb` 骨骼 3D 模型（`GLTFLoader` + `SkeletonUtils` + 自動身高縮放與動作模糊配對），同時調高鋼甲反光與 HD-2D 立牌暗影自發光邊緣補償，確保 500v500 維持 GPU Instancing 高幀率。
+- **卡在哪**：無。
+- **下一步**：實戰試玩驗證暗黑模式與亮暗切換張力；可選以 Tripo3D／Mixamo 產出 1～2 位主力英雄 `.glb` 測試熱插拔管線，後續推進官爵分封與 SLG 大陸地圖。
+- **commit**：待推送 `v0.10.0`
 
 ---
 

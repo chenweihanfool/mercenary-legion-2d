@@ -129,7 +129,7 @@ export function buildCamp3D(cp: ControlPointState, terrainY: number): CampVisual
       addShadowMesh(group, new THREE.CylinderGeometry(4.5, 3, 9, 8), ironMat, bx, 6, 14, disposables);
       addShadowMesh(group, new THREE.ConeGeometry(3.5, 7, 6), emberMat, bx, 12.5, 14, disposables);
     }
-    glowLight = new THREE.PointLight(0xfb923c, 1.8, 120);
+    glowLight = new THREE.PointLight(0xfb923c, 4.2, 220, 1.5);
     glowLight.position.set(0, 18, 14);
     group.add(glowLight);
 
@@ -175,7 +175,7 @@ export function buildCamp3D(cp: ControlPointState, terrainY: number): CampVisual
     addShadowMesh(group, new THREE.CylinderGeometry(4.5, 4.5, 11, 10), woodMat, 26, 5.5, 12, disposables);
     addShadowMesh(group, new THREE.CylinderGeometry(4.5, 4.5, 11, 10), woodMat, 18, 5.5, 19, disposables);
 
-    glowLight = new THREE.PointLight(0x4ade80, 1.4, 110);
+    glowLight = new THREE.PointLight(0x4ade80, 3.4, 190, 1.5);
     glowLight.position.set(0, 18, 12);
     group.add(glowLight);
 
@@ -220,7 +220,7 @@ export function buildCamp3D(cp: ControlPointState, terrainY: number): CampVisual
     addShadowMesh(group, new THREE.BoxGeometry(10, 6, 6), ironMat, 12, 4, 12, disposables);
     addShadowMesh(group, new THREE.CylinderGeometry(4.5, 4.5, 11, 10), woodMat, 26, 5.5, 12, disposables);
 
-    glowLight = new THREE.PointLight(0xf97316, 2.2, 130);
+    glowLight = new THREE.PointLight(0xf97316, 4.8, 240, 1.5);
     glowLight.position.set(-14, 14, 14);
     group.add(glowLight);
 
@@ -326,7 +326,8 @@ export function updateCampVisual3D(vis: CampVisual3D, cp: ControlPointState, ela
 
   // Flickering fire / lantern light
   if (vis.glowLight) {
-    vis.glowLight.intensity = 1.6 + Math.sin(elapsedSec * 10 + cp.y * 0.05) * 0.35;
+    const base = cp.type === 'forge' ? 4.6 : cp.type === 'banner' ? 4.0 : 3.2;
+    vis.glowLight.intensity = base + Math.sin(elapsedSec * 10 + cp.y * 0.05) * 0.75;
   }
 
   // Capture progress ring

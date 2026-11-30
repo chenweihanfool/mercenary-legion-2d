@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BattleUnit } from './BattleTypes';
+import { GltfAnimState, GltfModelInstance, ThreeGltfRegistry } from './ThreeGltfRegistry';
 import { getPbrTextures } from './ThreePbrTextures';
 
 const MAX_SOLDIERS = 1200;
@@ -76,6 +77,8 @@ export class ThreeUnitSystem {
   private horseLegPool: THREE.InstancedMesh;
 
   private heroBillboards = new Map<string, HeroBillboard3D>();
+  private gltfRegistry = new ThreeGltfRegistry();
+  private gltfInstances = new Map<string, GltfModelInstance>();
   private texLoader = new THREE.TextureLoader();
   private spriteTexCache = new Map<string, { tex: THREE.Texture; ready: boolean }>();
   private keyframeTexCache = new Map<string, KeyframeTexSet>();
@@ -89,6 +92,7 @@ export class ThreeUnitSystem {
   private flashCol = new THREE.Color(0xffcccc);
 
   constructor() {
+    this.gltfRegistry.init();
     const pbr = getPbrTextures();
 
     const armorMat = (roughness: number, metalness: number, envMapIntensity: number) =>
@@ -151,8 +155,8 @@ export class ThreeUnitSystem {
     this.standeeGeo = new THREE.PlaneGeometry(1, 1);
     this.standeeGeo.translate(0, 0.46, 0);
 
-    const mTorso = armorMat(0.42, 0.56, 1.35);
-    const mHead = armorMat(0.28, 0.75, 1.55);
+    const mTorso = armorMat(0.38, 0.68, 1.6);
+    const mHead = armorMat(0.24, 0.84, 1.8);
     const mCrest = clothMat();
     const mLeg = clothMat();
     const mCape = clothMat();
@@ -160,13 +164,13 @@ export class ThreeUnitSystem {
       color: 0xffffff,
       map: pbr.shield.map,
       bumpMap: pbr.shield.bumpMap,
-      bumpScale: 1.35,
-      roughness: 0.34,
-      metalness: 0.64,
-      envMapIntensity: 1.45,
+      bumpScale: 1.45,
+      roughness: 0.28,
+      metalness: 0.74,
+      envMapIntensity: 1.7,
     });
-    const mSpear = armorMat(0.22, 0.85, 1.6);
-    const mSword = armorMat(0.2, 0.88, 1.65);
+    const mSpear = armorMat(0.18, 0.9, 1.85);
+    const mSword = armorMat(0.16, 0.92, 1.9);
     const mBow = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: pbr.wood.map,
@@ -301,6 +305,9 @@ export class ThreeUnitSystem {
 
     const standeeMat = new THREE.MeshStandardMaterial({
       map: initialTex,
+      emissiveMap: initialTex,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.24,
       alphaTest: 0.42,
       transparent: false,
       side: THREE.DoubleSide,
@@ -395,7 +402,8 @@ export class ThreeUnitSystem {
     elapsedSec: number,
     heightFn: (x: number, z: number) => number,
     largeBattle: boolean,
-    cameraPos: THREE.Vector3
+    cameraPos: THREE.Vector3,
+    dt = 0.016
   ) {
     let tIdx = 0;
     let lIdx = 0;
@@ -408,6 +416,7 @@ export class ThreeUnitSystem {
 
     const unitScale = largeBattle ? 0.74 : 0.96;
     const activeHeroIds = new Set<string>();
+    const activeGltfIds = new Set<string>();
 
     for (let i = 0; i < units.length; i++) {
       const u = units[i];
@@ -422,6 +431,46 @@ export class ThreeUnitSystem {
       const isWindup = isAttacking && u.attackAnim > 0.2;
       const isStrike = isAttacking && u.attackAnim <= 0.2;
       const yaw = -u.facingAngle;
+
+      // Drop-in .glb skeletal model override when declared in /assets/models/manifest.json
+      const slotKey =
+        u.isBoss
+          ? 'enemy_boss'
+          : u.isHero && u.heroId
+          ? `hero_${u.heroId}`
+          : !largeBattle && u.soldierType
+          ? u.team === 'ally'
+            ? `soldier_${u.soldierType}`
+            : `enemy_${u.soldierType}`
+          : '';
+      if (slotKey && this.gltfRegistry.hasModel(slotKey)) {
+        activeGltfIds.add(u.uid);
+        let inst = this.gltfInstances.get(u.uid);
+        if (!inst) {
+          inst = this.gltfRegistry.instantiate(slotKey) ?? undefined;
+          if (inst) {
+            this.group.add(inst.root);
+            this.gltfInstances.set(u.uid, inst);
+          }
+        }
+        if (inst) {
+          inst.root.visible = true;
+          inst.root.position.set(u.x, groundY + u.z, u.y);
+          inst.root.rotation.set(0, yaw, 0);
+          const animState: GltfAnimState = isDying
+            ? 'death'
+            : u.skillAnimTimer > 0
+            ? 'skill'
+            : isAttacking
+            ? 'attack'
+            : isWalking
+            ? 'walk'
+            : 'idle';
+          inst.play(animState);
+          inst.update(dt);
+          continue;
+        }
+      }
 
       if (u.isHero || u.isBoss) {
         activeHeroIds.add(u.uid);
@@ -531,6 +580,7 @@ export class ThreeUnitSystem {
 
         if (hb.standeeMat.map !== activeTex) {
           hb.standeeMat.map = activeTex;
+          hb.standeeMat.emissiveMap = activeTex;
           hb.standeeMat.needsUpdate = true;
         }
         hb.standee.position.set(lungeX, bounceY, 0);
@@ -539,10 +589,10 @@ export class ThreeUnitSystem {
 
         if (u.hitFlash > 0) {
           hb.standeeMat.emissive.setHex(0xff6666);
-          hb.standeeMat.emissiveIntensity = 0.85;
+          hb.standeeMat.emissiveIntensity = 0.95;
         } else {
-          hb.standeeMat.emissive.setHex(0x000000);
-          hb.standeeMat.emissiveIntensity = 0;
+          hb.standeeMat.emissive.setHex(0xffffff);
+          hb.standeeMat.emissiveIntensity = 0.24;
         }
 
         const auraScale = 1 + Math.sin(elapsedSec * 4.5 + i) * 0.09;
@@ -732,10 +782,17 @@ export class ThreeUnitSystem {
         hb.root.visible = false;
       }
     }
+    for (const [uid, inst] of this.gltfInstances) {
+      if (!activeGltfIds.has(uid)) {
+        inst.root.visible = false;
+      }
+    }
   }
 
   dispose() {
     for (const d of this.disposables) d.dispose();
+    for (const inst of this.gltfInstances.values()) inst.dispose();
+    this.gltfInstances.clear();
     this.heroBillboards.clear();
     this.spriteTexCache.clear();
     this.keyframeTexCache.clear();

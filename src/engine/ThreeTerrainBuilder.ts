@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ControlPointState } from './BattleTypes';
 import { buildBattlefieldTerrainCanvas } from './TerrainArtRenderer';
-import { getPbrTextures } from './ThreePbrTextures';
+import { buildTerrainRoughnessTexture, getPbrTextures } from './ThreePbrTextures';
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -112,6 +112,8 @@ function buildBumpTexture(): THREE.CanvasTexture {
 export interface ThreeTerrainResult {
   group: THREE.Group;
   waterMesh: THREE.Mesh | null;
+  terrainMat: THREE.MeshStandardMaterial;
+  mistGroup: THREE.Group;
   dispose: () => void;
 }
 
@@ -153,13 +155,16 @@ export function buildThreeTerrain(
   albedoTex.anisotropy = 8;
 
   const bumpTex = buildBumpTexture();
+  const roughnessTex = buildTerrainRoughnessTexture();
 
   const terrainMat = new THREE.MeshStandardMaterial({
+    color: 0xb8bcc4,
     map: albedoTex,
     bumpMap: bumpTex,
-    bumpScale: 1.5,
-    roughness: 0.9,
-    metalness: 0.04,
+    bumpScale: 1.75,
+    roughnessMap: roughnessTex,
+    roughness: 1.0,
+    metalness: 0.14,
   });
 
   const terrainMesh = new THREE.Mesh(planeGeo, terrainMat);
@@ -167,7 +172,7 @@ export function buildThreeTerrain(
   terrainMesh.position.set(worldWidth * 0.5, 0, worldHeight * 0.5);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
-  disposables.push(planeGeo, albedoTex, bumpTex, terrainMat);
+  disposables.push(planeGeo, albedoTex, bumpTex, roughnessTex, terrainMat);
 
   // 2. 3D River / Canal / Magma Fissure Ribbon
   const waterGeo = new THREE.PlaneGeometry(76, worldHeight, 6, 48);
@@ -413,9 +418,51 @@ export function buildThreeTerrain(
     disposables.push(rockGeo, rockMat);
   }
 
+  // 5. Drifting Low-Lying Valley Mist Layer (Diablo gothic ground fog wisps)
+  const mistGroup = new THREE.Group();
+  const mistCanvas = document.createElement('canvas');
+  mistCanvas.width = 128;
+  mistCanvas.height = 128;
+  const mctx = mistCanvas.getContext('2d')!;
+  const mgrad = mctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  mgrad.addColorStop(0, 'rgba(203, 213, 225, 0.34)');
+  mgrad.addColorStop(0.5, 'rgba(148, 163, 184, 0.14)');
+  mgrad.addColorStop(1, 'rgba(148, 163, 184, 0)');
+  mctx.fillStyle = mgrad;
+  mctx.fillRect(0, 0, 128, 128);
+  const mistTex = new THREE.CanvasTexture(mistCanvas);
+  const mistGeo = new THREE.PlaneGeometry(360, 220);
+  mistGeo.rotateX(-Math.PI / 2);
+  const mistMat = new THREE.MeshBasicMaterial({
+    color: theme === 'volcano' ? 0xfb923c : theme === 'ruins' ? 0xbae6fd : 0xcbd5e1,
+    map: mistTex,
+    transparent: true,
+    opacity: theme === 'volcano' ? 0.16 : 0.22,
+    depthWrite: false,
+  });
+  disposables.push(mistTex, mistGeo, mistMat);
+
+  const mistCount = worldWidth > 2000 ? 24 : 16;
+  for (let i = 0; i < mistCount; i++) {
+    const mx = 140 + rng() * (worldWidth - 280);
+    const mz = 110 + rng() * (worldHeight - 220);
+    const my = getTerrainHeight(mx, mz, worldWidth, worldHeight, theme, seed) + 10 + rng() * 14;
+    const m = new THREE.Mesh(mistGeo, mistMat);
+    m.position.set(mx, my, mz);
+    m.rotation.y = rng() * Math.PI * 2;
+    m.scale.set(0.8 + rng() * 0.7, 1, 0.8 + rng() * 0.7);
+    m.userData.baseX = mx;
+    m.userData.speed = 12 + rng() * 16;
+    m.userData.phase = rng() * Math.PI * 2;
+    mistGroup.add(m);
+  }
+  group.add(mistGroup);
+
   return {
     group,
     waterMesh,
+    terrainMat,
+    mistGroup,
     dispose: () => {
       for (const d of disposables) d.dispose();
     },

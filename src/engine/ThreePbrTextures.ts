@@ -302,9 +302,40 @@ export function getPbrTextures(): PbrTextureSuite {
   return cachedSuite;
 }
 
+export function buildTerrainRoughnessTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  // High base roughness (dry soil/grass = ~232) with damp mud slicks & puddles (low ~55)
+  ctx.fillStyle = 'rgb(232,232,232)';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 18; i++) {
+    const x = (i * 83 + 29) % 256;
+    const y = (i * 137 + 41) % 256;
+    const r = 18 + (i % 5) * 10;
+    const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
+    grad.addColorStop(0, 'rgba(48, 48, 48, 0.92)');
+    grad.addColorStop(0.55, 'rgba(115, 115, 115, 0.65)');
+    grad.addColorStop(1, 'rgba(232, 232, 232, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(9, 6);
+  return tex;
+}
+
 export function buildArenaEnvMap(
   renderer: THREE.WebGLRenderer,
-  theme: 'plains' | 'ruins' | 'volcano'
+  theme: 'plains' | 'ruins' | 'volcano',
+  darkMode = true
 ): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -312,7 +343,24 @@ export function buildArenaEnvMap(
   const ctx = canvas.getContext('2d')!;
 
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  if (theme === 'plains') {
+  if (darkMode) {
+    if (theme === 'plains') {
+      grad.addColorStop(0, '#070b14');
+      grad.addColorStop(0.45, '#1e293b');
+      grad.addColorStop(0.55, '#1f291c');
+      grad.addColorStop(1, '#090d0a');
+    } else if (theme === 'ruins') {
+      grad.addColorStop(0, '#030712');
+      grad.addColorStop(0.45, '#1e293b');
+      grad.addColorStop(0.55, '#0f172a');
+      grad.addColorStop(1, '#020617');
+    } else {
+      grad.addColorStop(0, '#120505');
+      grad.addColorStop(0.45, '#7c2d12');
+      grad.addColorStop(0.55, '#290f09');
+      grad.addColorStop(1, '#090504');
+    }
+  } else if (theme === 'plains') {
     grad.addColorStop(0, '#38bdf8');
     grad.addColorStop(0.45, '#bae6fd');
     grad.addColorStop(0.55, '#6b8e4e');
@@ -331,12 +379,15 @@ export function buildArenaEnvMap(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Bright sun hotspot for crisp metallic specular glints on steel armor
+  // Sharp bright specular hotspot so steel armor & blades glint starkly even in low light
   const sunX = 340;
-  const sunY = 64;
-  const sunGrad = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 80);
-  sunGrad.addColorStop(0, 'rgba(255, 253, 240, 1)');
-  sunGrad.addColorStop(0.25, 'rgba(254, 240, 138, 0.75)');
+  const sunY = darkMode ? 52 : 64;
+  const sunGrad = ctx.createRadialGradient(sunX, sunY, 3, sunX, sunY, darkMode ? 65 : 80);
+  sunGrad.addColorStop(0, 'rgba(255, 252, 240, 1)');
+  sunGrad.addColorStop(
+    0.25,
+    darkMode ? 'rgba(253, 186, 116, 0.72)' : 'rgba(254, 240, 138, 0.75)'
+  );
   sunGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
   ctx.fillStyle = sunGrad;
   ctx.fillRect(0, 0, 512, 256);

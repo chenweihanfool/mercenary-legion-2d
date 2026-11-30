@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.9.5';
+export const APP_VERSION = 'v0.10.0';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.10.0',
+    date: '2026-11-30',
+    title: '暗黑寫實光影管線（HDR Bloom＋暗角冷暖調色＋濕潤地形山谷薄霧）＆ .glb 真 3D 骨骼熱插拔',
+    highlights: [
+      '實作暗黑破壞神風格低調高對比後製渲染管線（EffectComposer＋UnrealBloomPass 武器火光輝光＋自研 DiabloGradeShader 冷陰影暖高光分色／暗角／膠片微噪點），搭配即時「暗黑寫實 / 經典明亮」切換按鈕，隨時對比氛圍或保有清晰戰場辨識度。',
+      '地形升級濕潤反光粗糙度貼圖（mud puddles）＋緩慢飄動山谷薄霧＋營寨火盆／鍛爐高張力動態火光，並新增前線交鋒與奧義法術動態點光源照亮周邊百位鋼甲士兵。',
+      '內建隨插即用 `.glb` 骨骼 3D 模型熱插拔註冊器（ThreeGltfRegistry＋SkeletonUtils），只需把 Tripo3D／Meshy／Mixamo 產出的 `.glb` 放入 `public/assets/models/` 並登記於 `manifest.json`，系統即自動覆寫對應女英雄或士兵為真 3D 骨骼動畫模型（預設維持零 404 與 HD-2D 高質感回退）。',
+    ],
+  },
   {
     version: 'v0.9.5',
     date: '2026-11-30',
