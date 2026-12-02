@@ -1,23 +1,50 @@
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 export type GltfAnimState = 'idle' | 'walk' | 'attack' | 'skill' | 'death';
 
+export interface AttachmentSpec {
+  url: string;
+  bone: string;
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+  scale?: number;
+}
+
 interface ManifestEntry {
   url: string;
   runUrl?: string;
+  animPack?: string;
+  animUrls?: string[];
+  attachments?: AttachmentSpec[];
   height?: number;
   rotationOffsetY?: number;
 }
 
 interface ManifestFile {
+  animPacks?: Record<string, string>;
   models?: Record<string, ManifestEntry>;
+}
+
+const toRelativeUrl = (url: string): string => url.replace(/^\/+/, '');
+
+interface ResolvedAttachment {
+  spec: AttachmentSpec;
+  scene: THREE.Object3D;
+}
+
+interface AnimPackSource {
+  scene: THREE.Object3D;
+  clips: THREE.AnimationClip[];
 }
 
 interface CachedGltfAsset {
   scene: THREE.Object3D;
   clips: Record<GltfAnimState, THREE.AnimationClip | null>;
+  attachments: ResolvedAttachment[];
   hasNativeIdle: boolean;
   hasNativeAttack: boolean;
   hasNativeSkill: boolean;
@@ -36,6 +63,7 @@ export interface GltfModelInstance {
   hasNativeDeath: boolean;
   auraRing?: THREE.Mesh;
   play: (state: GltfAnimState) => void;
+  setHitFlash: (active: boolean) => void;
   update: (dt: number) => void;
   dispose: () => void;
 }
@@ -44,22 +72,184 @@ function matchClip(clips: THREE.AnimationClip[], pattern: RegExp): THREE.Animati
   return clips.find((c) => pattern.test(c.name.toLowerCase())) ?? null;
 }
 
+function tuneAttachmentMaterial(mat: THREE.Material) {
+  if ('envMapIntensity' in mat) {
+    const stdMat = mat as THREE.MeshStandardMaterial;
+    const minEnv = (stdMat.metalness ?? 0) >= 0.5 ? 1.85 : 0.95;
+    stdMat.envMapIntensity = Math.max(stdMat.envMapIntensity ?? minEnv, minEnv);
+  }
+}
+
+function indexNodesBySanitizedName(root: THREE.Object3D): Map<string, THREE.Object3D> {
+  const map = new Map<string, THREE.Object3D>();
+  root.traverse((obj) => {
+    if (obj.name) {
+      map.set(THREE.PropertyBinding.sanitizeNodeName(obj.name), obj);
+    }
+  });
+  return map;
+}
+
+/**
+ * Retarget a shared animPack clip from its source skeleton rest pose onto a target hero skeleton,
+ * preserving child bone proportions (drops .scale & non-Hips .position tracks).
+ */
+function retargetClip(
+  clip: THREE.AnimationClip,
+  srcRoot: THREE.Object3D,
+  dstRoot: THREE.Object3D,
+): THREE.AnimationClip {
+  srcRoot.updateMatrixWorld(true);
+  dstRoot.updateMatrixWorld(true);
+
+  const srcNodes = indexNodesBySanitizedName(srcRoot);
+  const dstNodes = indexNodesBySanitizedName(dstRoot);
+  const newTracks: THREE.KeyframeTrack[] = [];
+
+  const srcWorldQ = new THREE.Quaternion();
+  const srcParentWorldQ = new THREE.Quaternion();
+  const dstWorldQ = new THREE.Quaternion();
+  const dstParentWorldQ = new THREE.Quaternion();
+  const qPre = new THREE.Quaternion();
+  const qPost = new THREE.Quaternion();
+  const qSrc = new THREE.Quaternion();
+  const qDst = new THREE.Quaternion();
+  const prevQ = new THREE.Quaternion();
+
+  const srcHipWorldPos = new THREE.Vector3();
+  const dstHipWorldPos = new THREE.Vector3();
+  const srcParentWorldScale = new THREE.Vector3(1, 1, 1);
+  const dstParentWorldScale = new THREE.Vector3(1, 1, 1);
+  const invDstParentWorldQ = new THREE.Quaternion();
+  const deltaVec = new THREE.Vector3();
+
+  for (const track of clip.tracks) {
+    const parsed = THREE.PropertyBinding.parseTrackName(track.name);
+    const prop = parsed.propertyName;
+    const nodeName = THREE.PropertyBinding.sanitizeNodeName(parsed.nodeName);
+
+    if (prop === 'scale') continue;
+    if (prop === 'position' && nodeName !== 'Hips') continue;
+
+    const srcNode = srcNodes.get(nodeName);
+    const dstNode = dstNodes.get(nodeName);
+    if (!srcNode || !dstNode) {
+      newTracks.push(track.clone());
+      continue;
+    }
+
+    if (prop === 'quaternion' && track instanceof THREE.QuaternionKeyframeTrack) {
+      srcNode.getWorldQuaternion(srcWorldQ);
+      if (srcNode.parent) srcNode.parent.getWorldQuaternion(srcParentWorldQ);
+      else srcParentWorldQ.identity();
+
+      dstNode.getWorldQuaternion(dstWorldQ);
+      if (dstNode.parent) dstNode.parent.getWorldQuaternion(dstParentWorldQ);
+      else dstParentWorldQ.identity();
+
+      qPre.copy(dstParentWorldQ).invert().multiply(srcParentWorldQ);
+      qPost.copy(srcWorldQ).invert().multiply(dstWorldQ);
+
+      const values = track.values;
+      const outValues = new Float32Array(values.length);
+      for (let i = 0; i < values.length; i += 4) {
+        qSrc.set(values[i], values[i + 1], values[i + 2], values[i + 3]);
+        qDst.copy(qPre).multiply(qSrc).multiply(qPost).normalize();
+        if (i > 0 && qDst.dot(prevQ) < 0) {
+          qDst.set(-qDst.x, -qDst.y, -qDst.z, -qDst.w);
+        }
+        prevQ.copy(qDst);
+        outValues[i] = qDst.x;
+        outValues[i + 1] = qDst.y;
+        outValues[i + 2] = qDst.z;
+        outValues[i + 3] = qDst.w;
+      }
+      newTracks.push(new THREE.QuaternionKeyframeTrack(track.name, track.times.slice(), outValues));
+      continue;
+    }
+
+    if (prop === 'position' && nodeName === 'Hips' && track instanceof THREE.VectorKeyframeTrack) {
+      srcNode.getWorldPosition(srcHipWorldPos);
+      dstNode.getWorldPosition(dstHipWorldPos);
+      const hipRatio =
+        srcHipWorldPos.y > 0.05 && dstHipWorldPos.y > 0.05
+          ? dstHipWorldPos.y / srcHipWorldPos.y
+          : 1.0;
+
+      if (srcNode.parent) {
+        srcNode.parent.getWorldQuaternion(srcParentWorldQ);
+        srcNode.parent.getWorldScale(srcParentWorldScale);
+      } else {
+        srcParentWorldQ.identity();
+        srcParentWorldScale.set(1, 1, 1);
+      }
+
+      if (dstNode.parent) {
+        dstNode.parent.getWorldQuaternion(dstParentWorldQ);
+        dstNode.parent.getWorldScale(dstParentWorldScale);
+      } else {
+        dstParentWorldQ.identity();
+        dstParentWorldScale.set(1, 1, 1);
+      }
+      invDstParentWorldQ.copy(dstParentWorldQ).invert();
+
+      const values = track.values;
+      const outValues = new Float32Array(values.length);
+      for (let i = 0; i < values.length; i += 3) {
+        deltaVec
+          .set(
+            values[i] - srcNode.position.x,
+            values[i + 1] - srcNode.position.y,
+            values[i + 2] - srcNode.position.z,
+          )
+          .multiply(srcParentWorldScale)
+          .applyQuaternion(srcParentWorldQ)
+          .multiplyScalar(hipRatio)
+          .applyQuaternion(invDstParentWorldQ);
+
+        outValues[i] =
+          dstNode.position.x + (Math.abs(dstParentWorldScale.x) > 1e-6 ? deltaVec.x / dstParentWorldScale.x : deltaVec.x);
+        outValues[i + 1] =
+          dstNode.position.y + (Math.abs(dstParentWorldScale.y) > 1e-6 ? deltaVec.y / dstParentWorldScale.y : deltaVec.y);
+        outValues[i + 2] =
+          dstNode.position.z + (Math.abs(dstParentWorldScale.z) > 1e-6 ? deltaVec.z / dstParentWorldScale.z : deltaVec.z);
+      }
+      newTracks.push(new THREE.VectorKeyframeTrack(track.name, track.times.slice(), outValues));
+      continue;
+    }
+
+    newTracks.push(track.clone());
+  }
+
+  return new THREE.AnimationClip(clip.name, clip.duration, newTracks, clip.blendMode);
+}
+
 export class ThreeGltfRegistry {
   private loader = new GLTFLoader();
+  private dracoLoader = new DRACOLoader();
   private assets = new Map<string, CachedGltfAsset>();
+  private animPackCache = new Map<string, Promise<AnimPackSource | null>>();
+  private attachmentCache = new Map<string, Promise<THREE.Object3D | null>>();
   private loadingStarted = false;
+
+  constructor() {
+    this.dracoLoader.setDecoderPath('draco/');
+    this.loader.setDRACOLoader(this.dracoLoader);
+    this.loader.setMeshoptDecoder(MeshoptDecoder);
+  }
 
   init() {
     if (this.loadingStarted) return;
     this.loadingStarted = true;
 
-    fetch('/assets/models/manifest.json')
+    fetch('assets/models/manifest.json')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: ManifestFile | null) => {
         if (!data?.models) return;
+        const animPacks = data.animPacks ?? {};
         for (const [slotKey, entry] of Object.entries(data.models)) {
           if (!entry?.url) continue;
-          this.loadSlot(slotKey, entry);
+          this.loadSlot(slotKey, entry, animPacks);
         }
       })
       .catch(() => {
@@ -67,13 +257,67 @@ export class ThreeGltfRegistry {
       });
   }
 
-  private loadSlot(slotKey: string, entry: ManifestEntry) {
+  private loadAnimPack(url: string): Promise<AnimPackSource | null> {
+    const normalizedUrl = toRelativeUrl(url);
+    const cached = this.animPackCache.get(normalizedUrl);
+    if (cached) return cached;
+
+    const promise = this.loader
+      .loadAsync(normalizedUrl)
+      .then((gltf) => ({ scene: gltf.scene, clips: gltf.animations || [] }))
+      .catch(() => null);
+    this.animPackCache.set(normalizedUrl, promise);
+    return promise;
+  }
+
+  private loadAttachmentScene(url: string): Promise<THREE.Object3D | null> {
+    const normalizedUrl = toRelativeUrl(url);
+    const cached = this.attachmentCache.get(normalizedUrl);
+    if (cached) return cached;
+
+    const promise = this.loader
+      .loadAsync(normalizedUrl)
+      .then((gltf) => {
+        gltf.scene.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const mesh = obj as THREE.Mesh;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const m of mats) {
+              if (m) tuneAttachmentMaterial(m);
+            }
+          }
+        });
+        return gltf.scene;
+      })
+      .catch(() => null);
+    this.attachmentCache.set(normalizedUrl, promise);
+    return promise;
+  }
+
+  private loadSlot(slotKey: string, entry: ManifestEntry, animPacks: Record<string, string>) {
+    const extraAnimUrls: string[] = [];
+    if (entry.animPack && animPacks[entry.animPack]) {
+      extraAnimUrls.push(animPacks[entry.animPack]);
+    }
+    if (entry.animUrls) {
+      for (const u of entry.animUrls) {
+        if (u && !extraAnimUrls.includes(u)) extraAnimUrls.push(u);
+      }
+    }
+
+    const attachmentSpecs = entry.attachments ?? [];
+
     Promise.all([
-      this.loader.loadAsync(entry.url),
-      entry.runUrl ? this.loader.loadAsync(entry.runUrl).catch(() => null) : Promise.resolve(null),
+      this.loader.loadAsync(toRelativeUrl(entry.url)),
+      entry.runUrl ? this.loader.loadAsync(toRelativeUrl(entry.runUrl)).catch(() => null) : Promise.resolve(null),
+      Promise.all(extraAnimUrls.map((u) => this.loadAnimPack(u))),
+      Promise.all(attachmentSpecs.map((spec) => this.loadAttachmentScene(spec.url))),
     ])
-      .then(([gltf, runGltf]) => {
+      .then(([gltf, runGltf, extraPacks, attachmentScenes]) => {
         const root = gltf.scene;
+        root.updateMatrixWorld(true);
         root.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
             const mesh = obj as THREE.Mesh;
@@ -96,23 +340,48 @@ export class ThreeGltfRegistry {
         const scale = size.y > 0.001 ? targetHeight / size.y : 1;
         const yOffset = -box.min.y * scale;
 
-        const clips = gltf.animations || [];
-        const rawWalk = matchClip(clips, /walk|run|jog|march|gallop/) ?? clips[0] ?? null;
-        const rawIdle = matchClip(clips, /idle|stand|breath/);
-        const rawAttack = matchClip(clips, /attack|slash|thrust|shoot|swing|strike/);
-        const rawSkill = matchClip(clips, /skill|cast|ult|jump|special/);
-        const rawDeath = matchClip(clips, /death|die|fall/);
-        const runClip = runGltf?.animations?.[0] ?? null;
+        // Retarget shared animPack clips from source skeleton rest pose onto target hero skeleton
+        const retargetedExtraClips: THREE.AnimationClip[] = [];
+        for (const pack of extraPacks) {
+          if (!pack) continue;
+          for (const clip of pack.clips) {
+            retargetedExtraClips.push(retargetClip(clip, pack.scene, root));
+          }
+        }
 
-        const idle = rawIdle ?? rawWalk;
-        const walk = runClip ?? rawWalk ?? rawIdle;
+        // Prioritize explicit animPack/animUrls clips ahead of base unarmed clips
+        const allClips: THREE.AnimationClip[] = [
+          ...retargetedExtraClips,
+          ...(gltf.animations || []),
+          ...(runGltf?.animations || []),
+        ];
+
+        const rawIdle = matchClip(allClips, /idle|stand|breath/);
+        const rawWalk = matchClip(allClips, /walk|march/);
+        const rawRun = matchClip(allClips, /run|sprint|jog|gallop/) ?? runGltf?.animations?.[0] ?? null;
+        const rawAttack = matchClip(allClips, /attack|slash|thrust|shoot|swing|strike/);
+        const rawSkill = matchClip(allClips, /skill|cast|ult|jump|special/);
+        const rawDeath = matchClip(allClips, /death|die|fall/);
+
+        const moveFallback = rawWalk ?? rawRun ?? allClips[0] ?? null;
+        const idle = rawIdle ?? rawWalk ?? moveFallback;
+        const walk = rawRun ?? rawWalk ?? moveFallback ?? rawIdle;
         const attack = rawAttack ?? walk;
         const skill = rawSkill ?? attack;
         const death = rawDeath;
 
+        const attachments: ResolvedAttachment[] = [];
+        for (let i = 0; i < attachmentSpecs.length; i++) {
+          const scene = attachmentScenes[i];
+          if (scene) {
+            attachments.push({ spec: attachmentSpecs[i], scene });
+          }
+        }
+
         this.assets.set(slotKey, {
           scene: root,
           clips: { idle, walk, attack, skill, death },
+          attachments,
           hasNativeIdle: rawIdle !== null,
           hasNativeAttack: rawAttack !== null,
           hasNativeSkill: rawSkill !== null,
@@ -143,6 +412,82 @@ export class ThreeGltfRegistry {
     cloned.scale.setScalar(asset.scale);
     cloned.position.y = asset.yOffset;
     cloned.rotation.y = asset.rotationOffsetY;
+    cloned.updateMatrixWorld(true);
+
+    // Clone materials per instance so hitFlash never leaks across units while keeping textures shared
+    const clonedMaterials: THREE.Material[] = [];
+    const emissiveMats: THREE.MeshStandardMaterial[] = [];
+    cloned.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        if (Array.isArray(mesh.material)) {
+          const nextMats = mesh.material.map((m) => m.clone());
+          mesh.material = nextMats;
+          for (const nm of nextMats) {
+            clonedMaterials.push(nm);
+            if ((nm as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+              emissiveMats.push(nm as THREE.MeshStandardMaterial);
+            }
+          }
+        } else if (mesh.material) {
+          const nextMat = mesh.material.clone();
+          mesh.material = nextMat;
+          clonedMaterials.push(nextMat);
+          if ((nextMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            emissiveMats.push(nextMat as THREE.MeshStandardMaterial);
+          }
+        }
+      }
+    });
+
+    // Attach weapons/shields to target bones with meter-scale compensation
+    if (asset.attachments.length > 0) {
+      const tmpScale = new THREE.Vector3();
+      for (const { spec, scene } of asset.attachments) {
+        const bone = cloned.getObjectByName(spec.bone);
+        if (!bone) continue;
+        bone.getWorldScale(tmpScale);
+        const meterScale = tmpScale.x > 1e-5 ? asset.scale / tmpScale.x : 1;
+
+        const socket = new THREE.Group();
+        socket.scale.setScalar(meterScale);
+
+        const weaponClone = scene.clone(true);
+        weaponClone.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const mesh = obj as THREE.Mesh;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            if (Array.isArray(mesh.material)) {
+              const nextMats = mesh.material.map((m) => m.clone());
+              mesh.material = nextMats;
+              for (const nm of nextMats) {
+                clonedMaterials.push(nm);
+                tuneAttachmentMaterial(nm);
+              }
+            } else if (mesh.material) {
+              const nextMat = mesh.material.clone();
+              mesh.material = nextMat;
+              clonedMaterials.push(nextMat);
+              tuneAttachmentMaterial(nextMat);
+            }
+          }
+        });
+
+        if (spec.position) {
+          weaponClone.position.set(spec.position[0], spec.position[1], spec.position[2]);
+        }
+        if (spec.rotation) {
+          weaponClone.rotation.set(spec.rotation[0], spec.rotation[1], spec.rotation[2]);
+        }
+        if (spec.scale !== undefined) {
+          weaponClone.scale.setScalar(spec.scale);
+        }
+
+        socket.add(weaponClone);
+        bone.add(socket);
+      }
+    }
 
     const root = new THREE.Group();
     root.add(cloned);
@@ -177,10 +522,21 @@ export class ThreeGltfRegistry {
       } else {
         nextAct.timeScale = 1.0;
       }
+      const fadeSec = next === 'attack' || next === 'skill' || next === 'death' ? 0.07 : 0.14;
       if (prevAct && prevAct !== nextAct) {
-        prevAct.fadeOut(0.14);
+        prevAct.fadeOut(fadeSec);
       }
-      nextAct.reset().fadeIn(0.14).play();
+      nextAct.reset().fadeIn(fadeSec).play();
+    };
+
+    let lastHitFlash = false;
+    const setHitFlash = (active: boolean) => {
+      if (active === lastHitFlash) return;
+      lastHitFlash = active;
+      for (const mat of emissiveMats) {
+        mat.emissive.setHex(active ? 0xff4444 : 0x000000);
+        mat.emissiveIntensity = active ? 0.65 : 0;
+      }
     };
 
     play('idle');
@@ -193,10 +549,21 @@ export class ThreeGltfRegistry {
       hasNativeSkill: asset.hasNativeSkill,
       hasNativeDeath: asset.hasNativeDeath,
       play,
+      setHitFlash,
       update: (dt: number) => mixer.update(dt),
       dispose: () => {
         mixer.stopAllAction();
+        for (const mat of clonedMaterials) {
+          mat.dispose();
+        }
       },
     };
+  }
+
+  dispose() {
+    this.dracoLoader.dispose();
+    this.assets.clear();
+    this.animPackCache.clear();
+    this.attachmentCache.clear();
   }
 }

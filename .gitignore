@@ -13,6 +13,13 @@ dist-ssr
 *.local
 *.tsbuildinfo
 
+# Assets (raw unoptimized 3D sources)
+raw_assets/
+
+# Python cache
+__pycache__/
+*.pyc
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

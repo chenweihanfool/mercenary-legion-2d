@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.10.5';
+export const APP_VERSION = 'v0.11.0';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.11.0',
+    date: '2026-12-02',
+    title: '全 10 位 3D 女英雄＋5 種我方 3D 小兵實裝＆GitHub Pages 自動部署',
+    highlights: [
+      '完成全 10 位傳說級女英雄真 3D 骨骼模型實裝（新增賽拉菲娜、霓裳、艾莉亞、維多利亞、芙蕾雅等全數登錄 manifest.json，Draco + WebP 壓縮且通過 Blender Cycles 動作重定向驗證）。',
+      '同步實裝 5 種我方 3D 小兵模型（鐵衛盾兵、帝國長槍兵、猩紅重劍士、鐵騎突擊隊步戰先導、翡翠長弓手），全數搭配 19 件鍛造金屬武器與護盾掛載並共用 5 套動作包。',
+      '全面改為相對路徑載入並建立 GitHub Pages 自動部署工作流程，提供固定線上遊玩網址（https://chenweihanfool.github.io/mercenary-legion-2d/），每次改版推送自動更新且皆經實機瀏覽器試玩驗證。',
+    ],
+  },
   {
     version: 'v0.10.5',
     date: '2026-11-30',

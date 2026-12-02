@@ -509,6 +509,7 @@ export class ThreeUnitSystem {
             ? 'walk'
             : 'idle';
           inst.play(animState);
+          inst.setHitFlash(u.hitFlash > 0);
           inst.update(dt);
           continue;
         }
@@ -835,6 +836,7 @@ export class ThreeUnitSystem {
     for (const d of this.disposables) d.dispose();
     for (const inst of this.gltfInstances.values()) inst.dispose();
     this.gltfInstances.clear();
+    this.gltfRegistry.dispose();
     this.heroBillboards.clear();
     this.spriteTexCache.clear();
     this.keyframeTexCache.clear();

@@ -319,10 +319,26 @@ export class BattleEngine {
     }
   }
 
+  private static readonly EXISTING_RIG_FILES = new Set([
+    'chibi_archer.png',
+    'chibi_assassin.png',
+    'chibi_enemy_boss.png',
+    'chibi_enemy_melee.png',
+    'chibi_enemy_ranged.png',
+    'chibi_frost.png',
+    'chibi_mage.png',
+    'chibi_priest.png',
+    'chibi_soldier_archer.png',
+    'chibi_soldier_shield.png',
+    'chibi_soldier_spear.png',
+    'chibi_valkyrie.png',
+  ]);
+
   private spriteToRig(spritePath: string): string {
     if (spritePath.endsWith('.svg')) return spritePath;
     const filename = spritePath.split('/').pop() || '';
-    return `/assets/rigs/rig_${filename}?v=41`;
+    if (!BattleEngine.EXISTING_RIG_FILES.has(filename)) return spritePath;
+    return `assets/rigs/rig_${filename}?v=41`;
   }
 
   private initAllyPlansAndUnits(player: PlayerState) {
@@ -605,10 +621,10 @@ export class BattleEngine {
       const sprite =
         wave.sprite ||
         (wave.isBoss
-          ? '/assets/sprites/chibi_enemy_boss.png'
+          ? 'assets/sprites/chibi_enemy_boss.png'
           : wave.attackRange > 100
-          ? '/assets/sprites/chibi_enemy_ranged.png'
-          : '/assets/sprites/chibi_enemy_melee.png');
+          ? 'assets/sprites/chibi_enemy_ranged.png'
+          : 'assets/sprites/chibi_enemy_melee.png');
       const sheet = this.spriteToRig(sprite);
       this.loadImage(sprite);
       this.loadImage(sheet);
