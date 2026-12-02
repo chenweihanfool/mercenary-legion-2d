@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { HERO_LORE } from '../data/heroLore';
+import { HERO_L2D_MAPS } from '../data/portraitConfig';
+import { computeCoverViewport, depthPortraitEngine } from '../engine/DepthPortraitEngine';
 
 interface LivePortraitProps {
   heroId: string;
   src: string;
   alt: string;
   accentColor: string;
+  compact?: boolean;
 }
 
 interface AmbientParticle {
@@ -20,60 +24,8 @@ interface AmbientParticle {
   color: string;
   life: number;
   maxLife: number;
+  layer: 'bg' | 'fg';
 }
-
-const HERO_DIALOGUES: Record<string, string[]> = {
-  valkyrie: [
-    '「領主大人，前線防線交給我的槍盾就夠了！」',
-    '「有我在，沒有任何一支箭能傷到後排姐妹！」',
-    '「只要你一聲令下，聖光必將貫穿敵陣！」',
-  ],
-  mage: [
-    '「呵呵，想看敵人的陣地化作流星火海嗎？」',
-    '「別離火焰太近哦……除了領主大人你♪」',
-    '「魔力已經沸騰了，隨時準備轟炸全場！」',
-  ],
-  archer: [
-    '「風向完美，三百步外也能貫穿敵將咽喉。」',
-    '「聽見弓弦齊鳴的聲音了嗎？那就是勝利的訊號。」',
-    '「領主大人的視線，比敵人的箭還要讓人心跳加速呢。」',
-  ],
-  knight: [
-    '「銀翼騎士團整裝待發！讓我們從側翼撕碎敵陣！」',
-    '「白馬所指之處，便是戰線崩潰之時！跟上我，領主大人！」',
-    '「想和我的長槍比速度？他們連塵土都追不上！」',
-  ],
-  priest: [
-    '「願聖光庇佑你，領主大人。受傷了就請回到我身邊吧。」',
-    '「只要這根聖杖還在閃耀，我絕不會讓任何一位夥伴倒下。」',
-    '「偶爾也請放下軍務，讓我替您泡一杯蜂蜜花茶吧♪」',
-  ],
-  assassin: [
-    '「敵方主將的頭顱，三秒內就能替領主大人取來。」',
-    '「別回頭哦……我一直都在你的影子里守著呢。」',
-    '「暗夜是我的主場，至於白天嘛，就歸領主大人管囉。」',
-  ],
-  frost: [
-    '「……真是屈辱，居然敗在你的軍團手下。既然立下誓約，我的劍便為你而揮。」',
-    '「極北的風雪不會融化，但如果是領主大人的命令……我可以稍微收斂寒氣。」',
-    '「膽敢阻擋在前的敵人，就由我親手將他們封進永恆冰晶吧。」',
-  ],
-  samurai: [
-    '「刀鋒所指，櫻落無聲。領主大人，請在後方靜觀勝負吧。」',
-    '「千軍萬馬之中，吾亦能一刀兩斷！」',
-    '「只有在賞櫻與擦拭刀刃時，我才會稍微放下戒心……但你的話，隨時都可以靠近。」',
-  ],
-  dancer: [
-    '「聽見金鈴與戰鼓的節奏了嗎？這一支紅蓮戰舞，專為領主大人而獻♪」',
-    '「別被我的絲綢飄帶迷惑了喔——下一秒飛輪就會落在敵陣正中央。」',
-    '「大漠的星光雖美，卻不及領主大人眼中的光芒耀眼呢。」',
-  ],
-  gunner: [
-    '「風速、仰角、魔晶壓力全部校準完畢！皇家重砲隊，隨時可以轟平敵營。」',
-    '「再堅固的鐵盾，在三百磅重的魔導穿甲彈面前也跟紙糊的一樣。」',
-    '「作戰結束後，能請領主大人陪我喝一杯加了雙倍方糖的伯爵紅茶嗎？」',
-  ],
-};
 
 export const LivePortrait: React.FC<LivePortraitProps> = ({
   heroId,
@@ -81,9 +33,21 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
   alt,
   accentColor,
 }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const burstQueueRef = useRef<number>(0);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const depthCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const particleCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  const burstQueueRef = useRef<number>(0);
+  const pointerTargetRef = useRef({ x: 0, y: 0 });
+  const pointerSmoothRef = useRef({ x: 0, y: 0 });
+  const bounceRef = useRef(0);
+  const visibleRef = useRef(true);
+  const hoveredRef = useRef(false);
+  const stageSizeRef = useRef({ w: 300, h: 400 });
+
+  const l2dAuxUrl = HERO_L2D_MAPS[heroId];
+
+  const [shaderReady, setShaderReady] = useState(false);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, tx: 0, ty: 0 });
   const [bouncing, setBouncing] = useState(false);
   const [lineIndex, setLineIndex] = useState(0);
@@ -91,17 +55,62 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
   const bubbleTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    setShaderReady(false);
+    if (l2dAuxUrl) {
+      depthPortraitEngine.preload(src, l2dAuxUrl);
+    }
+  }, [heroId, src, l2dAuxUrl]);
+
+  // Track stage dimensions & viewport visibility so offscreen cards don't waste GPU/CPU
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 10 && rect.height > 10) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.round(rect.width * dpr);
+        const h = Math.round(rect.height * dpr);
+        stageSizeRef.current = { w, h };
+        if (depthCanvasRef.current) {
+          depthCanvasRef.current.width = w;
+          depthCanvasRef.current.height = h;
+        }
+      }
+    };
+    updateSize();
+
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visibleRef.current = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(el);
+
+    return () => {
+      ro.disconnect();
+      io.disconnect();
+    };
+  }, []);
+
+  // Main animation loop: WebGL Depth-Map render + layered ambient particles
+  useEffect(() => {
+    const pCanvas = particleCanvasRef.current;
+    if (!pCanvas) return;
+    const pCtx = pCanvas.getContext('2d');
+    if (!pCtx) return;
 
     let animId = 0;
     const particles: AmbientParticle[] = [];
 
     const spawnAmbient = (burst = false) => {
-      const w = canvas.width;
-      const h = canvas.height;
+      const w = pCanvas.width;
+      const h = pCanvas.height;
       const isMage = heroId === 'mage';
       const isArcher = heroId === 'archer';
       const isKnight = heroId === 'knight';
@@ -135,6 +144,7 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
       const color = burst
         ? '#fef08a'
         : colorPool[Math.floor(Math.random() * colorPool.length)];
+      const isBgBokeh = !burst && Math.random() < 0.36;
 
       particles.push({
         x: burst ? w * 0.5 + (Math.random() - 0.5) * 80 : Math.random() * w,
@@ -151,81 +161,141 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
           ? 24 + Math.random() * 26
           : isSamurai
           ? -14 + Math.random() * 28
-          : (Math.random() - 0.5) * 22,
+          : (Math.random() - 0.5) * 20,
         vy: burst
           ? -30 - Math.random() * 65
           : isMage || isPriest || isAssassin || isDancer || isGunner
-          ? -24 - Math.random() * 34
-          : 20 + Math.random() * 28,
-        size: burst ? 3.8 : 2.4 + Math.random() * 2.6,
-        alpha: burst ? 0.95 : 0.72,
+          ? -22 - Math.random() * 30
+          : 18 + Math.random() * 24,
+        size: burst ? 3.8 : isBgBokeh ? 6.5 + Math.random() * 6.0 : 2.2 + Math.random() * 2.4,
+        alpha: burst ? 0.95 : isBgBokeh ? 0.22 : 0.76,
         rot: Math.random() * Math.PI * 2,
         vRot: (Math.random() - 0.5) * 3.5,
         color,
         life: burst ? 0.9 : 3.2 + Math.random() * 2.4,
         maxLife: burst ? 0.9 : 5.6,
+        layer: isBgBokeh ? 'bg' : 'fg',
       });
     };
 
     let lastTime = performance.now();
     let spawnAcc = 0;
+    let firstFrameNotified = false;
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
+      const timeSec = now / 1000;
 
-      if (burstQueueRef.current > 0) {
-        const count = burstQueueRef.current;
-        burstQueueRef.current = 0;
-        for (let i = 0; i < count; i++) spawnAmbient(true);
+      // Smooth pointer & click bounce decay
+      const lerpRate = Math.min(1, dt * 8.5);
+      pointerSmoothRef.current.x +=
+        (pointerTargetRef.current.x - pointerSmoothRef.current.x) * lerpRate;
+      pointerSmoothRef.current.y +=
+        (pointerTargetRef.current.y - pointerSmoothRef.current.y) * lerpRate;
+      bounceRef.current = Math.max(0, bounceRef.current - dt * 2.6);
+
+      // Render WebGL Depth-Map Portrait when visible & configured
+      if (l2dAuxUrl && visibleRef.current && depthCanvasRef.current) {
+        const { w, h } = stageSizeRef.current;
+        if (depthCanvasRef.current.width !== w || depthCanvasRef.current.height !== h) {
+          depthCanvasRef.current.width = w;
+          depthCanvasRef.current.height = h;
+        }
+        // Subtle autonomous idle figure-8 camera sway blended with mouse parallax
+        const idleX = Math.sin(timeSec * 0.85) * 0.28;
+        const idleY = Math.cos(timeSec * 0.62) * 0.20;
+        const px = hoveredRef.current
+          ? pointerSmoothRef.current.x + idleX * 0.25
+          : pointerSmoothRef.current.x * 0.5 + idleX;
+        const py = hoveredRef.current
+          ? pointerSmoothRef.current.y + idleY * 0.25
+          : pointerSmoothRef.current.y * 0.5 + idleY;
+
+        const ok = depthPortraitEngine.renderToCanvas(depthCanvasRef.current, {
+          colorUrl: src,
+          auxUrl: l2dAuxUrl,
+          timeSec,
+          parallaxX: px,
+          parallaxY: py,
+          accentColor,
+          viewport: computeCoverViewport(w, h),
+          dofStrength: 1.12,
+          parallaxScale: 0.036,
+          bounce: bounceRef.current,
+          glowBoost: hoveredRef.current ? 0.42 : 0.08,
+        });
+        if (ok && !firstFrameNotified) {
+          firstFrameNotified = true;
+          setShaderReady(true);
+        }
       }
 
-      spawnAcc += dt;
-      if (spawnAcc >= 0.16 && particles.length < 28) {
-        spawnAcc = 0;
-        spawnAmbient(false);
-      }
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.rot += p.vRot * dt;
-        p.life -= dt;
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-          continue;
+      if (visibleRef.current) {
+        if (burstQueueRef.current > 0) {
+          const count = burstQueueRef.current;
+          burstQueueRef.current = 0;
+          for (let i = 0; i < count; i++) spawnAmbient(true);
         }
 
-        const fade = Math.min(1, p.life * 2) * p.alpha;
-        ctx.save();
-        ctx.globalAlpha = fade;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-
-        if (heroId === 'valkyrie' || heroId === 'archer' || heroId === 'samurai') {
-          // Petal / wind leaf shape
-          ctx.beginPath();
-          ctx.ellipse(0, 0, p.size * 1.45, p.size * 0.72, 0, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (heroId === 'knight' || heroId === 'gunner') {
-          // Diamond starlight / brass glint mote
-          ctx.beginPath();
-          ctx.moveTo(0, -p.size * 1.5);
-          ctx.lineTo(p.size * 0.9, 0);
-          ctx.lineTo(0, p.size * 1.5);
-          ctx.lineTo(-p.size * 0.9, 0);
-          ctx.closePath();
-          ctx.fill();
-        } else {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
-          ctx.fill();
+        spawnAcc += dt;
+        if (spawnAcc >= 0.16 && particles.length < 30) {
+          spawnAcc = 0;
+          spawnAmbient(false);
         }
-        ctx.restore();
+
+        pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+
+        const parShiftX = pointerSmoothRef.current.x;
+        const parShiftY = pointerSmoothRef.current.y;
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.vRot * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          const fade = Math.min(1, p.life * 2) * p.alpha;
+          const depthOffset = p.layer === 'fg' ? -8 : 3;
+          pCtx.save();
+          pCtx.globalAlpha = fade;
+          pCtx.translate(p.x + parShiftX * depthOffset, p.y + parShiftY * depthOffset);
+          pCtx.rotate(p.rot);
+          pCtx.fillStyle = p.color;
+
+          if (p.layer === 'bg') {
+            // Soft bokeh light orb
+            const g = pCtx.createRadialGradient(0, 0, 0, 0, 0, p.size);
+            g.addColorStop(0, p.color);
+            g.addColorStop(1, 'rgba(255,255,255,0)');
+            pCtx.fillStyle = g;
+            pCtx.beginPath();
+            pCtx.arc(0, 0, p.size, 0, Math.PI * 2);
+            pCtx.fill();
+          } else if (heroId === 'valkyrie' || heroId === 'archer' || heroId === 'samurai') {
+            pCtx.beginPath();
+            pCtx.ellipse(0, 0, p.size * 1.45, p.size * 0.72, 0, 0, Math.PI * 2);
+            pCtx.fill();
+          } else if (heroId === 'knight' || heroId === 'gunner') {
+            pCtx.beginPath();
+            pCtx.moveTo(0, -p.size * 1.5);
+            pCtx.lineTo(p.size * 0.9, 0);
+            pCtx.lineTo(0, p.size * 1.5);
+            pCtx.lineTo(-p.size * 0.9, 0);
+            pCtx.closePath();
+            pCtx.fill();
+          } else {
+            pCtx.beginPath();
+            pCtx.arc(0, 0, p.size, 0, Math.PI * 2);
+            pCtx.fill();
+          }
+          pCtx.restore();
+        }
       }
 
       animId = requestAnimationFrame(tick);
@@ -236,30 +306,38 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
       cancelAnimationFrame(animId);
       if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
     };
-  }, [heroId]);
+  }, [heroId, src, l2dAuxUrl, accentColor]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2; // -1..1
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    hoveredRef.current = true;
+    pointerTargetRef.current = { x: nx, y: ny };
+
+    // Subtle container perspective tilt (reduced when WebGL depth handles parallax)
+    const tiltFactor = l2dAuxUrl ? 0.35 : 1.0;
     setTilt({
-      rx: -ny * 6.5,
-      ry: nx * 7.5,
-      tx: -nx * 6,
-      ty: -ny * 5,
+      rx: -ny * 6.5 * tiltFactor,
+      ry: nx * 7.5 * tiltFactor,
+      tx: -nx * 6 * tiltFactor,
+      ty: -ny * 5 * tiltFactor,
     });
   };
 
   const handleMouseLeave = () => {
+    hoveredRef.current = false;
+    pointerTargetRef.current = { x: 0, y: 0 };
     setTilt({ rx: 0, ry: 0, tx: 0, ty: 0 });
   };
 
   const handleInteract = () => {
-    const lines = HERO_DIALOGUES[heroId] || HERO_DIALOGUES.valkyrie;
+    const lines = HERO_LORE[heroId]?.quotes ?? HERO_LORE.valkyrie.quotes;
     const text = lines[lineIndex % lines.length];
     setLineIndex((i) => i + 1);
     setBubbleText(text);
-    burstQueueRef.current += 12;
+    burstQueueRef.current += 14;
+    bounceRef.current = 1.0;
 
     setBouncing(true);
     window.setTimeout(() => setBouncing(false), 360);
@@ -270,8 +348,11 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
     }, 2600);
   };
 
+  const isDepthActive = Boolean(l2dAuxUrl && shaderReady);
+
   return (
     <div
+      ref={stageRef}
       className="live-portrait-stage"
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
@@ -287,9 +368,16 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
         <img
           src={src}
           alt={alt}
-          className="live-portrait-img"
+          className={`live-portrait-img ${isDepthActive ? 'is-hidden-by-gl' : ''}`}
           draggable={false}
         />
+        {l2dAuxUrl && (
+          <canvas
+            ref={depthCanvasRef}
+            className="live-portrait-depth-canvas"
+            style={{ opacity: shaderReady ? 1 : 0 }}
+          />
+        )}
         <div
           className="live-portrait-sheen"
           style={{
@@ -299,15 +387,18 @@ export const LivePortrait: React.FC<LivePortraitProps> = ({
       </div>
 
       <canvas
-        ref={canvasRef}
+        ref={particleCanvasRef}
         width={300}
         height={400}
         className="live-portrait-canvas"
       />
 
-      <span className="live-badge" style={{ borderColor: accentColor }}>
+      <span
+        className={`live-badge ${isDepthActive ? 'l2d' : ''}`}
+        style={{ borderColor: accentColor }}
+      >
         <Sparkles size={10} color={accentColor} />
-        LIVE 2.5D
+        {isDepthActive ? 'LIVE2D DEPTH' : 'LIVE 2.5D'}
       </span>
 
       {bubbleText && (

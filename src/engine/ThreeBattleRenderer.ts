@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getAvatarCropRect, resolveHeroIdFromPortrait } from '../data/portraitConfig';
 import { SquadOrderStance, WaypointAction } from '../types/game';
 import { RenderContextState, getRadarRect } from './BattleRenderer';
 import { CampVisual3D, buildCamp3D, updateCampVisual3D } from './ThreeCampBuilder';
@@ -933,7 +934,17 @@ export class ThreeBattleRenderer {
 
       const img = state.loadImage(cutIn.portrait);
       if (img && img.complete && img.naturalWidth > 0) {
-        ctx.drawImage(img, 20, 30, 76, 84);
+        const heroId = resolveHeroIdFromPortrait(cutIn.portrait);
+        const crop = getAvatarCropRect(heroId, img.naturalWidth, img.naturalHeight, 76 / 84);
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(20, 30, 76, 84, 8);
+        ctx.clip();
+        ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 20, 30, 76, 84);
+        ctx.strokeStyle = cutIn.color || '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
       }
 
       ctx.fillStyle = cutIn.color || '#fbbf24';

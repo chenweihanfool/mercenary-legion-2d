@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.11.0';
+export const APP_VERSION = 'v0.12.0';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.12.0',
+    date: '2026-12-02',
+    title: '全 10 位女英雄 WebGL Depth-Map Live2D 立繪＆動態大頭照升級',
+    highlights: [
+      '打造全 10 位女英雄專屬 424×632 RGBA Live2D 輔助貼圖（`*_l2d.webp` 整合深度場、微風飄動遮罩、胸腔呼吸遮罩與自發光亮部），搭配單例共用 WebGL 渲染引擎（`DepthPortraitEngine`）避免多卡爆 Context。',
+      '導入 8 步 Relief Raymarching 深度視差、局部髮絲／絲帶微風波動、自然呼吸與上身微動、以及遠景 Bokeh 景深虛化＋雙層散景微粒，讓女神殿與詳情頁立繪真正「活起來」。',
+      '新增 `LiveAvatar` 與 10 位女英雄專屬臉部對焦視窗（`AVATAR_VIEWPORT`），同步修正戰鬥技能列、戰後 MVP 與奧義發動 Cut-In 橫幅為精準頭肩裁切（支援 WebGL 動態頭像與奧義就緒發光）。',
+    ],
+  },
   {
     version: 'v0.11.0',
     date: '2026-12-02',

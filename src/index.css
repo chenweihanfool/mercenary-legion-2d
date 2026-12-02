@@ -215,6 +215,22 @@ button:disabled {
   transform-origin: center 72%;
   animation: liveBreathe 4.6s ease-in-out infinite;
   will-change: transform;
+  transition: opacity 0.22s ease;
+}
+
+.live-portrait-img.is-hidden-by-gl {
+  opacity: 0;
+  animation: none;
+}
+
+.live-portrait-depth-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
 }
 
 .live-portrait-sheen {
@@ -250,6 +266,41 @@ button:disabled {
   color: #f8fafc;
   backdrop-filter: blur(4px);
   pointer-events: none;
+}
+
+.live-badge.l2d {
+  background: rgba(15, 23, 42, 0.88);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.28);
+}
+
+.hero-portrait-wrap .live-badge {
+  bottom: 44px;
+  left: 10px;
+}
+
+.live-avatar-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  background: #0f172a;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
+}
+
+.live-avatar-wrap.is-ready {
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+}
+
+.live-avatar-wrap.is-hovered {
+  transform: scale(1.06);
+}
+
+.live-avatar-canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .live-speech-bubble {
@@ -778,6 +829,13 @@ button:disabled {
   min-height: 420px;
   overflow: hidden;
   background: #0f172a;
+}
+
+.hd-portrait .live-badge {
+  top: 12px;
+  right: 12px;
+  left: auto;
+  bottom: auto;
 }
 
 .hd-portrait-fade {

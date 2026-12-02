@@ -6,7 +6,7 @@ function parseArgs(argv) {
   const args = {
     url: 'http://localhost:4173/',
     out: path.resolve('playtest_output'),
-    version: 'v0.11.0',
+    version: 'v0.12.0',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -107,6 +107,7 @@ async function main() {
   const pageErrors = [];
   const failedRequests = [];
   const loadedModelUrls = new Set();
+  const loadedL2dUrls = new Set();
   let manifestLoaded = false;
 
   const context = await browser.newContext({
@@ -133,7 +134,7 @@ async function main() {
     const url = res.url();
     const status = res.status();
     const ct = (res.headers()['content-type'] || '').toLowerCase();
-    const isAssetUrl = /\.(glb|png|jpg|jpeg|svg|wasm|json)(\?|$)/i.test(url);
+    const isAssetUrl = /\.(glb|webp|png|jpg|jpeg|svg|wasm|json)(\?|$)/i.test(url);
     if (status >= 400) {
       failedRequests.push({ url, status });
     } else if (isAssetUrl && ct.includes('text/html')) {
@@ -141,6 +142,7 @@ async function main() {
     } else if (status === 200 || status === 304) {
       if (url.endsWith('manifest.json')) manifestLoaded = true;
       if (url.endsWith('.glb')) loadedModelUrls.add(url);
+      if (url.includes('_l2d.webp')) loadedL2dUrls.add(url);
     }
   });
 
@@ -161,13 +163,31 @@ async function main() {
   const shotLobby = path.join(opts.out, '01_lobby.png');
   await page.screenshot({ path: shotLobby });
 
-  // Open Hero roster tab briefly to verify new hero cards render cleanly
-  const heroTab = page.locator('button', { hasText: '女神殿' }).first();
+  // Open Hero roster tab and scroll through all 10 Live2D hero cards
+  const heroTab = page.locator('button.nav-tab', { hasText: '女神戰隊' }).first();
   if (await heroTab.count()) {
     await heroTab.click();
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(900);
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.waitForTimeout(700);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(600);
   }
-  const questTab = page.locator('button', { hasText: '領地擴張出征' }).first();
+  const shotTavern = path.join(opts.out, '01b_tavern_heroes.png');
+  await page.screenshot({ path: shotTavern });
+
+  let shotHeroDetail = null;
+  const detailBtn = page.locator('button[aria-label^="查看"]').first();
+  if (await detailBtn.count()) {
+    await detailBtn.click();
+    await page.waitForTimeout(800);
+    shotHeroDetail = path.join(opts.out, '01c_hero_detail_l2d.png');
+    await page.screenshot({ path: shotHeroDetail });
+    await page.locator('button[aria-label="關閉角色詳情"]').click();
+    await page.waitForTimeout(300);
+  }
+
+  const questTab = page.locator('button.nav-tab', { hasText: '領地擴張出征' }).first();
   if (await questTab.count()) {
     await questTab.click();
     await page.waitForTimeout(400);
@@ -219,11 +239,12 @@ async function main() {
     hasVersion,
     manifestLoaded,
     glbLoadedCount: loadedModelUrls.size,
+    l2dLoadedCount: loadedL2dUrls.size,
     canvasInfo,
     consoleErrors,
     pageErrors,
     failedRequests,
-    screenshots: [shotLobby, shotPlanning, shotCombat],
+    screenshots: [shotLobby, shotTavern, shotHeroDetail, shotPlanning, shotCombat].filter(Boolean),
   };
 
   console.log(JSON.stringify(report, null, 2));
@@ -232,6 +253,7 @@ async function main() {
     hasVersion &&
     manifestLoaded &&
     loadedModelUrls.size >= 15 &&
+    loadedL2dUrls.size >= 10 &&
     canvasInfo.some((c) => c.width > 200 && c.height > 200) &&
     consoleErrors.length === 0 &&
     pageErrors.length === 0 &&

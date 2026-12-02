@@ -23,6 +23,9 @@ import { BattleEngine } from '../engine/BattleEngine';
 import { BattleOrderId, EngineSnapshot } from '../engine/BattleTypes';
 import { CameraAngleMode, RenderBackendType, ThreeBattleRenderer } from '../engine/ThreeBattleRenderer';
 import { BattleResult, PlayerState, Quest, SquadOrderStance, WaypointAction } from '../types/game';
+import { HERO_TEMPLATES } from '../data/gameData';
+import { resolveHeroIdFromPortrait } from '../data/portraitConfig';
+import { LiveAvatar } from './LiveAvatar';
 
 interface BattleViewProps {
   player: PlayerState;
@@ -593,7 +596,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
               {result.mvpName && (
                 <div className="mvp-card">
                   {result.mvpPortrait && (
-                    <img src={result.mvpPortrait} alt={result.mvpName} className="mvp-avatar" />
+                    <LiveAvatar
+                      heroId={resolveHeroIdFromPortrait(result.mvpPortrait)}
+                      src={result.mvpPortrait}
+                      alt={result.mvpName}
+                      size={48}
+                      readyGlow
+                      className="mvp-avatar"
+                    />
                   )}
                   <div style={{ flex: 1, textAlign: 'left' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#fbbf24', fontSize: 12, fontWeight: 800 }}>
@@ -1056,7 +1066,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       }
                     }}
                   >
-                    <img src={h.portrait} alt={h.name} className="skill-avatar" style={{ width: 40, height: 40 }} />
+                    <LiveAvatar
+                      heroId={h.heroId}
+                      src={h.portrait}
+                      alt={h.name}
+                      accentColor={HERO_TEMPLATES[h.heroId]?.accentColor ?? '#fbbf24'}
+                      size={40}
+                      readyGlow={h.skillReady}
+                      className="skill-avatar"
+                    />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, gap: 4 }}>
                         <span style={{ fontWeight: 800, fontSize: 12 }}>{h.name}</span>
