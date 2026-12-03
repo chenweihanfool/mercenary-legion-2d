@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BattleUnit } from './BattleTypes';
 import { GltfAnimState, GltfModelInstance, ThreeGltfRegistry } from './ThreeGltfRegistry';
 import { getPbrTextures } from './ThreePbrTextures';
+import { createSculptedUnitGeos } from './ThreeSculptedGeos';
 
 const MAX_SOLDIERS = 1200;
 const MAX_LEGS = MAX_SOLDIERS * 2;
@@ -34,29 +35,42 @@ function getSoldierPalette(u: BattleUnit): { armor: number; trim: number; cloth:
   if (u.team === 'ally') {
     switch (u.soldierType) {
       case 'shield':
-        return { armor: 0x60a5fa, trim: 0xfbbf24, cloth: 0x1e3a8a, crest: 0x93c5fd };
+        return { armor: 0x7c8ea1, trim: 0xb08b4f, cloth: 0x1e3554, crest: 0x6483ab };
       case 'spear':
-        return { armor: 0xf59e0b, trim: 0xfef08a, cloth: 0x78350f, crest: 0xfde047 };
+        return { armor: 0x8b8578, trim: 0xa67c37, cloth: 0x452d1a, crest: 0xb08446 };
       case 'sword':
-        return { armor: 0xf43f5e, trim: 0xf1f5f9, cloth: 0x881337, crest: 0xfda4af };
+        return { armor: 0x94797c, trim: 0xcbd5e1, cloth: 0x4f1724, crest: 0x9c3242 };
       case 'cavalry':
-        return { armor: 0xc084fc, trim: 0xf8fafc, cloth: 0x581c87, crest: 0xe879f9 };
+        return { armor: 0xa1a8b5, trim: 0xb8964e, cloth: 0x2c254d, crest: 0x7e6ba6 };
       default:
-        return { armor: 0x4ade80, trim: 0xd97706, cloth: 0x14532d, crest: 0x86efac };
+        return { armor: 0x6b7768, trim: 0x8f6632, cloth: 0x1c2e20, crest: 0x5c7557 };
     }
   }
   switch (u.soldierType) {
     case 'shield':
-      return { armor: 0x475569, trim: 0xef4444, cloth: 0x0f172a, crest: 0xdc2626 };
+      return { armor: 0x3b424c, trim: 0x8f332c, cloth: 0x12151c, crest: 0x7f1d1d };
     case 'spear':
-      return { armor: 0x84cc16, trim: 0x92400e, cloth: 0x365314, crest: 0xa3e635 };
+      return { armor: 0x4c524b, trim: 0x784824, cloth: 0x23291e, crest: 0x6b5b34 };
     case 'sword':
-      return { armor: 0xb91c1c, trim: 0xcbd5e1, cloth: 0x450a0a, crest: 0xf87171 };
+      return { armor: 0x4a3134, trim: 0x9ca3af, cloth: 0x290d11, crest: 0x881f24 };
     case 'cavalry':
-      return { armor: 0x52525b, trim: 0xc084fc, cloth: 0x18181b, crest: 0xd946ef };
+      return { armor: 0x2f3138, trim: 0x783535, cloth: 0x111116, crest: 0x6e2b2b };
     default:
-      return { armor: 0x7e22ce, trim: 0xf472b6, cloth: 0x2e1065, crest: 0xe879f9 };
+      return { armor: 0x36313d, trim: 0x7a4236, cloth: 0x1b1521, crest: 0x693440 };
   }
+}
+
+interface BossWarlord3D {
+  root: THREE.Group;
+  body: THREE.Group;
+  torso: THREE.Mesh;
+  swordPivot: THREE.Group;
+  legL: THREE.Mesh;
+  legR: THREE.Mesh;
+  auraRing: THREE.Mesh;
+  auraMat: THREE.MeshBasicMaterial;
+  telegraphRing: THREE.Mesh;
+  flashMats: THREE.MeshStandardMaterial[];
 }
 
 export class ThreeUnitSystem {
@@ -77,12 +91,14 @@ export class ThreeUnitSystem {
   private horseLegPool: THREE.InstancedMesh;
 
   private heroBillboards = new Map<string, HeroBillboard3D>();
+  private bossWarlords = new Map<string, BossWarlord3D>();
   private gltfRegistry = new ThreeGltfRegistry();
   private gltfInstances = new Map<string, GltfModelInstance>();
   private texLoader = new THREE.TextureLoader();
   private spriteTexCache = new Map<string, { tex: THREE.Texture; ready: boolean }>();
   private keyframeTexCache = new Map<string, KeyframeTexSet>();
   private standeeGeo: THREE.PlaneGeometry;
+  private sculptedGeos: ReturnType<typeof createSculptedUnitGeos>;
   private disposables: { dispose: () => void }[] = [];
 
   private dummy = new THREE.Object3D();
@@ -96,14 +112,16 @@ export class ThreeUnitSystem {
     this.gltfRegistry.init();
     const pbr = getPbrTextures();
 
-    const armorMat = (roughness: number, metalness: number, envMapIntensity: number) =>
+    const armorMat = (roughnessScale: number, metalnessScale: number, envMapIntensity: number) =>
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: pbr.armor.map,
         bumpMap: pbr.armor.bumpMap,
-        bumpScale: 1.15,
-        roughness,
-        metalness,
+        bumpScale: 1.25,
+        roughnessMap: pbr.armor.roughnessMap,
+        metalnessMap: pbr.armor.metalnessMap,
+        roughness: roughnessScale,
+        metalness: metalnessScale,
         envMapIntensity,
       });
 
@@ -112,79 +130,80 @@ export class ThreeUnitSystem {
         color: 0xffffff,
         map: pbr.cloth.map,
         bumpMap: pbr.cloth.bumpMap,
-        bumpScale: 0.9,
-        roughness: 0.82,
-        metalness: 0.08,
+        bumpScale: 1.05,
+        roughnessMap: pbr.cloth.roughnessMap,
+        roughness: 1.0,
+        metalness: 0.06,
+        envMapIntensity: 0.55,
       });
 
-    // Articulated geometries pivoted at hip/shoulder sockets so limbs NEVER detach
-    const torsoGeo = new THREE.CylinderGeometry(3.45, 2.95, 9.6, 10);
-    torsoGeo.translate(0, 4.8, 0);
-
-    const headGeo = new THREE.SphereGeometry(2.65, 10, 8);
-
-    const crestGeo = new THREE.ConeGeometry(1.3, 4.2, 6);
-    crestGeo.rotateZ(-0.45);
-
-    const legGeo = new THREE.CapsuleGeometry(1.18, 5.2, 4, 6);
-    legGeo.translate(0, -3.4, 0);
-
-    const capeGeo = new THREE.BoxGeometry(0.9, 8.6, 5.4);
-    capeGeo.translate(-3.4, 4.2, 0);
-
-    const shieldGeo = new THREE.BoxGeometry(1.2, 8.2, 5.8);
-
-    const spearGeo = new THREE.CylinderGeometry(0.45, 0.55, 22, 6);
-    spearGeo.rotateZ(-Math.PI / 2);
-    spearGeo.translate(6, 0, 0);
-
-    const swordGeo = new THREE.BoxGeometry(11.8, 1.35, 0.55);
-    swordGeo.translate(5.6, 0, 0);
-
-    const bowGeo = new THREE.TorusGeometry(4.6, 0.48, 6, 12, Math.PI * 1.05);
-    bowGeo.rotateZ(-Math.PI * 0.52);
-
-    const horseBodyGeo = new THREE.CapsuleGeometry(4.2, 9.5, 5, 8);
-    horseBodyGeo.rotateZ(Math.PI / 2);
-
-    const horseHeadGeo = new THREE.BoxGeometry(5.5, 4.2, 3.2);
-    horseHeadGeo.rotateZ(0.45);
-
-    const horseLegGeo = new THREE.CylinderGeometry(1.15, 0.85, 8.2, 6);
-    horseLegGeo.translate(0, -4.1, 0);
+    // Multi-part sculpted medieval armor, visored helms, shields, blades & anatomical warhorses
+    this.sculptedGeos = createSculptedUnitGeos();
+    const {
+      torsoGeo,
+      headGeo,
+      crestGeo,
+      legGeo,
+      capeGeo,
+      shieldGeo,
+      spearGeo,
+      swordGeo,
+      bowGeo,
+      horseBodyGeo,
+      horseHeadGeo,
+      horseLegGeo,
+    } = this.sculptedGeos;
 
     this.standeeGeo = new THREE.PlaneGeometry(1, 1);
     this.standeeGeo.translate(0, 0.46, 0);
 
-    const mTorso = armorMat(0.38, 0.68, 1.6);
-    const mHead = armorMat(0.24, 0.84, 1.8);
+    const mTorso = armorMat(0.95, 1.0, 1.55);
+    const mHead = armorMat(0.85, 1.0, 1.75);
     const mCrest = clothMat();
     const mLeg = clothMat();
-    const mCape = clothMat();
+    const mCape = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: pbr.cloth.map,
+      bumpMap: pbr.cloth.bumpMap,
+      bumpScale: 1.05,
+      roughnessMap: pbr.cloth.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.5,
+    });
     const mShield = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: pbr.shield.map,
       bumpMap: pbr.shield.bumpMap,
-      bumpScale: 1.45,
-      roughness: 0.28,
-      metalness: 0.74,
-      envMapIntensity: 1.7,
+      bumpScale: 1.55,
+      roughnessMap: pbr.shield.roughnessMap,
+      metalnessMap: pbr.shield.metalnessMap,
+      roughness: 0.95,
+      metalness: 1.0,
+      envMapIntensity: 1.65,
     });
-    const mSpear = armorMat(0.18, 0.9, 1.85);
-    const mSword = armorMat(0.16, 0.92, 1.9);
+    const mSpear = armorMat(0.76, 1.0, 1.9);
+    const mSword = armorMat(0.72, 1.0, 1.95);
     const mBow = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: pbr.wood.map,
       bumpMap: pbr.wood.bumpMap,
-      bumpScale: 1.0,
-      roughness: 0.78,
+      bumpScale: 1.1,
+      roughnessMap: pbr.wood.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.08,
+      envMapIntensity: 0.6,
     });
     const mHorse = new THREE.MeshStandardMaterial({
       color: 0xffffff,
+      map: pbr.cloth.map,
       bumpMap: pbr.cloth.bumpMap,
-      bumpScale: 0.5,
-      roughness: 0.62,
-      metalness: 0.12,
+      bumpScale: 0.75,
+      roughnessMap: pbr.cloth.roughnessMap,
+      roughness: 0.85,
+      metalness: 0.24,
+      envMapIntensity: 0.95,
     });
 
     this.disposables.push(
@@ -292,6 +311,151 @@ export class ThreeUnitSystem {
       set.ready = true;
     });
     return set;
+  }
+
+  private createBossWarlord3D(): BossWarlord3D {
+    const pbr = getPbrTextures();
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    body.scale.setScalar(1.92);
+    root.add(body);
+
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0x38282b,
+      map: pbr.armor.map,
+      bumpMap: pbr.armor.bumpMap,
+      bumpScale: 1.4,
+      roughnessMap: pbr.armor.roughnessMap,
+      metalnessMap: pbr.armor.metalnessMap,
+      roughness: 0.88,
+      metalness: 1.0,
+      envMapIntensity: 1.7,
+    });
+    const crimsonSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x7f1d1d,
+      map: pbr.shield.map,
+      bumpMap: pbr.shield.bumpMap,
+      bumpScale: 1.3,
+      roughnessMap: pbr.shield.roughnessMap,
+      metalnessMap: pbr.shield.metalnessMap,
+      roughness: 0.85,
+      metalness: 0.95,
+      envMapIntensity: 1.65,
+    });
+    const cloakMat = new THREE.MeshStandardMaterial({
+      color: 0x5c1118,
+      map: pbr.cloth.map,
+      bumpMap: pbr.cloth.bumpMap,
+      bumpScale: 1.1,
+      roughnessMap: pbr.cloth.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    });
+    const bladeMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      map: pbr.armor.map,
+      bumpMap: pbr.armor.bumpMap,
+      bumpScale: 1.2,
+      roughnessMap: pbr.armor.roughnessMap,
+      metalnessMap: pbr.armor.metalnessMap,
+      roughness: 0.65,
+      metalness: 1.0,
+      envMapIntensity: 2.0,
+    });
+    const eyeMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xef4444,
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
+    });
+
+    const hipY = 7.0;
+    const legL = new THREE.Mesh(this.sculptedGeos.legGeo, plateMat);
+    legL.position.set(0, hipY, -1.75);
+    const legR = new THREE.Mesh(this.sculptedGeos.legGeo, plateMat);
+    legR.position.set(0, hipY, 1.75);
+    body.add(legL, legR);
+
+    const torso = new THREE.Mesh(this.sculptedGeos.torsoGeo, plateMat);
+    torso.position.set(0, hipY, 0);
+    body.add(torso);
+
+    const head = new THREE.Mesh(this.sculptedGeos.headGeo, plateMat);
+    head.position.set(0, 10.6, 0);
+    const crest = new THREE.Mesh(this.sculptedGeos.crestGeo, crimsonSteelMat);
+    crest.scale.setScalar(1.38);
+    crest.position.set(0, 13.6, 0);
+    const visorGlow = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 1.9), eyeMat);
+    visorGlow.position.set(2.3, 10.6, 0);
+    const cape = new THREE.Mesh(this.sculptedGeos.capeGeo, cloakMat);
+    cape.scale.set(1.25, 1.15, 1.35);
+    const shield = new THREE.Mesh(this.sculptedGeos.shieldGeo, crimsonSteelMat);
+    shield.position.set(3.9, 5.2, -3.5);
+    shield.rotation.y = 0.28;
+    const swordPivot = new THREE.Group();
+    swordPivot.position.set(2.2, 5.6, 4.1);
+    const blade = new THREE.Mesh(this.sculptedGeos.swordGeo, bladeMat);
+    blade.scale.set(1.52, 1.48, 1.35);
+    swordPivot.add(blade);
+    torso.add(head, crest, visorGlow, cape, shield, swordPivot);
+
+    for (const m of [legL, legR, torso, head, crest, cape, shield, blade]) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+    }
+
+    const auraGeo = new THREE.RingGeometry(15, 19.5, 36);
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0xb91c1c,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.8,
+    });
+    const auraRing = new THREE.Mesh(auraGeo, auraMat);
+    auraRing.rotation.x = -Math.PI / 2;
+    auraRing.position.y = 1.0;
+    root.add(auraRing);
+
+    const tGeo = new THREE.RingGeometry(142, 150, 48);
+    const tMat = new THREE.MeshBasicMaterial({
+      color: 0xef4444,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.74,
+    });
+    const telegraphRing = new THREE.Mesh(tGeo, tMat);
+    telegraphRing.rotation.x = -Math.PI / 2;
+    telegraphRing.position.y = 1.3;
+    telegraphRing.visible = false;
+    root.add(telegraphRing);
+
+    this.disposables.push(
+      plateMat,
+      crimsonSteelMat,
+      cloakMat,
+      bladeMat,
+      eyeMat,
+      visorGlow.geometry,
+      auraGeo,
+      auraMat,
+      tGeo,
+      tMat
+    );
+    this.group.add(root);
+
+    return {
+      root,
+      body,
+      torso,
+      swordPivot,
+      legL,
+      legR,
+      auraRing,
+      auraMat,
+      telegraphRing,
+      flashMats: [plateMat, crimsonSteelMat, cloakMat],
+    };
   }
 
   private createHeroBillboard(u: BattleUnit): HeroBillboard3D {
@@ -417,6 +581,7 @@ export class ThreeUnitSystem {
 
     const unitScale = largeBattle ? 0.74 : 0.96;
     const activeHeroIds = new Set<string>();
+    const activeBossIds = new Set<string>();
     const activeGltfIds = new Set<string>();
 
     for (let i = 0; i < units.length; i++) {
@@ -444,7 +609,9 @@ export class ThreeUnitSystem {
       // Drop-in .glb skeletal model override when declared in /assets/models/manifest.json
       const slotKey =
         u.isBoss
-          ? 'enemy_boss'
+          ? u.sprite.includes('chibi_frost')
+            ? 'hero_frost'
+            : 'enemy_boss'
           : u.isHero && u.heroId
           ? `hero_${u.heroId}`
           : !largeBattle && u.soldierType
@@ -502,7 +669,7 @@ export class ThreeUnitSystem {
           let tiltZ = recoilForward * 0.26;
           let tiltX = -recoilSide * 0.18;
           let spinYaw = 0;
-          let popScale = 1.0;
+          let popScale = u.isBoss && slotKey === 'hero_frost' ? 1.15 : 1.0;
 
           if (isDying) {
             if (!inst.hasNativeDeath) {
@@ -511,11 +678,10 @@ export class ThreeUnitSystem {
               tiltZ = Math.min(0.65, u.z * 0.008);
             }
           } else if (u.z > 4) {
-            // Knocked airborne tumble tilt
             tiltZ = Math.min(0.68, 0.22 + u.z * 0.007);
           } else if (u.skillAnimTimer > 0) {
             const prog = 1 - Math.min(1, u.skillAnimTimer / 0.95);
-            popScale = 1 + Math.sin(prog * Math.PI) * 0.16;
+            popScale *= 1 + Math.sin(prog * Math.PI) * 0.16;
             if (!inst.hasNativeSkill) {
               jumpY = Math.sin(prog * Math.PI) * 16;
               spinYaw = prog * Math.PI * 2;
@@ -571,7 +737,65 @@ export class ThreeUnitSystem {
         }
       }
 
-      if (u.isHero || u.isBoss) {
+      if (u.isBoss) {
+        activeBossIds.add(u.uid);
+        let bw = this.bossWarlords.get(u.uid);
+        if (!bw) {
+          bw = this.createBossWarlord3D();
+          this.bossWarlords.set(u.uid, bw);
+        }
+        bw.root.visible = true;
+        const posX = u.x + hitJitter * Math.cos(u.hitAngle);
+        const posZ = u.y + hitJitter * Math.sin(u.hitAngle);
+        const bob = isWalking ? Math.abs(Math.sin(u.walkPhase * 1.1)) * 2.2 : 0;
+        bw.root.position.set(posX, groundY + u.z + bob, posZ);
+
+        const fallZ = isDying
+          ? -deathProg * 1.4
+          : u.z > 4
+          ? Math.min(0.65, 0.18 + u.z * 0.008)
+          : recoilForward * 0.22;
+        bw.body.rotation.set(-recoilSide * 0.15, yaw, fallZ);
+
+        const stride = isWalking ? Math.sin(u.walkPhase * 1.1) * 0.52 : 0;
+        bw.legL.rotation.z = stride;
+        bw.legR.rotation.z = -stride;
+
+        const slamProg = u.skillAnimTimer > 0 ? 1 - Math.min(1, u.skillAnimTimer / 0.95) : 0;
+        if (u.skillAnimTimer > 0 && !isDying) {
+          bw.torso.rotation.z = -Math.sin(slamProg * Math.PI) * 0.42;
+          bw.swordPivot.rotation.z = -1.6 * Math.sin(slamProg * Math.PI);
+        } else if (isStrike) {
+          const st = Math.sin((u.attackAnim / 0.2) * Math.PI);
+          bw.torso.rotation.z = -0.32 * st;
+          bw.swordPivot.rotation.z = -1.45 * st;
+        } else if (isWindup) {
+          bw.torso.rotation.z = 0.22;
+          bw.swordPivot.rotation.z = 1.1;
+        } else {
+          bw.torso.rotation.z = isWalking ? -0.14 : Math.sin(u.animTime * 2.4) * 0.04;
+          bw.swordPivot.rotation.z = 0.25;
+        }
+
+        const fTier = flashNorm > 0.55 ? 2 : u.hitFlash > 0 ? 1 : u.skillAnimTimer > 0 && !isDying ? 3 : 0;
+        const fHex = fTier === 2 ? 0xfff1c2 : fTier === 1 ? 0xff3b3b : fTier === 3 ? 0xef4444 : 0x000000;
+        const fInt = fTier === 2 ? 1.1 : fTier === 1 ? 0.65 : fTier === 3 ? 0.48 : 0;
+        for (const fm of bw.flashMats) {
+          fm.emissive.setHex(fHex);
+          fm.emissiveIntensity = fInt;
+        }
+
+        bw.auraRing.visible = !isDying && u.z < 5;
+        bw.auraRing.scale.setScalar(1 + Math.sin(elapsedSec * 4.5 + i) * 0.09);
+        bw.telegraphRing.visible = Boolean(u.bossSkillPending && !isDying);
+        if (bw.telegraphRing.visible) {
+          const p = 1 - Math.max(0, u.bossTelegraphTimer) / 1.0;
+          bw.telegraphRing.scale.setScalar(0.35 + 0.65 * p);
+        }
+        continue;
+      }
+
+      if (u.isHero) {
         activeHeroIds.add(u.uid);
         let hb = this.heroBillboards.get(u.uid);
         if (!hb) {
@@ -798,7 +1022,7 @@ export class ThreeUnitSystem {
         1,
         1,
         1,
-        0xdbeafe
+        u.team === 'ally' ? 0x94a3b8 : 0x475569
       );
       setPartMatrix(
         this.crestPool,
@@ -841,18 +1065,18 @@ export class ThreeUnitSystem {
         setPartMatrix(this.shieldPool, sShieldIdx++, 4.2 + recoil, hipLocalY + 5.0, -2.5, 0, 0.15, torsoLean, 1, 1, 1, pal.armor);
         if (sSwordIdx < MAX_SOLDIERS) {
           const swAng = isStrike ? -1.1 : isWindup ? 0.8 : 0.15;
-          setPartMatrix(this.swordPool, sSwordIdx++, 2.5, hipLocalY + 4.5, 3.4, 0, 0, swAng, 0.8, 0.8, 0.8, 0xf1f5f9);
+          setPartMatrix(this.swordPool, sSwordIdx++, 2.5, hipLocalY + 4.5, 3.4, 0, 0, swAng, 0.8, 0.8, 0.8, 0xb8c2cc);
         }
       } else if (u.soldierType === 'spear' && sSpearIdx < MAX_SOLDIERS) {
         const thrust = isStrike ? 6.5 : isWindup ? -2.8 : 0;
         setPartMatrix(this.spearPool, sSpearIdx++, 1.5 + thrust, hipLocalY + 5.2, 3.2, 0, 0, torsoLean * 0.5, 1, 1, 1, pal.trim);
       } else if (u.soldierType === 'sword' && sSwordIdx < MAX_SOLDIERS) {
         const swAng = isStrike ? -1.35 : isWindup ? 1.05 : 0.25;
-        setPartMatrix(this.swordPool, sSwordIdx++, 2.8, hipLocalY + 5.0, 3.2, 0, 0, swAng, 1.15, 1.15, 1.15, 0xf8fafc);
+        setPartMatrix(this.swordPool, sSwordIdx++, 2.8, hipLocalY + 5.0, 3.2, 0, 0, swAng, 1.15, 1.15, 1.15, 0xcbd5e1);
       } else if (u.soldierType === 'archer' && sBowIdx < MAX_SOLDIERS) {
-        setPartMatrix(this.bowPool, sBowIdx++, 4.6, hipLocalY + 6.0, 0, 0, 0, torsoLean, 1, 1, 1, 0xd97706);
+        setPartMatrix(this.bowPool, sBowIdx++, 4.6, hipLocalY + 6.0, 0, 0, 0, torsoLean, 1, 1, 1, 0x78350f);
       } else if (isCav && cavIdx < MAX_CAV) {
-        const horseCol = u.team === 'ally' ? 0xe2e8f0 : 0x3f3f46;
+        const horseCol = u.team === 'ally' ? 0xc2c8d1 : 0x2a272b;
         const p = u.walkPhase * 1.2;
         const tilt = isWalking ? Math.sin(p - 0.4) * 0.1 : 0;
         setPartMatrix(this.horseBodyPool, cavIdx, 0, 7.8, 0, 0, 0, tilt, 1, 1, 1, horseCol);
@@ -900,6 +1124,11 @@ export class ThreeUnitSystem {
         hb.root.visible = false;
       }
     }
+    for (const [uid, bw] of this.bossWarlords) {
+      if (!activeBossIds.has(uid)) {
+        bw.root.visible = false;
+      }
+    }
     for (const [uid, inst] of this.gltfInstances) {
       if (!activeGltfIds.has(uid)) {
         inst.root.visible = false;
@@ -911,6 +1140,7 @@ export class ThreeUnitSystem {
     for (const d of this.disposables) d.dispose();
     for (const inst of this.gltfInstances.values()) inst.dispose();
     this.gltfInstances.clear();
+    this.bossWarlords.clear();
     this.gltfRegistry.dispose();
     this.heroBillboards.clear();
     this.spriteTexCache.clear();

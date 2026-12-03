@@ -6,7 +6,7 @@ function parseArgs(argv) {
   const args = {
     url: 'http://localhost:4173/',
     out: path.resolve('playtest_output'),
-    version: 'v0.12.2',
+    version: 'v0.13.0',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];

@@ -48,39 +48,40 @@ export function getTerrainHeight(
   theme: 'plains' | 'ruins' | 'volcano',
   seed: number
 ): number {
-  // 1. Gentle rolling battlefield relief
-  const hillAmp = theme === 'volcano' ? 6.5 : theme === 'ruins' ? 4.5 : 4.0;
+  // 1. Multi-octave battlefield relief (real hills & ridges, no tabletop flatness)
+  const hillAmp = theme === 'volcano' ? 12.5 : theme === 'ruins' ? 9.5 : 8.2;
   let h =
-    Math.sin(x * 0.0045 + (seed % 11)) * Math.cos(z * 0.0055) * hillAmp +
-    Math.sin(x * 0.011 - z * 0.009) * 1.6;
+    Math.sin(x * 0.0042 + (seed % 11)) * Math.cos(z * 0.0052) * hillAmp +
+    Math.sin(x * 0.0095 - z * 0.0085) * 3.1 +
+    Math.cos(x * 0.022 + z * 0.019) * 1.1;
 
   // 2. Sculpted north & south valley embankments
-  const edgeMargin = 115;
+  const edgeMargin = 122;
   if (z < edgeMargin) {
     const t = (edgeMargin - z) / edgeMargin;
-    h += t * t * 48;
+    h += t * t * 62;
   } else if (z > worldHeight - edgeMargin) {
     const t = (z - (worldHeight - edgeMargin)) / edgeMargin;
-    h += t * t * 48;
+    h += t * t * 62;
   }
 
   // 3. Carved meandering riverbed / canal / magma fissure
   const rx = getRiverCenterX(z, worldWidth, worldHeight, seed);
   const riverDist = Math.abs(x - rx);
-  if (riverDist < 42) {
-    const t = 1 - riverDist / 42;
+  if (riverDist < 48) {
+    const t = 1 - riverDist / 48;
     const smooth = t * t * (3 - 2 * t);
-    // Flatten right across the 3 bridge crossings so units walk over the bridge deck cleanly
+    // Flatten across the 3 bridge crossings so units march cleanly over bridge decks
     let bridgeMask = 0;
     for (const yr of [0.23, 0.5, 0.77]) {
       const bz = worldHeight * yr;
       const dz = Math.abs(z - bz);
-      if (dz < 28) {
-        bridgeMask = Math.max(bridgeMask, 1 - dz / 28);
+      if (dz < 32) {
+        bridgeMask = Math.max(bridgeMask, 1 - dz / 32);
       }
     }
-    const bridgeRaised = h * (1 - bridgeMask) + 2.2 * bridgeMask;
-    h = bridgeRaised - smooth * (1 - bridgeMask) * 16;
+    const bridgeRaised = h * (1 - bridgeMask) + 3.2 * bridgeMask;
+    h = bridgeRaised - smooth * (1 - bridgeMask) * 19;
   }
 
   return h;
@@ -148,7 +149,8 @@ export function buildThreeTerrain(
     worldHeight,
     theme,
     controlPoints,
-    seed
+    seed,
+    true
   );
   const albedoTex = new THREE.CanvasTexture(albedoCanvas);
   albedoTex.colorSpace = THREE.SRGBColorSpace;
@@ -158,13 +160,13 @@ export function buildThreeTerrain(
   const roughnessTex = buildTerrainRoughnessTexture();
 
   const terrainMat = new THREE.MeshStandardMaterial({
-    color: 0xb8bcc4,
+    color: 0xd0d4dc,
     map: albedoTex,
     bumpMap: bumpTex,
-    bumpScale: 1.75,
+    bumpScale: 2.35,
     roughnessMap: roughnessTex,
     roughness: 1.0,
-    metalness: 0.14,
+    metalness: 0.06,
   });
 
   const terrainMesh = new THREE.Mesh(planeGeo, terrainMat);
@@ -174,8 +176,8 @@ export function buildThreeTerrain(
   group.add(terrainMesh);
   disposables.push(planeGeo, albedoTex, bumpTex, roughnessTex, terrainMat);
 
-  // 2. 3D River / Canal / Magma Fissure Ribbon
-  const waterGeo = new THREE.PlaneGeometry(76, worldHeight, 6, 48);
+  // 2. 3D River / Canal / Magma Fissure Ribbon (moody reflective water vs glowing crusted magma)
+  const waterGeo = new THREE.PlaneGeometry(82, worldHeight, 8, 56);
   const wPos = waterGeo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < wPos.count; i++) {
     const lx = wPos.getX(i);
@@ -189,66 +191,79 @@ export function buildThreeTerrain(
   const waterMat =
     theme === 'volcano'
       ? new THREE.MeshStandardMaterial({
-          color: 0xf97316,
-          emissive: 0xea580c,
-          emissiveIntensity: 1.4,
-          roughness: 0.35,
-          metalness: 0.1,
+          color: 0xd9480f,
+          emissive: 0xc2410c,
+          emissiveIntensity: 1.35,
+          roughness: 0.42,
+          metalness: 0.12,
         })
       : theme === 'ruins'
       ? new THREE.MeshStandardMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0c4a6e,
-          emissiveIntensity: 0.35,
-          roughness: 0.18,
-          metalness: 0.35,
+          color: 0x1e3545,
+          emissive: 0x091622,
+          emissiveIntensity: 0.18,
+          roughness: 0.12,
+          metalness: 0.52,
+          envMapIntensity: 1.7,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.84,
         })
       : new THREE.MeshStandardMaterial({
-          color: 0x0ea5e9,
-          emissive: 0x0369a1,
-          emissiveIntensity: 0.22,
-          roughness: 0.14,
-          metalness: 0.25,
+          color: 0x1b424f,
+          emissive: 0x08232e,
+          emissiveIntensity: 0.14,
+          roughness: 0.11,
+          metalness: 0.48,
+          envMapIntensity: 1.7,
           transparent: true,
-          opacity: 0.76,
+          opacity: 0.82,
         });
 
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.rotation.x = -Math.PI / 2;
-  waterMesh.position.set(worldWidth * 0.5, -5.5, worldHeight * 0.5);
+  waterMesh.position.set(worldWidth * 0.5, -6.2, worldHeight * 0.5);
   waterMesh.receiveShadow = true;
   group.add(waterMesh);
   disposables.push(waterGeo, waterMat);
 
-  // 3. 3D Bridges across the River / Magma Fissure (with PBR wood/stone textures)
+  // 3. Heavy 3D Bridges across River / Magma Fissure (arched stone piers + PBR wood/stone + iron bracing)
   const pbr = getPbrTextures();
-  const deckGeo = new THREE.BoxGeometry(82, 4, 48);
-  const railGeo = new THREE.BoxGeometry(84, 6, 4);
-  const postGeo = new THREE.CylinderGeometry(2.2, 2.6, 14, 8);
+  const deckGeo = new THREE.BoxGeometry(102, 5.5, 56);
+  const abutmentGeo = new THREE.BoxGeometry(20, 18, 60);
+  const railGeo = new THREE.BoxGeometry(104, 7.5, 4.5);
+  const postGeo = new THREE.CylinderGeometry(2.6, 3.2, 18, 8);
   const useStoneBridge = theme !== 'plains';
   const bridgePair = useStoneBridge ? pbr.stone : pbr.wood;
   const bridgeMat = new THREE.MeshStandardMaterial({
-    color: theme === 'volcano' ? 0x6b6460 : theme === 'ruins' ? 0x94a3b8 : 0xb87b44,
+    color: theme === 'volcano' ? 0x524c48 : theme === 'ruins' ? 0x768291 : 0x8b5e34,
     map: bridgePair.map,
     bumpMap: bridgePair.bumpMap,
-    bumpScale: 1.4,
-    roughness: 0.82,
+    bumpScale: 1.6,
+    roughnessMap: bridgePair.roughnessMap,
+    roughness: 0.9,
   });
   const railMat = new THREE.MeshStandardMaterial({
-    color: theme === 'volcano' ? 0x9c948e : theme === 'ruins' ? 0xcbd5e1 : 0xd99b52,
+    color: theme === 'volcano' ? 0x6b645f : theme === 'ruins' ? 0x9aa4b2 : 0xa67443,
     map: bridgePair.map,
     bumpMap: bridgePair.bumpMap,
-    bumpScale: 1.1,
-    roughness: 0.76,
+    bumpScale: 1.3,
+    roughnessMap: bridgePair.roughnessMap,
+    roughness: 0.86,
   });
-  disposables.push(deckGeo, railGeo, postGeo, bridgeMat, railMat);
+  const pierMat = new THREE.MeshStandardMaterial({
+    color: theme === 'volcano' ? 0x3b3532 : 0x56606d,
+    map: pbr.stone.map,
+    bumpMap: pbr.stone.bumpMap,
+    bumpScale: 1.5,
+    roughnessMap: pbr.stone.roughnessMap,
+    roughness: 0.94,
+  });
+  disposables.push(deckGeo, abutmentGeo, railGeo, postGeo, bridgeMat, railMat, pierMat);
 
   for (const yr of [0.23, 0.5, 0.77]) {
     const bz = worldHeight * yr;
     const bx = getRiverCenterX(bz, worldWidth, worldHeight, seed);
-    const by = 2.6;
+    const by = 3.2;
 
     const deck = new THREE.Mesh(deckGeo, bridgeMat);
     deck.position.set(bx, by, bz);
@@ -256,15 +271,23 @@ export function buildThreeTerrain(
     deck.receiveShadow = true;
     group.add(deck);
 
-    for (const side of [-22, 22]) {
+    for (const ax of [-44, 44]) {
+      const pier = new THREE.Mesh(abutmentGeo, pierMat);
+      pier.position.set(bx + ax, by - 7.5, bz);
+      pier.castShadow = true;
+      pier.receiveShadow = true;
+      group.add(pier);
+    }
+
+    for (const side of [-26, 26]) {
       const rail = new THREE.Mesh(railGeo, railMat);
-      rail.position.set(bx, by + 4.5, bz + side);
+      rail.position.set(bx, by + 5.2, bz + side);
       rail.castShadow = true;
       group.add(rail);
 
-      for (const px of [-36, 0, 36]) {
+      for (const px of [-46, 0, 46]) {
         const post = new THREE.Mesh(postGeo, railMat);
-        post.position.set(bx + px, by + 1, bz + side);
+        post.position.set(bx + px, by + 2.2, bz + side);
         post.castShadow = true;
         group.add(post);
       }
@@ -292,9 +315,9 @@ export function buildThreeTerrain(
     const z = topBand ? 38 + rng() * 68 : worldHeight - 106 + rng() * 68;
     const y = getTerrainHeight(x, z, worldWidth, worldHeight, theme, seed);
     if (rng() < 0.72) {
-      treeTransforms.push({ x, y, z, s: 0.9 + rng() * 0.55, rot: rng() * Math.PI * 2 });
+      treeTransforms.push({ x, y, z, s: 1.42 + rng() * 0.75, rot: rng() * Math.PI * 2 });
     } else {
-      rockTransforms.push({ x, y, z, s: 0.8 + rng() * 0.65, rot: rng() * Math.PI * 2 });
+      rockTransforms.push({ x, y, z, s: 1.25 + rng() * 0.95, rot: rng() * Math.PI * 2 });
     }
   }
 
@@ -303,16 +326,29 @@ export function buildThreeTerrain(
     const x = 180 + rng() * (worldWidth - 360);
     const z = 145 + rng() * (worldHeight - 290);
     if (x < 480 || x > worldWidth - 480) continue;
-    if (Math.abs(x - getRiverCenterX(z, worldWidth, worldHeight, seed)) < 58) continue;
-    if (sortedCps.some((c) => Math.hypot(c.x - x, c.y - z) < c.radius + 55)) continue;
-    if (roadSegments.some((s) => pointToSegmentDist(x, z, s.ax, s.ay, s.bx, s.by) < 52)) continue;
+    if (Math.abs(x - getRiverCenterX(z, worldWidth, worldHeight, seed)) < 68) continue;
+    if (sortedCps.some((c) => Math.hypot(c.x - x, c.y - z) < c.radius + 65)) continue;
+    if (roadSegments.some((s) => pointToSegmentDist(x, z, s.ax, s.ay, s.bx, s.by) < 58)) continue;
 
     const y = getTerrainHeight(x, z, worldWidth, worldHeight, theme, seed);
     if (rng() < 0.55) {
-      treeTransforms.push({ x, y, z, s: 0.82 + rng() * 0.38, rot: rng() * Math.PI * 2 });
+      treeTransforms.push({ x, y, z, s: 1.32 + rng() * 0.55, rot: rng() * Math.PI * 2 });
     } else {
-      rockTransforms.push({ x, y, z, s: 0.72 + rng() * 0.45, rot: rng() * Math.PI * 2 });
+      rockTransforms.push({ x, y, z, s: 1.15 + rng() * 0.65, rot: rng() * Math.PI * 2 });
     }
+  }
+
+  // Scattered shoreline boulders along riverbanks (avoiding bridges)
+  const bankRocks = worldWidth > 2000 ? 42 : 28;
+  for (let i = 0; i < bankRocks; i++) {
+    const z = 95 + rng() * (worldHeight - 190);
+    const onBridge = [0.23, 0.5, 0.77].some((yr) => Math.abs(z - worldHeight * yr) < 42);
+    if (onBridge) continue;
+    const rx = getRiverCenterX(z, worldWidth, worldHeight, seed);
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = rx + side * (42 + rng() * 14);
+    const y = getTerrainHeight(x, z, worldWidth, worldHeight, theme, seed);
+    rockTransforms.push({ x, y, z, s: 0.75 + rng() * 0.65, rot: rng() * Math.PI * 2 });
   }
 
   const dummy = new THREE.Object3D();
@@ -336,11 +372,12 @@ export function buildThreeTerrain(
     } else if (theme === 'ruins') {
       const colGeo = new THREE.CylinderGeometry(5.5, 6.5, 34, 8);
       const colMat = new THREE.MeshStandardMaterial({
-        color: 0x94a3b8,
+        color: 0x768291,
         map: pbr.stone.map,
         bumpMap: pbr.stone.bumpMap,
-        bumpScale: 1.2,
-        roughness: 0.82,
+        bumpScale: 1.4,
+        roughnessMap: pbr.stone.roughnessMap,
+        roughness: 0.9,
       });
       const capGeo = new THREE.BoxGeometry(15, 5, 15);
       const colInst = new THREE.InstancedMesh(colGeo, colMat, treeTransforms.length);
@@ -398,10 +435,12 @@ export function buildThreeTerrain(
   if (rockTransforms.length > 0) {
     const rockGeo = new THREE.DodecahedronGeometry(9, 0);
     const rockMat = new THREE.MeshStandardMaterial({
-      color: theme === 'volcano' ? 0x57504c : theme === 'ruins' ? 0x64748b : 0x9ca3af,
+      color: theme === 'volcano' ? 0x45403d : theme === 'ruins' ? 0x5c6675 : 0x737982,
+      map: pbr.stone.map,
       bumpMap: pbr.stone.bumpMap,
-      bumpScale: 1.6,
-      roughness: 0.9,
+      bumpScale: 1.8,
+      roughnessMap: pbr.stone.roughnessMap,
+      roughness: 0.94,
       flatShading: true,
     });
     const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockTransforms.length);

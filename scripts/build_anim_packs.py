@@ -714,12 +714,208 @@ def build_ranged_spec():
     return {"Idle": idle, "Run": run, "Attack": attack, "Skill": skill, "Death": make_common_death_keyframes()}
 
 
+def build_cavalry_rider_spec():
+    """Mounted lance-and-shield riding poses (straddling horse saddle, couched lance, no bipedal walk legs)."""
+    # Straddling seated leg posture: thighs pitched forward (-70 deg) and splayed around saddle (-30 / +30 deg Y),
+    # shins drop nearly straight down (+14 deg back) gripping horse flanks, feet level in stirrups.
+    leg_pose = dict(
+        l_up_leg=(-70, -30, 0),
+        l_leg=(14, -28, 0),
+        l_foot=(-10, -24, 0),
+        r_up_leg=(-70, 30, 0),
+        r_leg=(14, 28, 0),
+        r_foot=(-10, 24, 0),
+    )
+
+    idle_a = pose_chain(
+        hips_rot=(6, 0, -6),
+        spine_lean=8,
+        spine_turn=6,
+        head_yaw=4,
+        head_pitch=2,
+        l_arm=(18, 44, -44),
+        l_fore=(24, 14, -72),
+        l_hand=(16, 8, -76),
+        r_arm=(14, -46, 16),
+        r_fore=(28, 6, 48),
+        r_hand=(16, 18, 52),
+        **leg_pose,
+    )
+    idle_b = pose_chain(
+        hips_rot=(8, 0, -6),
+        spine_lean=10,
+        spine_turn=8,
+        head_yaw=4,
+        head_pitch=4,
+        l_arm=(20, 42, -46),
+        l_fore=(26, 12, -74),
+        l_hand=(18, 6, -78),
+        r_arm=(16, -44, 18),
+        r_fore=(30, 8, 50),
+        r_hand=(18, 18, 54),
+        **leg_pose,
+    )
+    idle = [
+        (0, idle_a, (0.0, 0.0, -0.22)),
+        (24, idle_b, (0.0, 0.0, -0.24)),
+        (48, idle_a, (0.0, 0.0, -0.22)),
+    ]
+
+    # Mounted Gallop (16f loop, pure keyframed lower+upper body so legs stay seated in saddle)
+    run_0 = pose_chain(
+        hips_rot=(12, 0, -4),
+        spine_lean=22,
+        spine_turn=8,
+        head_pitch=6,
+        l_arm=(20, 38, -50),
+        l_fore=(24, 10, -74),
+        l_hand=(16, 6, -78),
+        r_arm=(16, -34, 24),
+        r_fore=(24, -10, 56),
+        r_hand=(16, -4, 68),
+        l_up_leg=(-72, -31, 0),
+        l_leg=(18, -28, 0),
+        l_foot=(-12, -24, 0),
+        r_up_leg=(-72, 31, 0),
+        r_leg=(18, 28, 0),
+        r_foot=(-12, 24, 0),
+    )
+    run_4 = pose_chain(
+        hips_rot=(16, 0, -2),
+        spine_lean=26,
+        spine_turn=10,
+        head_pitch=8,
+        l_arm=(22, 36, -54),
+        l_fore=(26, 8, -76),
+        l_hand=(18, 4, -80),
+        r_arm=(18, -30, 32),
+        r_fore=(24, -10, 62),
+        r_hand=(14, -12, 72),
+        l_up_leg=(-76, -32, 0),
+        l_leg=(22, -28, 0),
+        l_foot=(-14, -24, 0),
+        r_up_leg=(-76, 32, 0),
+        r_leg=(22, 28, 0),
+        r_foot=(-14, 24, 0),
+    )
+    run_8 = pose_chain(
+        hips_rot=(10, 0, -6),
+        spine_lean=20,
+        spine_turn=6,
+        head_pitch=5,
+        l_arm=(18, 40, -48),
+        l_fore=(22, 12, -72),
+        l_hand=(14, 8, -76),
+        r_arm=(14, -36, 20),
+        r_fore=(22, -8, 52),
+        r_hand=(16, 0, 64),
+        **leg_pose,
+    )
+    run = [
+        (0, run_0, (0.0, 0.0, -0.23)),
+        (4, run_4, (0.0, -0.02, -0.19)),
+        (8, run_8, (0.0, 0.0, -0.25)),
+        (12, run_4, (0.0, -0.02, -0.20)),
+        (16, run_0, (0.0, 0.0, -0.23)),
+    ]
+
+    # Attack (12f = 0.50s): pullback right lance along flank -> explosive forward couched thrust
+    atk_4 = pose_chain(
+        hips_rot=(8, 0, -22),
+        spine_lean=12,
+        spine_turn=-22,
+        head_yaw=18,
+        l_arm=(22, 34, -52),
+        l_fore=(24, 10, -76),
+        l_hand=(16, 6, -80),
+        r_arm=(16, -34, -36),
+        r_fore=(28, 4, 22),
+        r_hand=(18, 16, 26),
+        **leg_pose,
+    )
+    atk_7 = pose_chain(
+        hips_rot=(16, 0, 22),
+        spine_lean=28,
+        spine_turn=28,
+        head_yaw=-16,
+        head_pitch=8,
+        l_arm=(16, 44, -32),
+        l_fore=(20, 16, -62),
+        l_hand=(14, 12, -68),
+        r_arm=(22, -12, 74),
+        r_fore=(16, -4, 84),
+        r_hand=(8, -68, 80),
+        **leg_pose,
+    )
+    attack = [
+        (0, idle_a, (0.0, 0.0, -0.22)),
+        (4, atk_4, (0.0, 0.05, -0.22)),
+        (7, atk_7, (0.0, -0.10, -0.20)),
+        (12, idle_a, (0.0, 0.0, -0.22)),
+    ]
+
+    # Skill (23f = 0.96s): 銀翼聖槍貫陣 — raise lance high as horse rears, then full-charge piercing skewering thrust
+    sk_6 = pose_chain(
+        hips_rot=(-8, 0, -14),
+        spine_lean=-8,
+        spine_turn=-16,
+        head_pitch=-12,
+        l_arm=(24, 34, -56),
+        l_fore=(26, 12, -80),
+        r_arm=(42, 46, 36),
+        r_fore=(54, 56, 48),
+        r_hand=(48, 52, 55),
+        **leg_pose,
+    )
+    sk_14 = pose_chain(
+        hips_rot=(20, 0, 26),
+        spine_lean=34,
+        spine_turn=32,
+        head_pitch=10,
+        l_arm=(18, 44, -34),
+        l_fore=(22, 16, -68),
+        r_arm=(24, -14, 78),
+        r_fore=(18, -6, 86),
+        r_hand=(10, -68, 84),
+        **leg_pose,
+    )
+    skill = [
+        (0, idle_a, (0.0, 0.0, -0.22)),
+        (6, sk_6, (0.0, 0.04, -0.12)),
+        (14, sk_14, (0.0, -0.14, -0.21)),
+        (23, idle_a, (0.0, 0.0, -0.22)),
+    ]
+
+    # Death (12f): rider thrown from saddle to the ground
+    d_end = pose_chain(
+        hips_rot=(82, 18, -28),
+        spine_lean=84,
+        head_pitch=70,
+        l_arm=(72, 24, -30),
+        l_fore=(80, 14, -20),
+        r_arm=(76, -24, 32),
+        r_fore=(82, -16, 22),
+        l_up_leg=(62, -18, -10),
+        l_leg=(78, -14, -10),
+        r_up_leg=(54, 18, 10),
+        r_leg=(74, 14, 10),
+    )
+    death = [
+        (0, idle_a, (0.0, 0.0, -0.22)),
+        (5, pose_chain(hips_rot=(18, 12, -24), spine_lean=-18, **leg_pose), (0.0, 0.14, -0.28)),
+        (12, d_end, (0.0, 0.24, -0.78)),
+    ]
+
+    return {"Idle": idle, "Run": run, "Attack": attack, "Skill": skill, "Death": death}
+
+
 PACK_BUILDERS = {
     "pack_spear_shield.glb": build_spear_shield_spec,
     "pack_blade_melee.glb": build_blade_melee_spec,
     "pack_dual_blade.glb": build_dual_blade_spec,
     "pack_caster.glb": build_caster_spec,
     "pack_ranged.glb": build_ranged_spec,
+    "pack_cavalry_rider.glb": build_cavalry_rider_spec,
 }
 
 
@@ -775,7 +971,10 @@ def build_single_pack(filename: str, spec_fn):
         act = create_keyframed_action(arm_obj, rest_mats, clip_name, spec[clip_name])
         actions.append(act)
 
-    run_act = create_armed_run_action(arm_obj, rest_mats, base_run_act, spec["Run"])
+    if len(spec["Run"][0]) == 3:
+        run_act = create_keyframed_action(arm_obj, rest_mats, "Run", spec["Run"])
+    else:
+        run_act = create_armed_run_action(arm_obj, rest_mats, base_run_act, spec["Run"])
     actions.insert(1, run_act)
 
     # Remove original Running action if unused

@@ -34,20 +34,21 @@ def create_brushed_metal_maps(size: int = 256) -> tuple[bpy.types.Image, bpy.typ
     heights = [[0.0] * size for _ in range(size)]
     rough_vals = [[0.20] * size for _ in range(size)]
 
-    # Deterministic per-row brushed streaks + subtle multi-frequency hammered ripples
+    # Deterministic per-row brushed streaks + multi-frequency hammered ripples + battle nicks
     for y in range(size):
         row_seed = ((y * 1664525 + 1013904223) & 0xFFFF) / 65535.0
-        streak_amp = (row_seed - 0.5) * 0.55
+        streak_amp = (row_seed - 0.5) * 0.42
         ay = (2.0 * math.pi * y) / size
         for x in range(size):
             ax = (2.0 * math.pi * x) / size
+            nick = 1.0 if ((x * 41 + y * 97) % 347 == 0) else 0.0
             fine = math.sin(ax * 6.0 + row_seed * 6.28) * 0.14 + math.sin(ax * 19.0 + ay * 2.0) * 0.08
             hammer = math.sin(ax * 4.0) * math.cos(ay * 4.0) * 0.18 + math.sin(ax * 9.0 - ay * 7.0) * 0.09
-            h = streak_amp + fine + hammer
+            h = streak_amp + fine + hammer - nick * 0.45
             heights[y][x] = h
-            # Target metal roughness range ~0.14 .. 0.27 (mean ~0.20)
-            r = 0.205 + (row_seed - 0.5) * 0.075 - hammer * 0.10
-            rough_vals[y][x] = max(0.12, min(0.30, r))
+            # High-contrast forged steel roughness (~0.13 raw scratch .. ~0.34 oil-quenched recess)
+            r = 0.22 + (row_seed - 0.5) * 0.09 - hammer * 0.12 - nick * 0.08
+            rough_vals[y][x] = max(0.12, min(0.36, r))
 
     norm_pixels = [0.0] * (size * size * 4)
     rough_pixels = [0.0] * (size * size * 4)
@@ -2847,6 +2848,227 @@ def build_soldier_longbow(out_path: str):
     finalize_and_export(obj, mesh, bm, out_path)
 
 
+def build_enemy_axe(out_path: str):
+    """Build enemy orc/goblin warrior's dark bearded iron battleaxe."""
+    reset_scene()
+    norm_img, rough_img = create_brushed_metal_maps(256)
+    mesh = bpy.data.meshes.new("EnemyAxeMesh")
+    obj = bpy.data.objects.new("EnemyAxe", mesh)
+    bpy.context.collection.objects.link(obj)
+
+    mat_iron = make_pbr_mat("EnemyAxeIron", (0.28, 0.30, 0.34, 1.0), 0.92, 0.26, norm_img, rough_img, 0.38)
+    mat_edge = make_pbr_mat("EnemyAxeEdge", (0.72, 0.75, 0.80, 1.0), 0.96, 0.16, norm_img, rough_img, 0.32)
+    mat_wood = make_pbr_mat("EnemyAxeWood", (0.18, 0.11, 0.07, 1.0), 0.0, 0.78)
+    mat_crimson = make_pbr_mat("EnemyAxeWrap", (0.42, 0.06, 0.08, 1.0), 0.0, 0.76)
+    for m in (mat_iron, mat_edge, mat_wood, mat_crimson):
+        mesh.materials.append(m)
+
+    bm = bmesh.new()
+    # Shaft + iron spike pommel
+    add_lofted_rings(bm, [circle_ring(-0.22, 0.015, 0.015, 10), circle_ring(0.54, 0.018, 0.018, 10)], mat_idx=2)
+    add_lofted_rings(bm, [circle_ring(-0.14, 0.018, 0.018, 10), circle_ring(0.08, 0.019, 0.019, 10)], mat_idx=3)
+    add_lofted_rings(bm, [circle_ring(-0.22, 0.018, 0.018, 8), circle_ring(-0.34, 0.002, 0.002, 8)], mat_idx=0)
+    # Socket head + top spike
+    add_lofted_rings(bm, [circle_ring(0.46, 0.028, 0.032, 8), circle_ring(0.62, 0.026, 0.030, 8)], mat_idx=0)
+    add_lofted_rings(bm, [diamond_ring(0.61, 0.012, 0.018), diamond_ring(0.78, 0.002, 0.002)], mat_idx=1)
+    # Curved bearded axe blade (+Z) & back spike (-Z)
+    axe_body = [
+        [Vector((0.014, 0.45, 0.02)), Vector((0.014, 0.60, 0.02)), Vector((-0.014, 0.60, 0.02)), Vector((-0.014, 0.45, 0.02))],
+        [Vector((0.010, 0.39, 0.14)), Vector((0.010, 0.64, 0.14)), Vector((-0.010, 0.64, 0.14)), Vector((-0.010, 0.39, 0.14))],
+    ]
+    add_lofted_rings(bm, axe_body, mat_idx=0)
+    axe_edge = [
+        [Vector((0.010, 0.39, 0.14)), Vector((0.010, 0.64, 0.14)), Vector((-0.010, 0.64, 0.14)), Vector((-0.010, 0.39, 0.14))],
+        [Vector((0.002, 0.32, 0.22)), Vector((0.002, 0.68, 0.21)), Vector((-0.002, 0.68, 0.21)), Vector((-0.002, 0.32, 0.22))],
+    ]
+    add_lofted_rings(bm, axe_edge, mat_idx=1)
+    add_lofted_rings(bm, [
+        [Vector((0.009, 0.50, -0.02)), Vector((0.009, 0.57, -0.02)), Vector((-0.009, 0.57, -0.02)), Vector((-0.009, 0.50, -0.02))],
+        [Vector((0.002, 0.54, -0.14)), Vector((0.002, 0.56, -0.14)), Vector((-0.002, 0.56, -0.14)), Vector((-0.002, 0.54, -0.14))],
+    ], mat_idx=0)
+    finalize_and_export(obj, mesh, bm, out_path)
+
+
+def build_enemy_spiked_shield(out_path: str):
+    """Build enemy spiked dark-iron war shield with crimson warpaint sigil."""
+    reset_scene()
+    norm_img, rough_img = create_brushed_metal_maps(256)
+    mesh = bpy.data.meshes.new("EnemySpikedShieldMesh")
+    obj = bpy.data.objects.new("EnemySpikedShield", mesh)
+    bpy.context.collection.objects.link(obj)
+
+    mat_iron = make_pbr_mat("EnemyShieldIron", (0.24, 0.26, 0.30, 1.0), 0.90, 0.28, norm_img, rough_img, 0.40)
+    mat_rim = make_pbr_mat("EnemyShieldRim", (0.58, 0.62, 0.68, 1.0), 0.95, 0.20, norm_img, rough_img, 0.34)
+    mat_crimson = make_pbr_mat("EnemyShieldSigil", (0.52, 0.06, 0.08, 1.0), 0.20, 0.52)
+    for m in (mat_iron, mat_rim, mat_crimson):
+        mesh.materials.append(m)
+
+    bm = bmesh.new()
+    # Slightly domed circular iron buckler/warshield in XY plane (+Z outward)
+    rings = []
+    segs = 16
+    for r_i, (rad, zz) in enumerate([(0.05, 0.06), (0.16, 0.045), (0.26, 0.02), (0.29, 0.0), (0.29, -0.025)]):
+        ring = []
+        for s in range(segs):
+            a = (2.0 * math.pi * s) / segs
+            ring.append(Vector((math.cos(a) * rad, math.sin(a) * rad, zz)))
+        rings.append(ring)
+    add_lofted_rings(bm, rings, mat_idx=0)
+    # Central iron spike boss
+    boss = [
+        [Vector((math.cos(2 * math.pi * i / 8) * 0.065, math.sin(2 * math.pi * i / 8) * 0.065, 0.055)) for i in range(8)],
+        [Vector((math.cos(2 * math.pi * i / 8) * 0.015, math.sin(2 * math.pi * i / 8) * 0.015, 0.155)) for i in range(8)],
+        [Vector((math.cos(2 * math.pi * i / 8) * 0.002, math.sin(2 * math.pi * i / 8) * 0.002, 0.195)) for i in range(8)],
+    ]
+    add_lofted_rings(bm, boss, mat_idx=1)
+    # 8 rim spikes
+    for k in range(8):
+        a = (2.0 * math.pi * k) / 8.0
+        ca, sa = math.cos(a), math.sin(a)
+        sp_base = [
+            Vector((ca * 0.28 + sa * 0.016, sa * 0.28 - ca * 0.016, 0.0)),
+            Vector((ca * 0.28, sa * 0.28, 0.016)),
+            Vector((ca * 0.28 - sa * 0.016, sa * 0.28 + ca * 0.016, 0.0)),
+            Vector((ca * 0.28, sa * 0.28, -0.016)),
+        ]
+        sp_tip = [
+            Vector((ca * 0.36 + sa * 0.002, sa * 0.36 - ca * 0.002, 0.005)),
+            Vector((ca * 0.36, sa * 0.36, 0.007)),
+            Vector((ca * 0.36 - sa * 0.002, sa * 0.36 + ca * 0.002, 0.005)),
+            Vector((ca * 0.36, sa * 0.36, 0.003)),
+        ]
+        add_lofted_rings(bm, [sp_base, sp_tip], mat_idx=1)
+    # Crimson warpaint cross bands
+    add_lofted_rings(bm, [
+        [Vector((-0.025, -0.22, 0.032)), Vector((0.025, -0.22, 0.032)), Vector((0.025, 0.22, 0.032)), Vector((-0.025, 0.22, 0.032))],
+        [Vector((-0.020, -0.22, 0.046)), Vector((0.020, -0.22, 0.046)), Vector((0.020, 0.22, 0.046)), Vector((-0.020, 0.22, 0.046))],
+    ], mat_idx=2)
+    finalize_and_export(obj, mesh, bm, out_path)
+
+
+def build_enemy_jagged_halberd(out_path: str):
+    """Build enemy serrated dark-iron polearm / goblin halberd."""
+    reset_scene()
+    norm_img, rough_img = create_brushed_metal_maps(256)
+    mesh = bpy.data.meshes.new("EnemyHalberdMesh")
+    obj = bpy.data.objects.new("EnemyHalberd", mesh)
+    bpy.context.collection.objects.link(obj)
+    mat_iron = make_pbr_mat("EnemyHalbIron", (0.28, 0.30, 0.33, 1.0), 0.92, 0.26, norm_img, rough_img, 0.36)
+    mat_edge = make_pbr_mat("EnemyHalbEdge", (0.76, 0.79, 0.84, 1.0), 0.96, 0.16, norm_img, rough_img, 0.30)
+    mat_wood = make_pbr_mat("EnemyHalbWood", (0.17, 0.11, 0.07, 1.0), 0.0, 0.78)
+    for m in (mat_iron, mat_edge, mat_wood):
+        mesh.materials.append(m)
+
+    bm = bmesh.new()
+    add_lofted_rings(bm, [circle_ring(-0.75, 0.015, 0.015, 10), circle_ring(0.86, 0.017, 0.017, 10)], mat_idx=2)
+    add_lofted_rings(bm, [circle_ring(0.82, 0.022, 0.022, 10), circle_ring(0.95, 0.022, 0.022, 10)], mat_idx=0)
+    add_lofted_rings(bm, [diamond_ring(0.94, 0.014, 0.026), diamond_ring(1.12, 0.016, 0.044), diamond_ring(1.36, 0.002, 0.003)], mat_idx=1)
+    add_lofted_rings(bm, [
+        [Vector((0.010, 0.88, 0.016)), Vector((0.010, 1.06, 0.016)), Vector((-0.010, 1.06, 0.016)), Vector((-0.010, 0.88, 0.016))],
+        [Vector((0.003, 0.82, 0.155)), Vector((0.003, 1.14, 0.150)), Vector((-0.003, 1.14, 0.150)), Vector((-0.003, 0.82, 0.155))],
+    ], mat_idx=1)
+    finalize_and_export(obj, mesh, bm, out_path)
+
+
+def build_enemy_blackiron_greatsword(out_path: str):
+    """Build enemy notched black-iron executioner greatsword."""
+    reset_scene()
+    norm_img, rough_img = create_brushed_metal_maps(256)
+    mesh = bpy.data.meshes.new("EnemyGreatswordMesh")
+    obj = bpy.data.objects.new("EnemyGreatsword", mesh)
+    bpy.context.collection.objects.link(obj)
+    mat_iron = make_pbr_mat("BlackIron", (0.22, 0.24, 0.28, 1.0), 0.92, 0.26, norm_img, rough_img, 0.38)
+    mat_edge = make_pbr_mat("BlackIronEdge", (0.74, 0.78, 0.83, 1.0), 0.96, 0.16, norm_img, rough_img, 0.32)
+    mat_wrap = make_pbr_mat("BlackIronWrap", (0.28, 0.05, 0.07, 1.0), 0.0, 0.74)
+    for m in (mat_iron, mat_edge, mat_wrap):
+        mesh.materials.append(m)
+
+    bm = bmesh.new()
+    add_lofted_rings(bm, [circle_ring(-0.26, 0.022, 0.026, 8), circle_ring(-0.20, 0.015, 0.018, 8)], mat_idx=0)
+    add_lofted_rings(bm, [circle_ring(-0.20, 0.014, 0.018, 8), circle_ring(0.11, 0.015, 0.019, 8)], mat_idx=2)
+    add_lofted_rings(bm, [circle_ring(0.10, 0.020, 0.115, 8), circle_ring(0.14, 0.018, 0.135, 8)], mat_idx=0)
+    blade = [diamond_ring(0.14 + (i / 8.0) * 0.96, 0.008 * (1 - i * 0.09), 0.058 * (1 - i * 0.08)) for i in range(9)]
+    blade[-1] = diamond_ring(1.12, 0.002, 0.003)
+    add_lofted_rings(bm, blade, mat_idx=1)
+    finalize_and_export(obj, mesh, bm, out_path)
+
+
+def build_enemy_dread_lance(out_path: str):
+    """Build enemy obsidian-steel jagged cavalry lance."""
+    reset_scene()
+    norm_img, rough_img = create_brushed_metal_maps(256)
+    mesh = bpy.data.meshes.new("EnemyDreadLanceMesh")
+    obj = bpy.data.objects.new("EnemyDreadLance", mesh)
+    bpy.context.collection.objects.link(obj)
+    mat_iron = make_pbr_mat("DreadIron", (0.22, 0.22, 0.26, 1.0), 0.92, 0.25, norm_img, rough_img, 0.36)
+    mat_edge = make_pbr_mat("DreadEdge", (0.75, 0.78, 0.84, 1.0), 0.96, 0.16, norm_img, rough_img, 0.30)
+    mat_crimson = make_pbr_mat("DreadCrimson", (0.48, 0.07, 0.09, 1.0), 0.0, 0.72)
+    for m in (mat_iron, mat_edge, mat_crimson):
+        mesh.materials.append(m)
+
+    bm = bmesh.new()
+    add_lofted_rings(bm, [circle_ring(-0.68, 0.015, 0.015, 10), circle_ring(0.10, 0.018, 0.018, 10)], mat_idx=2)
+    add_lofted_rings(bm, [circle_ring(0.10, 0.022, 0.022, 12), circle_ring(0.16, 0.076, 0.076, 12), circle_ring(0.36, 0.032, 0.032, 12)], mat_idx=0)
+    add_lofted_rings(bm, [diamond_ring(0.36, 0.034, 0.034), diamond_ring(0.86, 0.022, 0.022), diamond_ring(1.42, 0.002, 0.002)], mat_idx=1)
+    finalize_and_export(obj, mesh, bm, out_path)
+
+
+def build_enemy_dark_crossbow(out_path: str):
+    """Build enemy shadow dark-iron recurve warbow/crossbow."""
+    reset_scene()
+    norm_img, rough_img = create_brushed_metal_maps(256)
+    mesh = bpy.data.meshes.new("EnemyDarkBowMesh")
+    obj = bpy.data.objects.new("EnemyDarkBow", mesh)
+    bpy.context.collection.objects.link(obj)
+    mat_wood = make_pbr_mat("DarkBowWood", (0.14, 0.10, 0.12, 1.0), 0.0, 0.72)
+    mat_iron = make_pbr_mat("DarkBowIron", (0.34, 0.36, 0.42, 1.0), 0.90, 0.24, norm_img, rough_img, 0.34)
+    mat_string = make_pbr_mat("DarkBowString", (0.76, 0.24, 0.46, 1.0), 0.05, 0.20, emission_color=(0.72, 0.14, 0.44, 1.0), emission_strength=0.65)
+    for m in (mat_wood, mat_iron, mat_string):
+        mesh.materials.append(m)
+
+    bm = bmesh.new()
+    add_lofted_rings(bm, [circle_ring(-0.08, 0.016, 0.022, 8), circle_ring(0.08, 0.016, 0.022, 8)], mat_idx=1)
+    for side in (1.0, -1.0):
+        limb_rings = []
+        for i in range(11):
+            t = i / 10.0
+            yy = side * (0.085 + t * 0.56)
+            zz = 0.018 * math.sin(t * math.pi * 0.65) - 0.20 * (t ** 1.4)
+            wx = 0.015 * (1.0 - 0.62 * t)
+            wz = 0.022 * (1.0 - 0.58 * t)
+            limb_rings.append([Vector((wx, yy, zz)), Vector((0, yy, zz + wz)), Vector((-wx, yy, zz)), Vector((0, yy, zz - wz * 0.75))])
+        add_lofted_rings(bm, limb_rings, mat_idx=0)
+    add_lofted_rings(bm, [circle_ring((-1.0 + 2.0 * (i / 6.0)) * 0.63, 0.004, 0.004, 6, cz=-0.185) for i in range(7)], mat_idx=2)
+    finalize_and_export(obj, mesh, bm, out_path)
+
+
+def build_enemy_demon_greatsword(out_path: str):
+    """Build enemy boss's massive abyssal runeblade greatsword."""
+    reset_scene()
+    norm_img, rough_img = create_brushed_metal_maps(256)
+    mesh = bpy.data.meshes.new("EnemyDemonSwordMesh")
+    obj = bpy.data.objects.new("EnemyDemonSword", mesh)
+    bpy.context.collection.objects.link(obj)
+    mat_iron = make_pbr_mat("DemonDarkIron", (0.20, 0.20, 0.24, 1.0), 0.92, 0.24, norm_img, rough_img, 0.40)
+    mat_edge = make_pbr_mat("DemonSteelEdge", (0.76, 0.78, 0.84, 1.0), 0.96, 0.16, norm_img, rough_img, 0.32)
+    mat_ember = make_pbr_mat("DemonEmberRune", (0.90, 0.16, 0.12, 1.0), 0.05, 0.15, emission_color=(0.95, 0.18, 0.10, 1.0), emission_strength=1.3)
+    for m in (mat_iron, mat_edge, mat_ember):
+        mesh.materials.append(m)
+
+    bm = bmesh.new()
+    add_lofted_rings(bm, [circle_ring(-0.30, 0.026, 0.032, 8), circle_ring(-0.22, 0.016, 0.020, 8)], mat_idx=0)
+    add_lofted_rings(bm, [circle_ring(-0.22, 0.015, 0.020, 8), circle_ring(0.12, 0.017, 0.022, 8)], mat_idx=0)
+    # Winged spiked crossguard
+    add_lofted_rings(bm, [circle_ring(0.10, 0.024, 0.16, 8), circle_ring(0.16, 0.020, 0.19, 8)], mat_idx=0)
+    # Broad jagged edge + inner glowing fuller
+    edge_r = [diamond_ring(0.16 + (i / 9.0) * 1.10, 0.012 * (1 - i * 0.07), 0.078 * (1 - i * 0.07)) for i in range(10)]
+    edge_r[-1] = diamond_ring(1.30, 0.002, 0.003)
+    add_lofted_rings(bm, edge_r, mat_idx=1)
+    core_r = [diamond_ring(0.20 + (i / 7.0) * 0.85, 0.015 * (1 - i * 0.08), 0.022 * (1 - i * 0.08)) for i in range(8)]
+    add_lofted_rings(bm, core_r, mat_idx=2)
+    finalize_and_export(obj, mesh, bm, out_path)
+
+
 def main():
     build_valkyrie_spear(os.path.join(OUT_DIR, "valkyrie_spear.glb"))
     build_valkyrie_shield(os.path.join(OUT_DIR, "valkyrie_shield.glb"))
@@ -2867,6 +3089,13 @@ def main():
     build_soldier_greatsword(os.path.join(OUT_DIR, "soldier_greatsword.glb"))
     build_soldier_lance(os.path.join(OUT_DIR, "soldier_lance.glb"))
     build_soldier_longbow(os.path.join(OUT_DIR, "soldier_longbow.glb"))
+    build_enemy_axe(os.path.join(OUT_DIR, "enemy_axe.glb"))
+    build_enemy_spiked_shield(os.path.join(OUT_DIR, "enemy_spiked_shield.glb"))
+    build_enemy_jagged_halberd(os.path.join(OUT_DIR, "enemy_jagged_halberd.glb"))
+    build_enemy_blackiron_greatsword(os.path.join(OUT_DIR, "enemy_blackiron_greatsword.glb"))
+    build_enemy_dread_lance(os.path.join(OUT_DIR, "enemy_dread_lance.glb"))
+    build_enemy_dark_crossbow(os.path.join(OUT_DIR, "enemy_dark_crossbow.glb"))
+    build_enemy_demon_greatsword(os.path.join(OUT_DIR, "enemy_demon_greatsword.glb"))
 
 
 if __name__ == "__main__":

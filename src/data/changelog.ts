@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.12.2';
+export const APP_VERSION = 'v0.13.0';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.13.0',
+    date: '2026-12-03',
+    title: '真 3D 戰馬騎乘整合、敵軍 3D 化改造與寫實金屬戰場物理全面升級',
+    highlights: [
+      '真 3D 戰馬騎乘系統實裝（芙蕾雅＆鐵騎突擊隊）：新增 18 骨骼裝甲戰馬（`mount_warhorse_royal.glb`／`mount_warhorse_cavalry.glb`／`mount_warhorse_abyss.glb`）與專屬 `pack_cavalry_rider.glb` 騎乘動作組，`ThreeGltfRegistry` 支援 `Saddle` 骨骼插座精準乘騎、同步奔馳／衝鋒／人立／倒地動畫與重算握持角度。',
+      '全面消除場上圓柱幾何玩具與 2D 紙片王：為未採用 Meshy 有機模型的敵我 Instanced 部隊重構多部位雕塑盔甲（護肩／面罩頭盔／裙甲／弧面盾／鍛造刀戟／解剖肌肉感戰馬），實裝 3D 鋼鐵重鎧魔王 Boss（Stage 1~5／無盡）與 Stage 6「艾絲蒂爾」3D 切換，並新增 7 把敵軍鍛造冷兵器 `.glb`。',
+      '寫實 PBR 金屬質感與戰場比例重建：所有金屬材質補齊高對比 `roughnessMap`／`metalnessMap` 戰損刮痕與 1024×512 高動態環境反射貼圖；去除地形黃框網格與色塊圓斑改用 `fbm` 有機噪聲草土石紋、加大山丘起伏、拉升城堡與林木比例、收窄刀光寬度改為速度對齊彈射金屬火花＋盾牌格擋反彈震退，並升級物理建模模態鋼鐵音效與戶外空間殘響。',
+    ],
+  },
   {
     version: 'v0.12.2',
     date: '2026-12-03',

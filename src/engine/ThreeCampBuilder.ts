@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { ControlPointState } from './BattleTypes';
 import { getPbrTextures } from './ThreePbrTextures';
 
+// Desaturated medieval heraldic colors (eliminates tabletop plastic look)
 const OWNER_PALETTE = {
-  neutral: { hex: 0xeab308, dark: 0xa16207 },
-  ally: { hex: 0x0ea5e9, dark: 0x0369a1 },
-  enemy: { hex: 0xe11d48, dark: 0x9f1239 },
+  neutral: { hex: 0x9b7427, dark: 0x5c4212 },
+  ally: { hex: 0x245a8c, dark: 0x133354 },
+  enemy: { hex: 0x87232c, dark: 0x4d1016 },
 } as const;
 
 export interface CampVisual3D {
@@ -46,6 +47,10 @@ function addShadowMesh(
 export function buildCamp3D(cp: ControlPointState, terrainY: number): CampVisual3D {
   const group = new THREE.Group();
   group.position.set(cp.x, terrainY, cp.y);
+  // Monumental architectural scale so 3D heroes/cavalry don't dwarf fortresses & watchtowers
+  const archGroup = new THREE.Group();
+  archGroup.scale.setScalar(1.32);
+  group.add(archGroup);
 
   const disposables: { dispose: () => void }[] = [];
   const accentMats: THREE.MeshStandardMaterial[] = [];
@@ -53,213 +58,263 @@ export function buildCamp3D(cp: ControlPointState, terrainY: number): CampVisual
 
   const pbr = getPbrTextures();
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: 0x94a3b8,
+    color: 0x8a929e,
     map: pbr.stone.map,
     bumpMap: pbr.stone.bumpMap,
-    bumpScale: 1.4,
-    roughness: 0.85,
+    bumpScale: 1.55,
+    roughnessMap: pbr.stone.roughnessMap,
+    roughness: 0.92,
+    metalness: 0.04,
   });
   const darkStoneMat = new THREE.MeshStandardMaterial({
-    color: 0x526072,
+    color: 0x49515d,
     map: pbr.stone.map,
     bumpMap: pbr.stone.bumpMap,
-    bumpScale: 1.5,
-    roughness: 0.88,
+    bumpScale: 1.65,
+    roughnessMap: pbr.stone.roughnessMap,
+    roughness: 0.95,
+    metalness: 0.05,
   });
   const woodMat = new THREE.MeshStandardMaterial({
-    color: 0xb87b44,
+    color: 0x8f6239,
     map: pbr.wood.map,
     bumpMap: pbr.wood.bumpMap,
-    bumpScale: 1.3,
-    roughness: 0.84,
+    bumpScale: 1.45,
+    roughnessMap: pbr.wood.roughnessMap,
+    roughness: 0.88,
+    metalness: 0.04,
   });
   const ironMat = new THREE.MeshStandardMaterial({
-    color: 0x64748b,
+    color: 0x9aa4b2,
     map: pbr.armor.map,
     bumpMap: pbr.armor.bumpMap,
-    bumpScale: 1.1,
-    roughness: 0.34,
-    metalness: 0.78,
+    bumpScale: 1.25,
+    roughnessMap: pbr.armor.roughnessMap,
+    metalnessMap: pbr.armor.metalnessMap,
+    roughness: 0.82,
+    metalness: 0.92,
+    envMapIntensity: 1.85,
   });
   const canvasMat = new THREE.MeshStandardMaterial({
-    color: 0xf1f5f9,
+    color: 0xcbc4b5,
     map: pbr.canvas.map,
     bumpMap: pbr.canvas.bumpMap,
-    bumpScale: 0.9,
-    roughness: 0.86,
+    bumpScale: 0.95,
+    roughnessMap: pbr.canvas.roughnessMap,
+    roughness: 0.92,
   });
   const accentMat = new THREE.MeshStandardMaterial({
     color: pal.hex,
     map: pbr.cloth.map,
     bumpMap: pbr.cloth.bumpMap,
-    bumpScale: 0.8,
-    roughness: 0.68,
+    bumpScale: 0.9,
+    roughnessMap: pbr.cloth.roughnessMap,
+    roughness: 0.86,
+    metalness: 0.04,
   });
-  const accentDarkMat = new THREE.MeshStandardMaterial({ color: pal.dark, roughness: 0.65 });
+  const roofSlateMat = new THREE.MeshStandardMaterial({
+    color: 0x3b424d,
+    map: pbr.stone.map,
+    bumpMap: pbr.stone.bumpMap,
+    bumpScale: 1.35,
+    roughnessMap: pbr.stone.roughnessMap,
+    roughness: 0.84,
+    metalness: 0.08,
+  });
   accentMats.push(accentMat);
-  disposables.push(stoneMat, darkStoneMat, woodMat, ironMat, canvasMat, accentMat, accentDarkMat);
+  disposables.push(
+    stoneMat,
+    darkStoneMat,
+    woodMat,
+    ironMat,
+    canvasMat,
+    accentMat,
+    roofSlateMat
+  );
 
   let glowLight: THREE.PointLight | null = null;
   let flagX = 0;
-  let flagY = 44;
+  let flagY = 58;
   let flagZ = 0;
 
   if (cp.type === 'banner') {
-    // Stepped octagonal command dais
-    addShadowMesh(group, new THREE.CylinderGeometry(42, 46, 5, 8), darkStoneMat, 0, 2.5, 0, disposables);
-    addShadowMesh(group, new THREE.CylinderGeometry(31, 34, 4, 8), stoneMat, 0, 7, 0, disposables);
-    // Faction carpet runner
-    addShadowMesh(group, new THREE.BoxGeometry(16, 1, 24), accentMat, 0, 9.2, 16, disposables);
-    // Command canopy pavilion behind flagpole
-    addShadowMesh(group, new THREE.ConeGeometry(28, 20, 4), accentMat, 0, 31, -14, disposables, 0, Math.PI / 4, 0);
+    // Stepped octagonal command dais with iron corner trim
+    addShadowMesh(archGroup, new THREE.CylinderGeometry(42, 46, 5, 8), darkStoneMat, 0, 2.5, 0, disposables);
+    addShadowMesh(archGroup, new THREE.CylinderGeometry(31, 34, 4, 8), stoneMat, 0, 7, 0, disposables);
+    addShadowMesh(archGroup, new THREE.CylinderGeometry(32.5, 32.5, 1.4, 8), ironMat, 0, 9.2, 0, disposables);
+    // Weathered heraldic carpet runner
+    addShadowMesh(archGroup, new THREE.BoxGeometry(14, 0.9, 24), accentMat, 0, 9.4, 16, disposables);
+    // Command timber pavilion with weathered slate roof + heraldic trim eaves
+    addShadowMesh(archGroup, new THREE.ConeGeometry(28, 17, 4), roofSlateMat, 0, 32, -14, disposables, 0, Math.PI / 4, 0);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(36, 2.5, 36), accentMat, 0, 23, -14, disposables);
     for (const px of [-17, 17]) {
       for (const pz of [-27, -2]) {
-        addShadowMesh(group, new THREE.CylinderGeometry(1.5, 1.8, 22, 6), woodMat, px, 13, pz, disposables);
+        addShadowMesh(archGroup, new THREE.CylinderGeometry(1.5, 1.8, 22, 6), woodMat, px, 13, pz, disposables);
       }
     }
-    // Twin iron fire braziers
     const emberMat = new THREE.MeshStandardMaterial({
-      color: 0xf97316,
-      emissive: 0xf97316,
-      emissiveIntensity: 1.8,
-      roughness: 0.4,
+      color: 0xea580c,
+      emissive: 0xd9480f,
+      emissiveIntensity: 1.6,
+      roughness: 0.5,
     });
     disposables.push(emberMat);
     for (const bx of [-28, 28]) {
-      addShadowMesh(group, new THREE.CylinderGeometry(4.5, 3, 9, 8), ironMat, bx, 6, 14, disposables);
-      addShadowMesh(group, new THREE.ConeGeometry(3.5, 7, 6), emberMat, bx, 12.5, 14, disposables);
+      addShadowMesh(archGroup, new THREE.CylinderGeometry(4.5, 3, 9, 8), ironMat, bx, 6, 14, disposables);
+      addShadowMesh(archGroup, new THREE.ConeGeometry(3.2, 6.5, 6), emberMat, bx, 12.2, 14, disposables);
     }
-    glowLight = new THREE.PointLight(0xfb923c, 4.2, 220, 1.5);
-    glowLight.position.set(0, 18, 14);
+    glowLight = new THREE.PointLight(0xfb923c, 3.6, 240, 1.5);
+    glowLight.position.set(0, 24, 18);
     group.add(glowLight);
 
     flagX = 0;
-    flagY = 58;
+    flagY = 74;
     flagZ = 0;
   } else if (cp.type === 'watchtower') {
-    // Stone foundation + timber turret + battlements + pyramid roof + stakes
-    addShadowMesh(group, new THREE.BoxGeometry(36, 20, 36), stoneMat, 0, 10, 0, disposables);
-    addShadowMesh(group, new THREE.BoxGeometry(42, 18, 42), woodMat, 0, 29, 0, disposables);
-    addShadowMesh(group, new THREE.ConeGeometry(33, 22, 4), accentMat, 0, 49, 0, disposables, 0, Math.PI / 4, 0);
-    // Wooden stakes ring (拒馬)
+    // Stone foundation + timber gallery + battlements + slate roof + sharpened stakes
+    addShadowMesh(archGroup, new THREE.BoxGeometry(36, 22, 36), stoneMat, 0, 11, 0, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(40, 2.5, 40), darkStoneMat, 0, 22, 0, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(42, 16, 42), woodMat, 0, 30, 0, disposables);
+    // Battlement merlons around gallery parapet
+    for (const mx of [-18, 0, 18]) {
+      for (const mz of [-20, 20]) {
+        addShadowMesh(archGroup, new THREE.BoxGeometry(6, 5, 3), darkStoneMat, mx, 40, mz, disposables);
+        addShadowMesh(archGroup, new THREE.BoxGeometry(3, 5, 6), darkStoneMat, mz, 40, mx, disposables);
+      }
+    }
+    addShadowMesh(archGroup, new THREE.ConeGeometry(31, 20, 4), roofSlateMat, 0, 49, 0, disposables, 0, Math.PI / 4, 0);
+    // Wooden stakes ring (拒馬) with iron tips
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       addShadowMesh(
-        group,
-        new THREE.CylinderGeometry(1.4, 2.2, 20, 6),
+        archGroup,
+        new THREE.CylinderGeometry(1.1, 2.2, 22, 6),
         woodMat,
         Math.cos(a) * 40,
         7,
         Math.sin(a) * 40,
         disposables,
-        Math.sin(a) * 0.55,
+        Math.sin(a) * 0.58,
         0,
-        -Math.cos(a) * 0.55
+        -Math.cos(a) * 0.58
       );
     }
     flagX = 0;
-    flagY = 66;
+    flagY = 82;
     flagZ = 0;
   } else if (cp.type === 'supply') {
-    // Field medical tent + cross + crates & barrels + emerald lantern
-    addShadowMesh(group, new THREE.BoxGeometry(38, 18, 28), canvasMat, 0, 9, -6, disposables);
-    addShadowMesh(group, new THREE.ConeGeometry(28, 18, 4), accentMat, 0, 27, -6, disposables, 0, Math.PI / 4, 0);
-    const crossMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.6 });
+    // Canvas medical tent + timber ridge pole + heraldic pennant + iron-banded barrels & crates
+    addShadowMesh(archGroup, new THREE.BoxGeometry(38, 17, 28), canvasMat, 0, 8.5, -6, disposables);
+    addShadowMesh(archGroup, new THREE.ConeGeometry(27, 16, 4), accentMat, 0, 25, -6, disposables, 0, Math.PI / 4, 0);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(40, 2, 2.5), woodMat, 0, 17, -6, disposables);
+    const crossMat = new THREE.MeshStandardMaterial({ color: 0x3b7d53, roughness: 0.78 });
     disposables.push(crossMat);
-    addShadowMesh(group, new THREE.BoxGeometry(10, 3.5, 2), crossMat, 0, 13, 9, disposables);
-    addShadowMesh(group, new THREE.BoxGeometry(3.5, 10, 2), crossMat, 0, 13, 9, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(9, 3, 1.5), crossMat, 0, 12, 8.5, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(3, 9, 1.5), crossMat, 0, 12, 8.5, disposables);
 
-    // Crates & barrels
-    addShadowMesh(group, new THREE.BoxGeometry(11, 10, 11), woodMat, -28, 5, 14, disposables, 0, 0.3, 0);
-    addShadowMesh(group, new THREE.BoxGeometry(9, 8, 9), woodMat, -17, 4, 20, disposables, 0, -0.2, 0);
-    addShadowMesh(group, new THREE.CylinderGeometry(4.5, 4.5, 11, 10), woodMat, 26, 5.5, 12, disposables);
-    addShadowMesh(group, new THREE.CylinderGeometry(4.5, 4.5, 11, 10), woodMat, 18, 5.5, 19, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(11, 10, 11), woodMat, -28, 5, 14, disposables, 0, 0.3, 0);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(9, 8, 9), woodMat, -17, 4, 20, disposables, 0, -0.2, 0);
+    addShadowMesh(archGroup, new THREE.CylinderGeometry(4.5, 4.5, 11, 10), woodMat, 26, 5.5, 12, disposables);
+    addShadowMesh(archGroup, new THREE.CylinderGeometry(4.7, 4.7, 1.4, 10), ironMat, 26, 8.5, 12, disposables);
+    addShadowMesh(archGroup, new THREE.CylinderGeometry(4.5, 4.5, 11, 10), woodMat, 18, 5.5, 19, disposables);
 
-    glowLight = new THREE.PointLight(0x4ade80, 3.4, 190, 1.5);
-    glowLight.position.set(0, 18, 12);
+    glowLight = new THREE.PointLight(0x86efac, 2.4, 190, 1.5);
+    glowLight.position.set(0, 20, 14);
     group.add(glowLight);
 
-    flagX = 28;
-    flagY = 44;
-    flagZ = -10;
+    flagX = 34;
+    flagY = 58;
+    flagZ = -12;
   } else if (cp.type === 'stronghold') {
-    // Hexagonal stone bastion + 4 corner turrets + gatehouse + mounted shields
-    addShadowMesh(group, new THREE.BoxGeometry(58, 24, 50), stoneMat, 0, 12, 0, disposables);
-    addShadowMesh(group, new THREE.BoxGeometry(20, 16, 8), woodMat, 0, 8, 24, disposables);
+    // Fortified stone bastion + crenellated curtain wall + 4 slate-roofed corner turrets + iron portcullis gate
+    addShadowMesh(archGroup, new THREE.BoxGeometry(58, 25, 50), stoneMat, 0, 12.5, 0, disposables);
+    // Battlement parapet blocks along front/back/side walls
+    for (const bx of [-16, -6, 6, 16]) {
+      addShadowMesh(archGroup, new THREE.BoxGeometry(5.5, 5, 4), darkStoneMat, bx, 27.5, 23, disposables);
+      addShadowMesh(archGroup, new THREE.BoxGeometry(5.5, 5, 4), darkStoneMat, bx, 27.5, -23, disposables);
+    }
+    // Iron-studded timber gatehouse
+    addShadowMesh(archGroup, new THREE.BoxGeometry(20, 17, 7), woodMat, 0, 8.5, 24, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(22, 2.2, 8), ironMat, 0, 17.5, 24, disposables);
     for (const tx of [-28, 28]) {
       for (const tz of [-23, 23]) {
-        addShadowMesh(group, new THREE.CylinderGeometry(8.5, 9.5, 34, 8), darkStoneMat, tx, 17, tz, disposables);
-        addShadowMesh(group, new THREE.ConeGeometry(11, 13, 8), accentMat, tx, 40, tz, disposables);
+        addShadowMesh(archGroup, new THREE.CylinderGeometry(8.5, 9.8, 36, 8), darkStoneMat, tx, 18, tz, disposables);
+        addShadowMesh(archGroup, new THREE.CylinderGeometry(9.6, 9.6, 2.2, 8), ironMat, tx, 36, tz, disposables);
+        addShadowMesh(archGroup, new THREE.ConeGeometry(10.8, 14, 8), roofSlateMat, tx, 44, tz, disposables);
+        addShadowMesh(archGroup, new THREE.CylinderGeometry(9.2, 9.8, 3.0, 8), accentMat, tx, 37.5, tz, disposables);
       }
     }
     for (const sx of [-16, 16]) {
-      addShadowMesh(group, new THREE.CylinderGeometry(5.5, 5.5, 2, 12), accentMat, sx, 16, 26, disposables, Math.PI / 2, 0, 0);
+      addShadowMesh(archGroup, new THREE.CylinderGeometry(5.2, 5.2, 1.6, 12), ironMat, sx, 16, 26, disposables, Math.PI / 2, 0, 0);
     }
     flagX = 0;
-    flagY = 52;
+    flagY = 68;
     flagZ = 0;
   } else {
-    // 'forge': Stone coal furnace + chimney + glowing hearth + anvil + weapon rack
-    addShadowMesh(group, new THREE.BoxGeometry(24, 28, 24), darkStoneMat, -16, 14, -4, disposables);
-    addShadowMesh(group, new THREE.BoxGeometry(12, 20, 12), stoneMat, -16, 36, -4, disposables);
+    // 'forge': Soot-blackened stone furnace + tall chimney + glowing hearth + iron anvil + timber awning
+    addShadowMesh(archGroup, new THREE.BoxGeometry(24, 28, 24), darkStoneMat, -16, 14, -4, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(12, 22, 12), stoneMat, -16, 37, -4, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(14, 2.5, 14), ironMat, -16, 48, -4, disposables);
     const hearthMat = new THREE.MeshStandardMaterial({
-      color: 0xf97316,
-      emissive: 0xf97316,
-      emissiveIntensity: 2.2,
-      roughness: 0.3,
+      color: 0xea580c,
+      emissive: 0xea580c,
+      emissiveIntensity: 2.1,
+      roughness: 0.35,
     });
     disposables.push(hearthMat);
-    addShadowMesh(group, new THREE.BoxGeometry(12, 9, 4), hearthMat, -16, 6, 8, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(12, 9, 4), hearthMat, -16, 6, 8, disposables);
 
-    // Timber forge awning + anvil + barrel
-    addShadowMesh(group, new THREE.BoxGeometry(28, 3, 24), accentMat, 14, 22, -2, disposables, 0.15, 0, 0);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(28, 3, 24), woodMat, 14, 22, -2, disposables, 0.15, 0, 0);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(28, 1.6, 3), accentMat, 14, 21, 9.5, disposables, 0.15, 0, 0);
     for (const px of [3, 25]) {
-      addShadowMesh(group, new THREE.CylinderGeometry(1.4, 1.6, 22, 6), woodMat, px, 11, 8, disposables);
-      addShadowMesh(group, new THREE.CylinderGeometry(1.4, 1.6, 22, 6), woodMat, px, 11, -12, disposables);
+      addShadowMesh(archGroup, new THREE.CylinderGeometry(1.4, 1.6, 22, 6), woodMat, px, 11, 8, disposables);
+      addShadowMesh(archGroup, new THREE.CylinderGeometry(1.4, 1.6, 22, 6), woodMat, px, 11, -12, disposables);
     }
-    addShadowMesh(group, new THREE.BoxGeometry(10, 6, 6), ironMat, 12, 4, 12, disposables);
-    addShadowMesh(group, new THREE.CylinderGeometry(4.5, 4.5, 11, 10), woodMat, 26, 5.5, 12, disposables);
+    addShadowMesh(archGroup, new THREE.BoxGeometry(10, 6, 6), ironMat, 12, 4, 12, disposables);
+    addShadowMesh(archGroup, new THREE.CylinderGeometry(4.5, 4.5, 11, 10), woodMat, 26, 5.5, 12, disposables);
 
-    glowLight = new THREE.PointLight(0xf97316, 4.8, 240, 1.5);
-    glowLight.position.set(-14, 14, 14);
+    glowLight = new THREE.PointLight(0xf97316, 4.2, 250, 1.5);
+    glowLight.position.set(-16, 18, 16);
     group.add(glowLight);
 
-    flagX = 28;
-    flagY = 46;
+    flagX = 34;
+    flagY = 60;
     flagZ = -12;
   }
 
-  // Flagpole + Subdivided 3D waving banner cloth
-  const poleGeo = new THREE.CylinderGeometry(1.1, 1.4, flagY, 8);
-  addShadowMesh(group, poleGeo, canvasMat, flagX, flagY * 0.5, flagZ, disposables);
+  // Iron-tipped flagpole + Subdivided 3D waving weathered heraldic banner
+  const poleGeo = new THREE.CylinderGeometry(1.1, 1.5, flagY, 8);
+  addShadowMesh(group, poleGeo, woodMat, flagX, flagY * 0.5, flagZ, disposables);
+  addShadowMesh(group, new THREE.ConeGeometry(2.2, 5.5, 6), ironMat, flagX, flagY + 2.5, flagZ, disposables);
 
-  const flagGeo = new THREE.PlaneGeometry(24, 13, 8, 2);
+  const flagGeo = new THREE.PlaneGeometry(26, 14, 8, 2);
   const flagMat = new THREE.MeshStandardMaterial({
     color: pal.hex,
     map: pbr.cloth.map,
     bumpMap: pbr.cloth.bumpMap,
-    bumpScale: 0.7,
+    bumpScale: 0.85,
+    roughnessMap: pbr.cloth.roughnessMap,
     emissive: pal.dark,
-    emissiveIntensity: 0.25,
+    emissiveIntensity: 0.16,
     side: THREE.DoubleSide,
-    roughness: 0.72,
+    roughness: 0.82,
   });
   accentMats.push(flagMat);
   const flagMesh = new THREE.Mesh(flagGeo, flagMat);
-  flagMesh.position.set(flagX + 12, flagY - 7, flagZ);
+  flagMesh.position.set(flagX + 13, flagY - 7.5, flagZ);
   flagMesh.castShadow = true;
   group.add(flagMesh);
   disposables.push(flagGeo, flagMat);
 
   const flagBasePos = new Float32Array(flagGeo.attributes.position.array);
 
-  // Capture perimeter ground ring
-  const ringGeo = new THREE.RingGeometry(cp.radius - 3.5, cp.radius, 52);
+  // Subtle weathered tactical capture perimeter ring
+  const ringGeo = new THREE.RingGeometry(cp.radius - 2.6, cp.radius, 52);
   const ringMat = new THREE.MeshBasicMaterial({
     color: pal.hex,
     side: THREE.DoubleSide,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.45,
   });
   const ringMesh = new THREE.Mesh(ringGeo, ringMat);
   ringMesh.rotation.x = -Math.PI / 2;
@@ -267,13 +322,12 @@ export function buildCamp3D(cp: ControlPointState, terrainY: number): CampVisual
   group.add(ringMesh);
   disposables.push(ringGeo, ringMat);
 
-  // Capture progress inner ring
-  const progGeo = new THREE.RingGeometry(cp.radius - 10, cp.radius - 5, 52);
+  const progGeo = new THREE.RingGeometry(cp.radius - 8, cp.radius - 4, 52);
   const progressMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8,
     side: THREE.DoubleSide,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.72,
   });
   const progressMesh = new THREE.Mesh(progGeo, progressMat);
   progressMesh.rotation.x = -Math.PI / 2;
@@ -309,13 +363,12 @@ export function updateCampVisual3D(vis: CampVisual3D, cp: ControlPointState, ela
     vis.ringMat.color.setHex(pal.hex);
   }
 
-  // Wind-rippling 3D banner cloth
   const posAttr = vis.flagMesh.geometry.attributes.position as THREE.BufferAttribute;
   const base = vis.flagBasePos;
   for (let i = 0; i < posAttr.count; i++) {
     const bx = base[i * 3];
     const by = base[i * 3 + 1];
-    const distNorm = Math.max(0, (bx + 12) / 24);
+    const distNorm = Math.max(0, (bx + 13) / 26);
     const waveZ = Math.sin(elapsedSec * 5.2 - distNorm * 4.5 + cp.x * 0.02) * 3.8 * distNorm;
     const waveY = Math.cos(elapsedSec * 3.8 - distNorm * 3.2) * 1.1 * distNorm;
     posAttr.setZ(i, waveZ);
@@ -324,13 +377,11 @@ export function updateCampVisual3D(vis: CampVisual3D, cp: ControlPointState, ela
   posAttr.needsUpdate = true;
   vis.flagMesh.geometry.computeVertexNormals();
 
-  // Flickering fire / lantern light
   if (vis.glowLight) {
-    const base = cp.type === 'forge' ? 4.6 : cp.type === 'banner' ? 4.0 : 3.2;
-    vis.glowLight.intensity = base + Math.sin(elapsedSec * 10 + cp.y * 0.05) * 0.75;
+    const base = cp.type === 'forge' ? 4.2 : cp.type === 'banner' ? 3.6 : 2.4;
+    vis.glowLight.intensity = base + Math.sin(elapsedSec * 10 + cp.y * 0.05) * 0.65;
   }
 
-  // Capture progress ring
   const pct = Math.abs(cp.captureProgress) / 100;
   if (pct > 0.02) {
     vis.progressMesh.visible = true;

@@ -4,7 +4,8 @@
     "blade_melee": "/assets/models/anims/pack_blade_melee.glb",
     "dual_blade": "/assets/models/anims/pack_dual_blade.glb",
     "caster": "/assets/models/anims/pack_caster.glb",
-    "ranged": "/assets/models/anims/pack_ranged.glb"
+    "ranged": "/assets/models/anims/pack_ranged.glb",
+    "cavalry_rider": "/assets/models/anims/pack_cavalry_rider.glb"
   },
   "models": {
     "hero_valkyrie": {
@@ -26,7 +27,7 @@
           "scale": 0.9
         }
       ],
-      "height": 46,
+      "height": 40,
       "rotationOffsetY": 1.5708
     },
     "hero_samurai": {
@@ -48,7 +49,7 @@
           "scale": 0.92
         }
       ],
-      "height": 46,
+      "height": 40,
       "rotationOffsetY": 1.5708
     },
     "hero_frost": {
@@ -63,7 +64,7 @@
           "scale": 0.96
         }
       ],
-      "height": 46,
+      "height": 40,
       "rotationOffsetY": 1.5708
     },
     "hero_assassin": {
@@ -85,7 +86,7 @@
           "scale": 0.9
         }
       ],
-      "height": 46,
+      "height": 40,
       "rotationOffsetY": 1.5708
     },
     "hero_mage": {
@@ -100,7 +101,7 @@
           "scale": 0.88
         }
       ],
-      "height": 46,
+      "height": 40,
       "rotationOffsetY": 1.5708
     },
     "hero_priest": {
@@ -115,7 +116,7 @@
           "scale": 0.88
         }
       ],
-      "height": 47,
+      "height": 41,
       "rotationOffsetY": 1.5708
     },
     "hero_dancer": {
@@ -137,7 +138,7 @@
           "scale": 0.78
         }
       ],
-      "height": 46,
+      "height": 40,
       "rotationOffsetY": 1.5708
     },
     "hero_archer": {
@@ -152,7 +153,7 @@
           "scale": 0.92
         }
       ],
-      "height": 46,
+      "height": 40,
       "rotationOffsetY": 1.5708
     },
     "hero_gunner": {
@@ -167,29 +168,35 @@
           "scale": 0.92
         }
       ],
-      "height": 47,
+      "height": 41,
       "rotationOffsetY": 1.5708
     },
     "hero_knight": {
       "url": "/assets/models/hero_knight.glb",
-      "animPack": "spear_shield",
+      "animPack": "cavalry_rider",
+      "mount": {
+        "url": "/assets/models/mount_warhorse_royal.glb",
+        "saddleBone": "Saddle",
+        "riderScale": 1.0,
+        "seatSink": 0.04
+      },
       "attachments": [
         {
           "url": "/assets/models/weapons/knight_lance.glb",
           "bone": "RightHand",
-          "position": [-0.0032, 0.1089, 0.0397],
-          "rotation": [1.3209, -0.8413, 0.1537],
+          "position": [-0.0031, 0.1109, 0.0381],
+          "rotation": [1.6002, -0.724, 0.4221],
           "scale": 0.92
         },
         {
           "url": "/assets/models/weapons/knight_shield.glb",
           "bone": "LeftForeArm",
-          "position": [0.0741, 0.3643, -0.0084],
-          "rotation": [0.0805, 0.6573, -0.2121],
+          "position": [0.0939, 0.3571, -0.0341],
+          "rotation": [-0.0264, 0.4807, -0.267],
           "scale": 0.88
         }
       ],
-      "height": 46,
+      "height": 50,
       "rotationOffsetY": 1.5708
     },
     "soldier_shield": {
@@ -211,7 +218,7 @@
           "scale": 0.88
         }
       ],
-      "height": 29,
+      "height": 27,
       "rotationOffsetY": 1.5708
     },
     "soldier_spear": {
@@ -226,7 +233,7 @@
           "scale": 0.94
         }
       ],
-      "height": 29,
+      "height": 27,
       "rotationOffsetY": 1.5708
     },
     "soldier_sword": {
@@ -241,29 +248,35 @@
           "scale": 0.94
         }
       ],
-      "height": 29,
+      "height": 27,
       "rotationOffsetY": 1.5708
     },
     "soldier_cavalry": {
       "url": "/assets/models/soldier_cavalry.glb",
-      "animPack": "spear_shield",
+      "animPack": "cavalry_rider",
+      "mount": {
+        "url": "/assets/models/mount_warhorse_cavalry.glb",
+        "saddleBone": "Saddle",
+        "riderScale": 1.0,
+        "seatSink": 0.04
+      },
       "attachments": [
         {
           "url": "/assets/models/weapons/soldier_lance.glb",
           "bone": "RightHand",
-          "position": [-0.0228, 0.1099, 0.0353],
-          "rotation": [1.3048, -0.4844, 0.2118],
+          "position": [-0.0234, 0.1117, 0.0336],
+          "rotation": [1.5214, -0.3667, 0.372],
           "scale": 0.94
         },
         {
           "url": "/assets/models/weapons/soldier_kite_shield.glb",
           "bone": "LeftForeArm",
-          "position": [0.13, 0.3331, 0.0449],
-          "rotation": [0.4144, 0.576, -0.4745],
+          "position": [0.1486, 0.3262, 0.0181],
+          "rotation": [0.2643, 0.4277, -0.5147],
           "scale": 0.8
         }
       ],
-      "height": 31,
+      "height": 38,
       "rotationOffsetY": 1.5708
     },
     "soldier_archer": {
@@ -278,7 +291,7 @@
           "scale": 0.94
         }
       ],
-      "height": 29,
+      "height": 27,
       "rotationOffsetY": 1.5708
     }
   }

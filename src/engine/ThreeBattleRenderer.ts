@@ -125,6 +125,7 @@ export class ThreeBattleRenderer {
   private orbCorePool: THREE.InstancedMesh;
   private groundArrowPool: THREE.InstancedMesh;
   private particlePool: THREE.InstancedMesh;
+  private sparkPool: THREE.InstancedMesh;
   private decalPool: THREE.InstancedMesh;
   private slashPool: THREE.InstancedMesh;
   private slashCorePool: THREE.InstancedMesh;
@@ -251,13 +252,27 @@ export class ThreeBattleRenderer {
       true
     );
 
-    const ptGeo = new THREE.SphereGeometry(2.0, 6, 6);
+    const ptGeo = new THREE.IcosahedronGeometry(1.75, 0);
     this.particlePool = mkPool(
       ptGeo,
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.78,
+        blending: THREE.NormalBlending,
+        depthWrite: false,
+      }),
+      450
+    );
+
+    const sparkGeo = new THREE.CylinderGeometry(0.14, 0.42, 4.6, 5);
+    sparkGeo.rotateX(Math.PI / 2);
+    this.sparkPool = mkPool(
+      sparkGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.96,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
@@ -267,17 +282,17 @@ export class ThreeBattleRenderer {
     const decalGeo = new THREE.CylinderGeometry(10, 10, 0.6, 12);
     this.decalPool = mkPool(
       decalGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 }),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.58 }),
       260
     );
 
-    const slashGeo = buildCrescentSlashGeo(24, Math.PI * 0.94, 9.2, 1.8, 20);
+    const slashGeo = buildCrescentSlashGeo(20, Math.PI * 0.68, 3.1, 0.9, 18);
     this.slashPool = mkPool(
       slashGeo,
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.62,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -285,13 +300,13 @@ export class ThreeBattleRenderer {
       120
     );
 
-    const slashCoreGeo = buildCrescentSlashGeo(23.5, Math.PI * 0.84, 3.6, 0.9, 18);
+    const slashCoreGeo = buildCrescentSlashGeo(20, Math.PI * 0.58, 1.15, 0.45, 16);
     this.slashCorePool = mkPool(
       slashCoreGeo,
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.96,
+        opacity: 0.88,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -299,15 +314,15 @@ export class ThreeBattleRenderer {
       120
     );
 
-    const thrustGeo = new THREE.CylinderGeometry(0.15, 3.6, 30, 8);
+    const thrustGeo = new THREE.CylinderGeometry(0.12, 1.35, 22, 8);
     thrustGeo.rotateZ(-Math.PI / 2);
-    thrustGeo.translate(14, 0, 0);
+    thrustGeo.translate(10, 0, 0);
     this.thrustPool = mkPool(
       thrustGeo,
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.68,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
@@ -502,30 +517,30 @@ export class ThreeBattleRenderer {
 
   private applyThemeLighting() {
     if (this.theme === 'plains') {
-      this.scene.background = new THREE.Color(0x1b3347);
-      this.scene.fog = new THREE.FogExp2(0x1b3347, 0.00024);
-      this.hemiLight.color.setHex(0xe0f2fe);
-      this.hemiLight.groundColor.setHex(0x3f4f26);
-      this.sunLight.color.setHex(0xfffbeb);
+      this.scene.background = new THREE.Color(0x162432);
+      this.scene.fog = new THREE.FogExp2(0x1e2c3a, 0.00018);
+      this.hemiLight.color.setHex(0xdbeafe);
+      this.hemiLight.groundColor.setHex(0x2d2a1f);
+      this.sunLight.color.setHex(0xfff3d6);
     } else if (this.theme === 'ruins') {
-      this.scene.background = new THREE.Color(0x0f1a2b);
-      this.scene.fog = new THREE.FogExp2(0x132238, 0.00032);
-      this.hemiLight.color.setHex(0xbae6fd);
-      this.hemiLight.groundColor.setHex(0x1e293b);
-      this.sunLight.color.setHex(0xe0f2fe);
+      this.scene.background = new THREE.Color(0x0c1522);
+      this.scene.fog = new THREE.FogExp2(0x111d2e, 0.00024);
+      this.hemiLight.color.setHex(0x93c5fd);
+      this.hemiLight.groundColor.setHex(0x18202c);
+      this.sunLight.color.setHex(0xdbeafe);
     } else {
-      this.scene.background = new THREE.Color(0x210d09);
-      this.scene.fog = new THREE.FogExp2(0x2a100b, 0.00036);
-      this.hemiLight.color.setHex(0xfdba74);
-      this.hemiLight.groundColor.setHex(0x29130c);
+      this.scene.background = new THREE.Color(0x1c0b08);
+      this.scene.fog = new THREE.FogExp2(0x240e0a, 0.00026);
+      this.hemiLight.color.setHex(0xfb923c);
+      this.hemiLight.groundColor.setHex(0x1f0e08);
       this.sunLight.color.setHex(0xfed7aa);
     }
-    this.hemiLight.intensity = 0.95;
-    this.sunLight.intensity = 1.9;
-    this.rimLight.intensity = 0.65;
+    this.hemiLight.intensity = 0.68;
+    this.sunLight.intensity = 2.25;
+    this.rimLight.intensity = 0.82;
 
     if (this.terrainResult) {
-      this.terrainResult.terrainMat.color.setHex(0xe2e8f0);
+      this.terrainResult.terrainMat.color.setHex(0xffffff);
       this.terrainResult.mistGroup.visible = false;
     }
 
@@ -534,7 +549,7 @@ export class ThreeBattleRenderer {
       this.envMap = buildArenaEnvMap(this.renderer, this.theme, false);
       this.scene.environment = this.envMap;
       if ('environmentIntensity' in this.scene) {
-        (this.scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = 0.92;
+        (this.scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = 1.15;
       }
     }
   }
@@ -978,7 +993,7 @@ export class ThreeBattleRenderer {
       if (slIdx >= 120) continue;
       const spin = sl.spinDir ?? 1;
       const sweepOffset = spin * (-0.7 + prog * 1.35);
-      const sc = (sl.radius / 24) * (0.88 + 0.28 * Math.sin(prog * Math.PI * 0.65));
+      const sc = (sl.radius / 20) * (0.88 + 0.24 * Math.sin(prog * Math.PI * 0.65));
 
       this.qAim.setFromAxisAngle(this.upAxis, -sl.angle);
       this.qTilt.setFromAxisAngle(this.xAxis, sl.tilt ?? 0);
@@ -1189,11 +1204,12 @@ export class ThreeBattleRenderer {
       }
     }
 
-    // 7. Particles (and flutter petal particles in petalPool)
+    // 7. Particles: velocity-aligned metallic sparks/embers vs matte dust/smoke/blood
     let pIdx = 0;
+    let spIdx = 0;
     for (const pt of state.particles) {
       const gy = this.sampleHeight(pt.x, pt.y);
-      const fade = Math.max(0.15, pt.life / pt.maxLife);
+      const fade = Math.max(0.12, pt.life / pt.maxLife);
       if (pt.kind === 'petal') {
         if (petIdx >= 240) continue;
         this.dummy.position.set(pt.x, gy + pt.z, pt.y);
@@ -1209,18 +1225,44 @@ export class ThreeBattleRenderer {
         this.petalPool.setColorAt(petIdx++, this.tmpCol);
         continue;
       }
+
+      if (pt.kind === 'spark' || pt.kind === 'ember') {
+        if (spIdx >= 450) continue;
+        const speed = Math.hypot(pt.vx, pt.vy, pt.vz);
+        const lenScale = Math.min(4.8, Math.max(0.85, speed * 0.017));
+        const widScale = Math.max(0.38, pt.size * 0.22 * (0.4 + 0.6 * fade));
+        this.dummy.position.set(pt.x, gy + pt.z, pt.y);
+        if (speed > 2) {
+          this.p1Vec.set(pt.x + pt.vx, gy + pt.z + pt.vz, pt.y + pt.vy);
+          this.dummy.lookAt(this.p1Vec);
+        } else {
+          this.dummy.rotation.set(0, 0, 0);
+        }
+        this.dummy.scale.set(widScale, widScale, lenScale);
+        this.dummy.updateMatrix();
+        this.sparkPool.setMatrixAt(spIdx, this.dummy.matrix);
+        if (pt.kind === 'spark') {
+          const hex = fade > 0.65 ? 0xfffbeb : fade > 0.32 ? 0xfbbf24 : 0xea580c;
+          this.tmpCol.setHex(hex).multiplyScalar(0.45 + 0.85 * fade);
+        } else {
+          this.tmpCol.set(pt.color.startsWith('rgba') ? '#fb923c' : pt.color).multiplyScalar(fade);
+        }
+        this.sparkPool.setColorAt(spIdx++, this.tmpCol);
+        continue;
+      }
+
       if (pIdx >= 450) continue;
       const isDust = pt.kind === 'dust' || pt.kind === 'smoke';
+      const isBlood = pt.kind === 'blood';
       this.dummy.position.set(pt.x, gy + pt.z, pt.y);
-      this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.setScalar(
-        Math.max(0.35, pt.size * (isDust ? 0.28 : 0.48) * (0.4 + 0.6 * fade))
-      );
+      this.dummy.rotation.set(pt.x * 0.3, pt.y * 0.3, pt.life * 4);
+      const baseSc = pt.size * (isDust ? 0.34 : isBlood ? 0.26 : 0.38) * (0.45 + 0.55 * fade);
+      this.dummy.scale.setScalar(Math.max(0.32, baseSc));
       this.dummy.updateMatrix();
       this.particlePool.setMatrixAt(pIdx, this.dummy.matrix);
       this.tmpCol
-        .set(pt.color.startsWith('rgba') ? '#d6c7a9' : pt.color)
-        .multiplyScalar(isDust ? fade * 0.42 : fade);
+        .set(pt.color.startsWith('rgba') ? '#8c7a62' : pt.color)
+        .multiplyScalar(isDust ? fade * 0.52 : isBlood ? fade * 0.78 : fade * 0.85);
       this.particlePool.setColorAt(pIdx++, this.tmpCol);
     }
 
@@ -1231,6 +1273,7 @@ export class ThreeBattleRenderer {
     this.commitPool(this.beamPool, bmIdx);
     this.commitPool(this.haloPool, hlIdx);
     this.commitPool(this.particlePool, pIdx);
+    this.commitPool(this.sparkPool, spIdx);
   }
 
   private projectPoint(wx: number, wy: number, wz: number): { sx: number; sy: number; visible: boolean } {
@@ -1397,24 +1440,24 @@ export class ThreeBattleRenderer {
       }
     }
 
-    // 4. Floating Damage / Crit / Parry Texts
-    for (let i = Math.max(0, state.texts.length - 42); i < state.texts.length; i++) {
+    // 4. Floating Damage / Crit / Parry Texts (capped to preserve visual clarity)
+    for (let i = Math.max(0, state.texts.length - 18); i < state.texts.length; i++) {
       const t = state.texts[i];
       const gy = this.sampleHeight(t.x, t.y);
       const p = this.projectPoint(t.x, gy + t.z * 0.72, t.y);
       if (!p.visible) continue;
       const lifeRatio = Math.max(0, t.life / t.maxLife);
       const age = 1 - lifeRatio;
-      const popScale = t.big ? 1 + 0.35 * Math.exp(-age * 10) : 1;
+      const popScale = t.big ? 1 + 0.32 * Math.exp(-age * 10) : 1;
       ctx.save();
-      ctx.globalAlpha = Math.min(1, lifeRatio * 1.35);
+      ctx.globalAlpha = Math.min(0.92, lifeRatio * 1.25);
       ctx.translate(p.sx, p.sy);
       ctx.scale(popScale, popScale);
-      ctx.font = `900 ${t.big ? 16 : 12}px sans-serif`;
+      ctx.font = `900 ${t.big ? 14 : 11}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = t.big ? 3.6 : 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+      ctx.lineWidth = t.big ? 3.2 : 2.5;
       ctx.strokeText(t.text, 0, 0);
       ctx.fillStyle = t.color;
       ctx.fillText(t.text, 0, 0);
