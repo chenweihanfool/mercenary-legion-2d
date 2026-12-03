@@ -62,6 +62,7 @@ export interface GltfModelInstance {
   hasNativeSkill: boolean;
   hasNativeDeath: boolean;
   auraRing?: THREE.Mesh;
+  telegraphRing?: THREE.Mesh;
   play: (state: GltfAnimState) => void;
   setHitFlash: (active: boolean) => void;
   update: (dt: number) => void;

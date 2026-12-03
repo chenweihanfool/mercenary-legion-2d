@@ -464,6 +464,22 @@ export class ThreeUnitSystem {
               inst.root.add(auraRing);
               inst.auraRing = auraRing;
               this.disposables.push(auraGeo, auraMat);
+              if (u.isBoss) {
+                const tGeo = new THREE.RingGeometry(142, 150, 48);
+                const tMat = new THREE.MeshBasicMaterial({
+                  color: 0xef4444,
+                  side: THREE.DoubleSide,
+                  transparent: true,
+                  opacity: 0.78,
+                });
+                const telegraphRing = new THREE.Mesh(tGeo, tMat);
+                telegraphRing.rotation.x = -Math.PI / 2;
+                telegraphRing.position.y = 1.3;
+                telegraphRing.visible = false;
+                inst.root.add(telegraphRing);
+                inst.telegraphRing = telegraphRing;
+                this.disposables.push(tGeo, tMat);
+              }
             }
             this.group.add(inst.root);
             this.gltfInstances.set(u.uid, inst);
@@ -495,8 +511,21 @@ export class ThreeUnitSystem {
 
           if (inst.auraRing) {
             inst.auraRing.visible = !isDying && u.z < 5;
-            const pulse = 1 + Math.sin(elapsedSec * 4.5 + i) * 0.08;
+            const skillReady =
+              u.team === 'ally' && u.isHero && u.skillCooldown > 0 && u.skillTimer >= u.skillCooldown;
+            const pulse = skillReady
+              ? 1.12 + Math.sin(elapsedSec * 9.0 + i) * 0.14
+              : 1 + Math.sin(elapsedSec * 4.5 + i) * 0.08;
             inst.auraRing.scale.setScalar(pulse);
+            const auraMat = inst.auraRing.material as THREE.MeshBasicMaterial;
+            auraMat.opacity = skillReady ? 0.96 : 0.82;
+          }
+          if (inst.telegraphRing) {
+            inst.telegraphRing.visible = Boolean(u.bossSkillPending && !isDying);
+            if (inst.telegraphRing.visible) {
+              const p = 1 - Math.max(0, u.bossTelegraphTimer) / 1.0;
+              inst.telegraphRing.scale.setScalar(0.35 + 0.65 * p);
+            }
           }
 
           const animState: GltfAnimState = isDying
@@ -638,8 +667,13 @@ export class ThreeUnitSystem {
           hb.standeeMat.emissiveIntensity = 0.24;
         }
 
-        const auraScale = 1 + Math.sin(elapsedSec * 4.5 + i) * 0.09;
+        const skillReady =
+          u.team === 'ally' && u.isHero && u.skillCooldown > 0 && u.skillTimer >= u.skillCooldown;
+        const auraScale = skillReady
+          ? 1.12 + Math.sin(elapsedSec * 9.0 + i) * 0.14
+          : 1 + Math.sin(elapsedSec * 4.5 + i) * 0.09;
         hb.auraRing.scale.setScalar(auraScale);
+        hb.auraMat.opacity = skillReady ? 0.96 : 0.8;
         hb.auraRing.visible = !isDying && u.z < 5;
         if (hb.telegraphRing) {
           hb.telegraphRing.visible = Boolean(u.bossSkillPending && !isDying);

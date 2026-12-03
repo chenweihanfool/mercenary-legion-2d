@@ -64,7 +64,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const engineRef = useRef<BattleEngine | null>(null);
   const rendererRef = useRef<ThreeBattleRenderer | null>(null);
   const isPanningRef = useRef(false);
+  const panButtonRef = useRef<number>(0);
+  const panStartPosRef = useRef({ x: 0, y: 0 });
   const lastPanPosRef = useRef({ x: 0, y: 0 });
+  const keysPressedRef = useRef<Set<string>>(new Set());
 
   const [snapshot, setSnapshot] = useState<EngineSnapshot | null>(null);
   const [speed, setSpeed] = useState<0.25 | 0.5 | 1 | 2>(0.5);
@@ -107,6 +110,20 @@ export const BattleView: React.FC<BattleViewProps> = ({
       if (disposed) return;
       const dt = (now - lastTime) / 1000;
       lastTime = now;
+
+      const keys = keysPressedRef.current;
+      if (keys.size > 0) {
+        let kx = 0;
+        let ky = 0;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) kx += 1;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) kx -= 1;
+        if (keys.has('KeyW') || keys.has('ArrowUp')) ky += 1;
+        if (keys.has('KeyS') || keys.has('ArrowDown')) ky -= 1;
+        if (kx !== 0 || ky !== 0) {
+          const panSpeed = 520 * Math.min(0.05, dt);
+          engine.panBy(kx * panSpeed, ky * panSpeed);
+        }
+      }
 
       engine.update(dt);
       threeRenderer.render(engine.getRenderState());
@@ -153,22 +170,77 @@ export const BattleView: React.FC<BattleViewProps> = ({
     hostEl.addEventListener('wheel', onNativeWheel, { passive: false });
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space') return;
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (
+        e.code === 'KeyW' ||
+        e.code === 'KeyA' ||
+        e.code === 'KeyS' ||
+        e.code === 'KeyD' ||
+        e.code === 'ArrowUp' ||
+        e.code === 'ArrowDown' ||
+        e.code === 'ArrowLeft' ||
+        e.code === 'ArrowRight'
+      ) {
+        keysPressedRef.current.add(e.code);
+        return;
+      }
+
       const eng = engineRef.current;
-      if (!eng || eng.phase !== 'fighting') return;
-      e.preventDefault();
-      eng.togglePause();
-      setSnapshot(eng.getSnapshot());
+      if (!eng) return;
+
+      if (e.code === 'KeyC') {
+        setCameraAngle((prev) => {
+          const next: CameraAngleMode = prev === 'tactical' ? 'cinematic' : 'tactical';
+          rendererRef.current?.setCameraAngleMode(next);
+          return next;
+        });
+        return;
+      }
+      if (e.code === 'KeyF') {
+        eng.setAutoCamera(!eng.autoCamera);
+        setSnapshot(eng.getSnapshot());
+        return;
+      }
+
+      if (eng.phase !== 'fighting') return;
+
+      if (e.code === 'Space' && tag !== 'BUTTON') {
+        e.preventDefault();
+        eng.togglePause();
+        setSnapshot(eng.getSnapshot());
+      } else if (e.code === 'KeyQ') {
+        if (eng.issueBattleOrder('charge')) setSnapshot(eng.getSnapshot());
+      } else if (e.code === 'KeyE') {
+        if (eng.issueBattleOrder('hold_line')) setSnapshot(eng.getSnapshot());
+      } else if (e.code === 'KeyR') {
+        if (eng.issueBattleOrder('volley_focus')) setSnapshot(eng.getSnapshot());
+      } else if (e.code >= 'Digit1' && e.code <= 'Digit5') {
+        const idx = Number(e.code.replace('Digit', '')) - 1;
+        const heroes = eng.getHeroHudList();
+        const target = heroes[idx];
+        if (target) {
+          if (target.skillReady && eng.manualCastHeroSkill(target.heroId)) {
+            setSnapshot(eng.getSnapshot());
+          } else {
+            eng.focusHero(eng.focusedHeroId === target.heroId ? null : target.heroId);
+            setSnapshot(eng.getSnapshot());
+          }
+        }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysPressedRef.current.delete(e.code);
     };
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
 
     return () => {
       disposed = true;
       cancelAnimationFrame(animId);
       hostEl.removeEventListener('wheel', onNativeWheel);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
       threeRenderer.destroy();
       rendererRef.current = null;
     };
@@ -199,6 +271,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
     if (e.button === 1 || e.button === 2) {
       isPanningRef.current = true;
+      panButtonRef.current = e.button;
+      panStartPosRef.current = { x: e.clientX, y: e.clientY };
       lastPanPosRef.current = { x: e.clientX, y: e.clientY };
       return;
     }
@@ -208,6 +282,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
       setSnapshot(engine.getSnapshot());
     } else if (engine.phase === 'fighting') {
       isPanningRef.current = true;
+      panButtonRef.current = e.button;
+      panStartPosRef.current = { x: e.clientX, y: e.clientY };
       lastPanPosRef.current = { x: e.clientX, y: e.clientY };
     }
   };
@@ -231,7 +307,30 @@ export const BattleView: React.FC<BattleViewProps> = ({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const engine = engineRef.current;
+    if (
+      isPanningRef.current &&
+      panButtonRef.current === 2 &&
+      engine &&
+      engine.phase === 'fighting'
+    ) {
+      const moved = Math.hypot(
+        e.clientX - panStartPosRef.current.x,
+        e.clientY - panStartPosRef.current.y
+      );
+      if (moved < 6) {
+        const { sx, sy } = toCanvasCoords(e);
+        if (engine.handleCanvasRightClick(sx, sy)) {
+          setSnapshot(engine.getSnapshot());
+        }
+      }
+    }
+    isPanningRef.current = false;
+    engine?.handleCanvasPointerUp();
+  };
+
+  const handlePointerLeave = () => {
     isPanningRef.current = false;
     engineRef.current?.handleCanvasPointerUp();
   };
@@ -482,7 +581,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerUp}
+          onPointerLeave={handlePointerLeave}
           onContextMenu={(e) => e.preventDefault()}
         >
 
@@ -540,6 +639,22 @@ export const BattleView: React.FC<BattleViewProps> = ({
         {/* Dynamic Event Banner */}
         {phase === 'fighting' && snapshot?.bannerMessage && (
           <div className="battle-event-banner">{snapshot.bannerMessage}</div>
+        )}
+
+        {/* Live Combat Feed */}
+        {phase === 'fighting' && snapshot && snapshot.combatLogs.length > 0 && (
+          <div className="battle-combat-feed">
+            {snapshot.combatLogs.slice(-4).map((log) => (
+              <div
+                key={log.id}
+                className="combat-feed-item"
+                style={{ color: log.color, borderLeftColor: log.color }}
+              >
+                <span style={{ color: '#94a3b8', marginRight: 5 }}>[{log.timeSec}s]</span>
+                {log.text}
+              </div>
+            ))}
+          </div>
         )}
 
         {/* Boss HP Bar */}
@@ -987,82 +1102,133 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       className={`battle-order-btn ${snapshot.activeOrder?.id === 'charge' ? 'active' : ''}`}
                       disabled={snapshot.orderCooldownSec > 0}
                       onClick={() => handleIssueOrder('charge')}
-                      title="5.5 秒內全軍移速 +25%、鐵騎蓄力加速"
+                      title="5.5 秒內全軍移速 +25%、鐵騎蓄力加速（熱鍵 Q）"
                     >
-                      🎺 全軍突擊
+                      <span className="keycap-badge">Q</span>🎺 突擊
                     </button>
                     <button
                       className={`battle-order-btn ${snapshot.activeOrder?.id === 'hold_line' ? 'active' : ''}`}
                       disabled={snapshot.orderCooldownSec > 0}
                       onClick={() => handleIssueOrder('hold_line')}
-                      title="5.5 秒內全軍防禦 +35%、盾兵格擋 +18%"
+                      title="5.5 秒內全軍防禦 +35%、盾兵格擋 +18%（熱鍵 E）"
                     >
-                      🛡️ 固守結陣
+                      <span className="keycap-badge">E</span>🛡️ 固守
                     </button>
                     <button
                       className={`battle-order-btn ${snapshot.activeOrder?.id === 'volley_focus' ? 'active' : ''}`}
                       disabled={snapshot.orderCooldownSec > 0}
                       onClick={() => handleIssueOrder('volley_focus')}
-                      title="5.5 秒內遠程攻速大幅提升、全軍暴擊 +20%"
+                      title="5.5 秒內遠程攻速大幅提升、全軍暴擊 +20%（熱鍵 R）"
                     >
-                      🔥 集火齊射
+                      <span className="keycap-badge">R</span>🔥 齊射
                     </button>
                   </div>
                 </div>
               )}
 
-              {snapshot.squadHud.map((sq) => (
-                <div key={sq.squadId} className="squad-live-card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 4 }}>
-                    <span style={{ fontWeight: 800, fontSize: 12, color: sq.color }}>
-                      <Shield size={11} style={{ display: 'inline', marginRight: 3 }} />
-                      {sq.soldierName}（第{sq.squadId + 1}隊）
-                    </span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                      {sq.encircledCount > 0 && (
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 800,
-                            padding: '1px 5px',
-                            borderRadius: 999,
-                            background: 'rgba(249, 115, 22, 0.22)',
-                            border: '1px solid #f97316',
-                            color: '#fdba74',
-                          }}
-                        >
-                          ⚠️ 包圍({sq.encircledCount})
-                        </span>
-                      )}
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#e2e8f0' }}>
-                        {sq.aliveCount}/{sq.totalCount}
+              {snapshot.squadHud.map((sq) => {
+                const isSelected = snapshot.selectedSquadId === sq.squadId;
+                return (
+                  <div
+                    key={sq.squadId}
+                    className={`squad-live-card ${isSelected ? 'selected' : ''}`}
+                    onClick={() => {
+                      engineRef.current?.selectSquad(sq.squadId);
+                      if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                    }}
+                    title="點擊選取小隊後，右鍵場地或點擊據點即時調度進軍"
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 4 }}>
+                      <span style={{ fontWeight: 800, fontSize: 12, color: sq.color }}>
+                        <Shield size={11} style={{ display: 'inline', marginRight: 3 }} />
+                        {sq.soldierName}（第{sq.squadId + 1}隊）
                       </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        {sq.encircledCount > 0 && (
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 800,
+                              padding: '1px 5px',
+                              borderRadius: 999,
+                              background: 'rgba(249, 115, 22, 0.22)',
+                              border: '1px solid #f97316',
+                              color: '#fdba74',
+                            }}
+                          >
+                            ⚠️ 包圍({sq.encircledCount})
+                          </span>
+                        )}
+                        <span style={{ fontSize: 11, fontWeight: 700, color: '#e2e8f0' }}>
+                          {sq.aliveCount}/{sq.totalCount}
+                        </span>
+                      </div>
                     </div>
+                    <div className="progress-track" style={{ height: 5, marginBottom: 3 }}>
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${Math.round(sq.hpRatio * 100)}%`, background: sq.color }}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, color: '#94a3b8' }}>
+                      <span>動態：{sq.statusLabel}</span>
+                      {isSelected && <span style={{ color: '#fde047', fontWeight: 700 }}>右鍵場地調度</span>}
+                    </div>
+                    {isSelected && phase === 'fighting' && (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, marginTop: 5 }}>
+                        {STANCE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            title={opt.hint}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              engineRef.current?.setSquadStance(sq.squadId, opt.id);
+                              if (engineRef.current) setSnapshot(engineRef.current.getSnapshot());
+                            }}
+                            style={{
+                              padding: '2px 3px',
+                              borderRadius: 5,
+                              fontSize: 10,
+                              fontWeight: 700,
+                              background: sq.stance === opt.id ? sq.color : 'rgba(15, 23, 42, 0.9)',
+                              color: sq.stance === opt.id ? '#0f172a' : '#cbd5e1',
+                              border: '1px solid rgba(148, 163, 184, 0.25)',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="progress-track" style={{ height: 5, marginBottom: 3 }}>
-                    <div
-                      className="progress-fill"
-                      style={{ width: `${Math.round(sq.hpRatio * 100)}%`, background: sq.color }}
-                    />
-                  </div>
-                  <div style={{ fontSize: 10, color: '#94a3b8' }}>動態：{sq.statusLabel}</div>
-                </div>
-              ))}
+                );
+              })}
 
               <div className="battle-skill-bar">
-                {snapshot.heroHud.map((h) => (
+                {snapshot.heroHud.map((h, idx) => {
+                  const isFocused = snapshot.focusedHeroId === h.heroId;
+                  return (
                   <div
                     key={h.heroId}
-                    className={`skill-card-btn ${h.skillReady ? 'ready' : ''}`}
+                    className={`skill-card-btn ${h.skillReady ? 'ready' : ''} ${isFocused ? 'focused' : ''}`}
                     style={{
                       opacity: h.alive ? 1 : 0.55,
                       padding: '6px 8px',
-                      cursor: h.skillReady ? 'pointer' : 'default',
+                      cursor: h.alive ? 'pointer' : 'default',
                     }}
-                    title={h.skillReady ? `點擊立即施放【${h.skillName}】` : h.skillName}
+                    title={
+                      h.skillReady
+                        ? `點擊或按 ${idx + 1} 施放【${h.skillName}】`
+                        : `點擊或按 ${idx + 1} 鎖定視角追蹤【${h.name}】`
+                    }
                     onClick={() => {
-                      if (h.skillReady && engineRef.current?.manualCastHeroSkill(h.heroId)) {
-                        setSnapshot(engineRef.current.getSnapshot());
+                      const eng = engineRef.current;
+                      if (!eng || !h.alive) return;
+                      if (h.skillReady && eng.manualCastHeroSkill(h.heroId)) {
+                        setSnapshot(eng.getSnapshot());
+                      } else {
+                        eng.focusHero(isFocused ? null : h.heroId);
+                        setSnapshot(eng.getSnapshot());
                       }
                     }}
                   >
@@ -1077,7 +1243,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, gap: 4 }}>
-                        <span style={{ fontWeight: 800, fontSize: 12 }}>{h.name}</span>
+                        <span style={{ fontWeight: 800, fontSize: 12 }}>
+                          {idx < 5 && <span className="keycap-badge">{idx + 1}</span>}
+                          {h.name}
+                          {isFocused ? ' 🎯' : ''}
+                        </span>
                         <span
                           style={{
                             fontSize: 10,
@@ -1111,7 +1281,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

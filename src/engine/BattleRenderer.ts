@@ -1,6 +1,7 @@
 import { Quest, SquadBattlePlan, SquadOrderStance } from '../types/game';
 import {
   BattleDecal,
+  BattleOrderId,
   BattlePhase,
   BattleUnit,
   ControlPointState,
@@ -11,6 +12,7 @@ import {
   MeteorVfx,
   Particle,
   Projectile,
+  RallyMarker,
   ScorchMark,
   Shockwave,
   SkillCutIn,
@@ -49,6 +51,9 @@ export interface RenderContextState {
   outroProgress: number;
   elapsedSec: number;
   loadImage: (src: string) => HTMLImageElement;
+  rallyMarkers?: RallyMarker[];
+  activeOrder?: BattleOrderId | null;
+  orderTimer?: number;
 }
 
 const STANCE_LABELS: Record<SquadOrderStance, string> = {

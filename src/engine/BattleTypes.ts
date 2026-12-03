@@ -231,6 +231,22 @@ export interface SkillCutIn {
   timer: number;
 }
 
+export interface RallyMarker {
+  squadId: number;
+  x: number;
+  y: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+export interface CombatLogEntry {
+  id: number;
+  text: string;
+  color: string;
+  timeSec: number;
+}
+
 export interface HeroHudInfo {
   heroId: string;
   name: string;
@@ -293,6 +309,8 @@ export interface EngineSnapshot {
   squadHud: SquadHudInfo[];
   controlPoints: ControlPointHudInfo[];
   plans: Record<number, SquadBattlePlan>;
+  combatLogs: CombatLogEntry[];
+  focusedHeroId: string | null;
 }
 
 export type StatMap = Record<string, BattleUnitStatSummary>;

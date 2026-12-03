@@ -6,7 +6,7 @@ function parseArgs(argv) {
   const args = {
     url: 'http://localhost:4173/',
     out: path.resolve('playtest_output'),
-    version: 'v0.12.0',
+    version: 'v0.12.1',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -216,8 +216,26 @@ async function main() {
   await startBtn.waitFor({ state: 'visible', timeout: 10000 });
   await startBtn.click();
 
-  // Let battle play out so melee/ranged soldiers and heroes move and fight
-  await page.waitForTimeout(4500);
+  // Let battle engage, then test live squad selection, horn order (Q), stance switch, and right-click rally
+  await page.waitForTimeout(2200);
+  const firstLiveSquad = page.locator('.squad-live-card').first();
+  if (await firstLiveSquad.count()) {
+    await firstLiveSquad.click();
+    await page.waitForTimeout(250);
+  }
+  await page.keyboard.press('KeyQ');
+  await page.waitForTimeout(350);
+
+  const canvasBox = await page.locator('.battle-canvas-wrap').first().boundingBox();
+  if (canvasBox) {
+    await page.mouse.click(
+      canvasBox.x + canvasBox.width * 0.55,
+      canvasBox.y + canvasBox.height * 0.52,
+      { button: 'right' }
+    );
+  }
+
+  await page.waitForTimeout(2600);
 
   const shotCombat = path.join(opts.out, '03_battle_combat.png');
   await page.screenshot({ path: shotCombat });

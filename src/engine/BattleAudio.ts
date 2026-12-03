@@ -148,8 +148,20 @@ export class BattleAudio {
 
   playSkillCast() {
     if (!this.canPlay('skill', 200)) return;
+    this.playTone(98, 46, 0.26, 'sine', 0.13, 0);
     this.playTone(392, 587, 0.22, 'triangle', 0.08);
     this.playTone(587, 880, 0.28, 'sine', 0.07, 0.05);
+  }
+
+  playRallyOrder() {
+    if (!this.canPlay('rally', 140)) return;
+    this.playTone(440, 440, 0.11, 'triangle', 0.07, 0);
+    this.playTone(587.33, 659.25, 0.18, 'triangle', 0.08, 0.09);
+  }
+
+  playStanceSwitch() {
+    if (!this.canPlay('stance', 80)) return;
+    this.playTone(680, 920, 0.07, 'triangle', 0.05);
   }
 
   playGunshot() {

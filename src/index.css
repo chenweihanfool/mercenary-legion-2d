@@ -545,6 +545,27 @@ button:disabled {
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(15, 23, 42, 0.95));
 }
 
+.skill-card-btn.focused {
+  border-color: #38bdf8;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
+}
+
+.keycap-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+  margin-right: 3px;
+}
+
 .skill-avatar {
   width: 52px;
   height: 52px;
@@ -718,6 +739,35 @@ button:disabled {
   border-radius: 10px;
   background: rgba(15, 23, 42, 0.88);
   border: 1px solid rgba(148, 163, 184, 0.22);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.squad-live-card.selected {
+  border-color: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.2);
+}
+
+.battle-combat-feed {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 310px;
+  pointer-events: none;
+}
+
+.combat-feed-item {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(2, 6, 23, 0.78);
+  border-left: 2.5px solid rgba(251, 191, 36, 0.7);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 
 @media (max-width: 1024px) {

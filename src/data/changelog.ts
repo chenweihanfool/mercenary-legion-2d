@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.12.0';
+export const APP_VERSION = 'v0.12.1';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.12.1',
+    date: '2026-12-03',
+    title: '戰鬥模組實戰打磨：即時集結調度、3D 光效曳影與戰術熱鍵',
+    highlights: [
+      '實戰中支援小隊即時集結與姿態熱切換（右鍵點擊戰場／左鍵點擊據點下達集結旗標與進軍轉向，並可於側欄即時切換突擊／固守／包抄／齊射）。',
+      '新增戰場快捷熱鍵與視角控制：WASD/方向鍵平移鏡頭、Q/E/R 吹響三大戰場號令、1~5 點放英雄奧義或鎖定追蹤視角、C 切換俯仰角、F 恢復自動交戰熱點追蹤。',
+      '3D 光效與打擊回饋升級：實裝投射物發光曳影管線（Additive Blending）、盾兵格擋彈飛箭矢 3D 彈道、被包圍與奧義就緒光環、Boss .glb 必殺蓄力警示圈、據點佔領進度條、強化奧義 Cut-In 動感橫幅與左下角即時戰報快訊。',
+    ],
+  },
   {
     version: 'v0.12.0',
     date: '2026-12-02',

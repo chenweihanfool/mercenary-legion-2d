@@ -65,6 +65,7 @@ export class ThreeBattleRenderer {
 
   // Instanced VFX pools
   private arrowPool: THREE.InstancedMesh;
+  private trailPool: THREE.InstancedMesh;
   private orbPool: THREE.InstancedMesh;
   private groundArrowPool: THREE.InstancedMesh;
   private particlePool: THREE.InstancedMesh;
@@ -89,6 +90,8 @@ export class ThreeBattleRenderer {
   private tmpCol = new THREE.Color();
   private upAxis = new THREE.Vector3(0, 1, 0);
   private dirVec = new THREE.Vector3();
+  private p0Vec = new THREE.Vector3();
+  private p1Vec = new THREE.Vector3();
   private disposables: { dispose: () => void }[] = [];
 
   constructor() {
@@ -137,6 +140,19 @@ export class ThreeBattleRenderer {
       500
     );
 
+    const trailGeo = new THREE.CylinderGeometry(0.65, 0.2, 1, 5);
+    this.trailPool = mkPool(
+      trailGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      900
+    );
+
     const orbGeo = new THREE.SphereGeometry(3.8, 8, 8);
     this.orbPool = mkPool(
       orbGeo,
@@ -153,10 +169,16 @@ export class ThreeBattleRenderer {
       true
     );
 
-    const ptGeo = new THREE.SphereGeometry(2.2, 6, 6);
+    const ptGeo = new THREE.SphereGeometry(2.0, 6, 6);
     this.particlePool = mkPool(
       ptGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
       450
     );
 
@@ -171,7 +193,14 @@ export class ThreeBattleRenderer {
     slashGeo.rotateX(Math.PI / 2);
     this.slashPool = mkPool(
       slashGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
       90
     );
 
@@ -179,14 +208,25 @@ export class ThreeBattleRenderer {
     ringGeo.rotateX(-Math.PI / 2);
     this.ringPool = mkPool(
       ringGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, side: THREE.DoubleSide }),
-      60
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      96
     );
 
     const meteorGeo = new THREE.SphereGeometry(12, 10, 10);
     this.meteorPool = mkPool(
       meteorGeo,
-      new THREE.MeshBasicMaterial({ color: 0xf97316 }),
+      new THREE.MeshBasicMaterial({
+        color: 0xf97316,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
       30
     );
 
@@ -518,9 +558,10 @@ export class ThreeBattleRenderer {
   }
 
   private updateVfx3D(state: RenderContextState) {
-    // 1. Projectiles
+    // 1. Projectiles & Additive Trails
     let aIdx = 0;
     let oIdx = 0;
+    let trIdx = 0;
     for (const p of state.projectiles) {
       const gy = this.sampleHeight(p.x, p.y);
       const py = gy + p.z;
@@ -546,11 +587,58 @@ export class ThreeBattleRenderer {
         this.arrowPool.setColorAt(aIdx, this.tmpCol);
         aIdx += 1;
       }
+
+      if (p.trail && p.trail.length >= 1 && trIdx < 900) {
+        const pts = p.trail;
+        const total = pts.length;
+        for (let t = 0; t < total && trIdx < 900; t++) {
+          const a = pts[t];
+          const b = t + 1 < total ? pts[t + 1] : { x: p.x, y: p.y, z: p.z };
+          const ga = this.sampleHeight(a.x, a.y);
+          const gb = this.sampleHeight(b.x, b.y);
+          this.p0Vec.set(a.x, ga + a.z, a.y);
+          this.p1Vec.set(b.x, gb + b.z, b.y);
+          this.dirVec.subVectors(this.p1Vec, this.p0Vec);
+          const len = this.dirVec.length();
+          if (len > 0.5) {
+            this.dirVec.divideScalar(len);
+            this.dummy.position.addVectors(this.p0Vec, this.p1Vec).multiplyScalar(0.5);
+            this.dummy.quaternion.setFromUnitVectors(this.upAxis, this.dirVec);
+            const width = p.kind === 'fireball' || p.kind === 'cannonball' ? 1.8 : 0.95;
+            this.dummy.scale.set(width, len, width);
+            this.dummy.updateMatrix();
+            this.trailPool.setMatrixAt(trIdx, this.dummy.matrix);
+            this.tmpCol.set(p.color).multiplyScalar(0.28 + 0.72 * ((t + 1) / total));
+            this.trailPool.setColorAt(trIdx, this.tmpCol);
+            trIdx += 1;
+          }
+        }
+      }
     }
+
+    // Deflected shield-blocked arrows ricocheting in 3D
+    for (const da of state.deflectedArrows) {
+      if (aIdx >= 500) break;
+      const gy = this.sampleHeight(da.x, da.y);
+      this.dummy.position.set(da.x, gy + da.z, da.y);
+      this.dummy.rotation.set(da.angle, da.angle * 0.7, da.angle * 1.2);
+      this.dummy.scale.setScalar(0.95);
+      this.dummy.updateMatrix();
+      this.arrowPool.setMatrixAt(aIdx, this.dummy.matrix);
+      this.tmpCol.set(da.color || '#7dd3fc');
+      this.arrowPool.setColorAt(aIdx, this.tmpCol);
+      aIdx += 1;
+    }
+
     this.arrowPool.count = aIdx;
     if (aIdx > 0) {
       this.arrowPool.instanceMatrix.needsUpdate = true;
       if (this.arrowPool.instanceColor) this.arrowPool.instanceColor.needsUpdate = true;
+    }
+    this.trailPool.count = trIdx;
+    if (trIdx > 0) {
+      this.trailPool.instanceMatrix.needsUpdate = true;
+      if (this.trailPool.instanceColor) this.trailPool.instanceColor.needsUpdate = true;
     }
     this.orbPool.count = oIdx;
     if (oIdx > 0) {
@@ -618,13 +706,14 @@ export class ThreeBattleRenderer {
     for (const sl of state.slashes) {
       if (slIdx >= 90) break;
       const gy = this.sampleHeight(sl.x, sl.y);
+      const fade = Math.max(0.15, sl.life / sl.maxLife);
       this.dummy.position.set(sl.x, gy + sl.z * 0.6, sl.y);
       this.dummy.rotation.set(0, -sl.angle + Math.PI * 0.42, 0);
-      const sc = sl.radius / 24;
+      const sc = (sl.radius / 24) * (1.15 - 0.15 * fade);
       this.dummy.scale.setScalar(sc);
       this.dummy.updateMatrix();
       this.slashPool.setMatrixAt(slIdx, this.dummy.matrix);
-      this.tmpCol.set(sl.color);
+      this.tmpCol.set(sl.color).multiplyScalar(fade);
       this.slashPool.setColorAt(slIdx++, this.tmpCol);
     }
     this.slashPool.count = slIdx;
@@ -633,18 +722,54 @@ export class ThreeBattleRenderer {
       if (this.slashPool.instanceColor) this.slashPool.instanceColor.needsUpdate = true;
     }
 
-    // 5. Shockwaves + Encircled unit rings
+    // 5. Shockwaves + Encircled unit rings + Rally Markers
     let rIdx = 0;
     for (const sw of state.shockwaves) {
-      if (rIdx >= 60) break;
+      if (rIdx >= 96) break;
       const gy = this.sampleHeight(sw.x, sw.y);
+      const fade = Math.max(0.12, sw.life / sw.maxLife);
       this.dummy.position.set(sw.x, gy + 1.5, sw.y);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.scale.setScalar(Math.max(4, sw.radius));
       this.dummy.updateMatrix();
       this.ringPool.setMatrixAt(rIdx, this.dummy.matrix);
-      this.tmpCol.set(sw.color);
+      this.tmpCol.set(sw.color).multiplyScalar(fade);
       this.ringPool.setColorAt(rIdx++, this.tmpCol);
+    }
+    let encCount = 0;
+    for (let i = 0; i < state.units.length && rIdx < 96 && encCount < 24; i++) {
+      const u = state.units[i];
+      if (u.hp <= 0 || !u.encircled) continue;
+      const gy = this.sampleHeight(u.x, u.y);
+      const pulse = 15 + Math.sin(state.elapsedSec * 9 + i) * 3;
+      this.dummy.position.set(u.x, gy + 1.2, u.y);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.scale.setScalar(u.isHero || u.isBoss ? pulse * 1.4 : pulse);
+      this.dummy.updateMatrix();
+      this.ringPool.setMatrixAt(rIdx, this.dummy.matrix);
+      this.tmpCol.setHex(0xf97316).multiplyScalar(0.85);
+      this.ringPool.setColorAt(rIdx++, this.tmpCol);
+      encCount += 1;
+    }
+    if (state.rallyMarkers) {
+      for (const rm of state.rallyMarkers) {
+        if (rIdx + 1 >= 96) break;
+        const gy = this.sampleHeight(rm.x, rm.y);
+        const fade = Math.max(0.15, rm.life / rm.maxLife);
+        const pulse = 22 + Math.sin(state.elapsedSec * 10) * 6;
+        this.dummy.position.set(rm.x, gy + 1.8, rm.y);
+        this.dummy.rotation.set(0, 0, 0);
+        this.dummy.scale.setScalar(pulse);
+        this.dummy.updateMatrix();
+        this.ringPool.setMatrixAt(rIdx, this.dummy.matrix);
+        this.tmpCol.set(rm.color).multiplyScalar(fade);
+        this.ringPool.setColorAt(rIdx++, this.tmpCol);
+
+        this.dummy.scale.setScalar(11);
+        this.dummy.updateMatrix();
+        this.ringPool.setMatrixAt(rIdx, this.dummy.matrix);
+        this.ringPool.setColorAt(rIdx++, this.tmpCol);
+      }
     }
     this.ringPool.count = rIdx;
     if (rIdx > 0) {
@@ -671,12 +796,18 @@ export class ThreeBattleRenderer {
     for (const pt of state.particles) {
       if (pIdx >= 450) break;
       const gy = this.sampleHeight(pt.x, pt.y);
+      const fade = Math.max(0.15, pt.life / pt.maxLife);
+      const isDust = pt.kind === 'dust';
       this.dummy.position.set(pt.x, gy + pt.z, pt.y);
       this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.setScalar(Math.max(0.4, pt.size * 0.48));
+      this.dummy.scale.setScalar(
+        Math.max(0.35, pt.size * (isDust ? 0.28 : 0.48) * (0.4 + 0.6 * fade))
+      );
       this.dummy.updateMatrix();
       this.particlePool.setMatrixAt(pIdx, this.dummy.matrix);
-      this.tmpCol.set(pt.color.startsWith('rgba') ? '#e2e8f0' : pt.color);
+      this.tmpCol
+        .set(pt.color.startsWith('rgba') ? '#d6c7a9' : pt.color)
+        .multiplyScalar(isDust ? fade * 0.42 : fade);
       this.particlePool.setColorAt(pIdx++, this.tmpCol);
     }
     this.particlePool.count = pIdx;
@@ -728,6 +859,18 @@ export class ThreeBattleRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(cp.name, top.sx, top.sy - 1);
+
+      if (Math.abs(cp.captureProgress) > 1 && Math.abs(cp.captureProgress) < 100) {
+        const barW = 64;
+        const barH = 4;
+        const bx = top.sx - barW / 2;
+        const by = top.sy + 14;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+        const pct = Math.min(1, Math.abs(cp.captureProgress) / 100);
+        ctx.fillStyle = cp.captureProgress >= 0 ? '#38bdf8' : '#f43f5e';
+        ctx.fillRect(bx, by, barW * pct, barH);
+      }
 
       const bot = this.projectPoint(cp.x, gy + 2, cp.y + cp.radius * 0.72);
       if (bot.visible) {
@@ -844,16 +987,46 @@ export class ThreeBattleRenderer {
       const gy = this.sampleHeight(t.x, t.y);
       const p = this.projectPoint(t.x, gy + t.z * 0.72, t.y);
       if (!p.visible) continue;
+      const lifeRatio = Math.max(0, t.life / t.maxLife);
+      const age = 1 - lifeRatio;
+      const popScale = t.big ? 1 + 0.35 * Math.exp(-age * 10) : 1;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+      ctx.globalAlpha = Math.min(1, lifeRatio * 1.35);
+      ctx.translate(p.sx, p.sy);
+      ctx.scale(popScale, popScale);
       ctx.font = `900 ${t.big ? 16 : 12}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 3;
-      ctx.strokeText(t.text, p.sx, p.sy);
+      ctx.lineWidth = t.big ? 3.6 : 3;
+      ctx.strokeText(t.text, 0, 0);
       ctx.fillStyle = t.color;
-      ctx.fillText(t.text, p.sx, p.sy);
+      ctx.fillText(t.text, 0, 0);
+      ctx.restore();
+    }
+
+    // Active Order Screen-Edge Vignette
+    if (state.phase === 'fighting' && state.activeOrder) {
+      const pulse = 0.12 + 0.06 * Math.sin(state.elapsedSec * 7.5);
+      const orderHex =
+        state.activeOrder === 'charge'
+          ? `rgba(251, 191, 36, ${pulse})`
+          : state.activeOrder === 'hold_line'
+          ? `rgba(56, 189, 248, ${pulse})`
+          : `rgba(249, 115, 22, ${pulse})`;
+      ctx.save();
+      const grad = ctx.createRadialGradient(
+        viewWidth * 0.5,
+        viewHeight * 0.5,
+        Math.min(viewWidth, viewHeight) * 0.35,
+        viewWidth * 0.5,
+        viewHeight * 0.5,
+        Math.max(viewWidth, viewHeight) * 0.65
+      );
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, orderHex);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
       ctx.restore();
     }
 
@@ -874,6 +1047,55 @@ export class ThreeBattleRenderer {
       ctx.beginPath();
       ctx.arc(cx, cy, 4, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Selected squad tactical path on minimap during fighting
+    if (state.phase === 'fighting' && state.selectedSquadId !== null) {
+      const selPlan = state.plans[state.selectedSquadId];
+      if (selPlan) {
+        const sqUnits = state.units.filter(
+          (u) => u.team === 'ally' && u.squadId === state.selectedSquadId && u.hp > 0
+        );
+        if (sqUnits.length > 0) {
+          let sxAvg = 0;
+          let syAvg = 0;
+          for (const u of sqUnits) {
+            sxAvg += u.x;
+            syAvg += u.y;
+          }
+          sxAvg /= sqUnits.length;
+          syAvg /= sqUnits.length;
+          ctx.save();
+          ctx.strokeStyle = SQUAD_COLORS[state.selectedSquadId % SQUAD_COLORS.length];
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(rx + (sxAvg / state.worldWidth) * rw, ry + (syAvg / state.worldHeight) * rh);
+          for (const wp of selPlan.waypoints) {
+            ctx.lineTo(rx + (wp.x / state.worldWidth) * rw, ry + (wp.y / state.worldHeight) * rh);
+          }
+          const tcp = state.controlPoints.find((c) => c.id === selPlan.targetPointId);
+          if (tcp) {
+            ctx.lineTo(rx + (tcp.x / state.worldWidth) * rw, ry + (tcp.y / state.worldHeight) * rh);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // Shockwave clash pings on minimap
+    for (const sw of state.shockwaves) {
+      const sx = rx + (sw.x / state.worldWidth) * rw;
+      const sy = ry + (sw.y / state.worldHeight) * rh;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.15, sw.life / sw.maxLife);
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(sx, sy, Math.max(3, (sw.radius / state.worldWidth) * rw), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     for (let i = 0; i < state.units.length; i++) {
@@ -916,45 +1138,81 @@ export class ThreeBattleRenderer {
     // 6. Skill Cut-In Banner (2.5D Korean Painterly Portrait)
     if (state.cutIn) {
       const cutIn = state.cutIn;
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, cutIn.timer * 2.5);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-      ctx.fillRect(0, 26, viewWidth * 0.65, 92);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
-      ctx.fillRect(viewWidth * 0.65, 26, viewWidth * 0.14, 92);
+      const totalDur = 1.35;
+      const elapsed = Math.max(0, totalDur - cutIn.timer);
+      const slideIn = Math.min(1, elapsed / 0.18);
+      const slideOut = Math.min(1, cutIn.timer / 0.22);
+      const ease = 1 - Math.pow(1 - slideIn, 3);
+      const offsetX = (1 - ease) * -260;
+      const accentCol = cutIn.color || '#fbbf24';
 
-      ctx.strokeStyle = cutIn.color || '#fbbf24';
-      ctx.lineWidth = 2.5;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, slideIn * 1.4, slideOut);
+      ctx.translate(offsetX, 0);
+
+      const bannerW = viewWidth * 0.68;
+      const grad = ctx.createLinearGradient(0, 24, bannerW + 120, 128);
+      grad.addColorStop(0, 'rgba(15, 23, 42, 0.96)');
+      grad.addColorStop(0.75, 'rgba(30, 41, 59, 0.88)');
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
+      ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(0, 26);
-      ctx.lineTo(viewWidth * 0.65, 26);
-      ctx.moveTo(0, 118);
-      ctx.lineTo(viewWidth * 0.65, 118);
+      ctx.moveTo(0, 24);
+      ctx.lineTo(bannerW + 80, 24);
+      ctx.lineTo(bannerW + 20, 128);
+      ctx.lineTo(0, 128);
+      ctx.closePath();
+      ctx.fill();
+
+      // Speed lines
+      ctx.strokeStyle = accentCol;
+      ctx.globalAlpha *= 0.35;
+      ctx.lineWidth = 1.5;
+      for (let s = 0; s < 5; s++) {
+        const ly = 34 + s * 20;
+        const lx = 130 + ((elapsed * 420 + s * 73) % (bannerW - 140));
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx + 90, ly);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = Math.min(1, slideIn * 1.4, slideOut);
+
+      ctx.strokeStyle = accentCol;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 24);
+      ctx.lineTo(bannerW + 80, 24);
+      ctx.moveTo(0, 128);
+      ctx.lineTo(bannerW + 20, 128);
       ctx.stroke();
 
       const img = state.loadImage(cutIn.portrait);
       if (img && img.complete && img.naturalWidth > 0) {
         const heroId = resolveHeroIdFromPortrait(cutIn.portrait);
-        const crop = getAvatarCropRect(heroId, img.naturalWidth, img.naturalHeight, 76 / 84);
+        const crop = getAvatarCropRect(heroId, img.naturalWidth, img.naturalHeight, 90 / 98);
         ctx.save();
         ctx.beginPath();
-        ctx.roundRect(20, 30, 76, 84, 8);
+        ctx.roundRect(18, 27, 90, 98, 10);
         ctx.clip();
-        ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 20, 30, 76, 84);
-        ctx.strokeStyle = cutIn.color || '#fbbf24';
-        ctx.lineWidth = 2;
+        ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 18, 27, 90, 98);
+        ctx.strokeStyle = accentCol;
+        ctx.lineWidth = 2.5;
         ctx.stroke();
         ctx.restore();
       }
 
-      ctx.fillStyle = cutIn.color || '#fbbf24';
+      ctx.fillStyle = accentCol;
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`★ ${cutIn.heroName} 奧義發動 ★`, 114, 52);
+      ctx.fillText(`★ ${cutIn.heroName} 奧義發動 ★`, 124, 54);
 
+      ctx.shadowColor = accentCol;
+      ctx.shadowBlur = 12;
       ctx.fillStyle = '#ffffff';
-      ctx.font = '900 26px sans-serif';
-      ctx.fillText(cutIn.skillName, 114, 88);
+      ctx.font = '900 28px sans-serif';
+      ctx.fillText(cutIn.skillName, 124, 92);
       ctx.restore();
     }
 

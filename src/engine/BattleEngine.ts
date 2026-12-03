@@ -26,6 +26,7 @@ import {
   BattleOrderId,
   BattlePhase,
   BattleUnit,
+  CombatLogEntry,
   ControlPointState,
   CorpseRemnant,
   DeflectedArrow,
@@ -36,6 +37,7 @@ import {
   MeteorVfx,
   Particle,
   Projectile,
+  RallyMarker,
   ScorchMark,
   Shockwave,
   SkillCutIn,
@@ -112,7 +114,11 @@ export class BattleEngine {
   shockwaves: Shockwave[] = [];
   slashes: SlashVfx[] = [];
   particles: Particle[] = [];
+  rallyMarkers: RallyMarker[] = [];
+  combatLogs: CombatLogEntry[] = [];
   cutIn: SkillCutIn | null = null;
+  focusedHeroId: string | null = null;
+  private combatLogSeq = 0;
 
   allyMorale = 50;
   enemyMorale = 50;
@@ -192,6 +198,19 @@ export class BattleEngine {
   private showBanner(msg: string, duration = 2.6) {
     this.bannerMessage = msg;
     this.bannerTimer = duration;
+  }
+
+  private pushCombatLog(text: string, color = '#e2e8f0') {
+    this.combatLogSeq += 1;
+    this.combatLogs.push({
+      id: this.combatLogSeq,
+      text,
+      color,
+      timeSec: Math.round(this.elapsedSec),
+    });
+    if (this.combatLogs.length > 5) {
+      this.combatLogs.shift();
+    }
   }
 
   private ensureStat(
@@ -720,6 +739,7 @@ export class BattleEngine {
 
   panBy(dsx: number, dsy: number) {
     this.autoCamera = false;
+    this.focusedHeroId = null;
     this.camCenterX = Math.max(
       200,
       Math.min(this.worldWidth - 200, this.camCenterX - dsx / this.cameraZoom)
@@ -748,10 +768,20 @@ export class BattleEngine {
 
   setAutoCamera(enabled: boolean) {
     this.autoCamera = enabled;
-    if (enabled && this.phase === 'planning') {
-      this.camCenterX = this.worldWidth * 0.5;
-      this.camCenterY = this.worldHeight * 0.5;
-      this.cameraZoom = this.isLargeBattle ? 0.39 : 0.57;
+    if (enabled) {
+      this.focusedHeroId = null;
+      if (this.phase === 'planning') {
+        this.camCenterX = this.worldWidth * 0.5;
+        this.camCenterY = this.worldHeight * 0.5;
+        this.cameraZoom = this.isLargeBattle ? 0.39 : 0.57;
+      }
+    }
+  }
+
+  focusHero(heroId: string | null) {
+    this.focusedHeroId = heroId;
+    if (heroId) {
+      this.autoCamera = false;
     }
   }
 
@@ -782,14 +812,79 @@ export class BattleEngine {
   }
 
   setSquadStance(squadId: number, stance: SquadOrderStance) {
-    if (this.phase !== 'planning') return;
+    if (this.phase !== 'planning' && this.phase !== 'fighting') return;
     const plan = this.plans[squadId];
     if (!plan) return;
     plan.stance = stance;
     const cp = this.controlPoints.find((c) => c.id === plan.targetPointId);
-    if (stance === 'flank' && cp && plan.waypoints.length === 0) {
+    if (this.phase === 'planning' && stance === 'flank' && cp && plan.waypoints.length === 0) {
       plan.waypoints = this.computeAutoFlankWaypoints(plan.spawnX, plan.spawnY, cp);
     }
+    if (this.phase === 'fighting') {
+      this.audio.playStanceSwitch();
+      const stanceName =
+        stance === 'assault' ? '突擊' : stance === 'hold' ? '固守' : stance === 'flank' ? '包抄' : '齊射';
+      this.pushCombatLog(`第${squadId + 1}隊切換姿態 →【${stanceName}】`, '#7dd3fc');
+    }
+  }
+
+  issueLiveSquadRally(squadId: number, wx: number, wy: number, targetPointId?: string | null): boolean {
+    if (this.phase !== 'fighting') return false;
+    const plan = this.plans[squadId];
+    if (!plan) return false;
+
+    const rx = this.clampWorldX(wx);
+    const ry = this.clampWorldY(wy);
+    const wpAction: WaypointAction =
+      plan.stance === 'flank' ? 'flank' : plan.stance === 'hold' ? 'hold' : 'assault';
+    const cp = targetPointId ? this.controlPoints.find((c) => c.id === targetPointId) : null;
+
+    plan.waypoints = [
+      {
+        x: rx,
+        y: ry,
+        action: wpAction,
+        cpId: targetPointId ?? undefined,
+        label: cp?.name,
+      },
+    ];
+    if (targetPointId !== undefined) {
+      plan.targetPointId = targetPointId;
+    }
+
+    for (const u of this.units) {
+      if (u.team === 'ally' && u.squadId === squadId && u.hp > 0) {
+        u.waypointIdx = 0;
+        u.reachedTargetPoint = false;
+        u.feintTimer = -1;
+      }
+    }
+
+    const squadColor = ['#38bdf8', '#fbbf24', '#34d399'][squadId % 3];
+    this.rallyMarkers.push({
+      squadId,
+      x: rx,
+      y: ry,
+      color: squadColor,
+      life: 2.4,
+      maxLife: 2.4,
+    });
+    this.shockwaves.push({
+      x: rx,
+      y: ry,
+      radius: 10,
+      maxRadius: 72,
+      color: squadColor,
+      life: 0.48,
+      maxLife: 0.48,
+      lineWidth: 4,
+    });
+    this.audio.playRallyOrder();
+    this.pushCombatLog(
+      cp ? `第${squadId + 1}隊奉命轉進【${cp.name}】` : `第${squadId + 1}隊奉命向指定點集結`,
+      squadColor
+    );
+    return true;
   }
 
   assignSquadTargetPoint(squadId: number, pointId: string) {
@@ -816,6 +911,18 @@ export class BattleEngine {
       this.camCenterX = ((sx - radar.x) / radar.w) * this.worldWidth;
       this.camCenterY = ((sy - radar.y) / radar.h) * this.worldHeight;
       return true;
+    }
+
+    if (this.phase === 'fighting') {
+      if (this.selectedSquadId !== null) {
+        const { x: wx, y: wy } = this.screenToWorld(sx, sy);
+        for (const cp of this.controlPoints) {
+          if (Math.hypot(wx - cp.x, wy - cp.y) <= cp.radius + 24) {
+            return this.issueLiveSquadRally(this.selectedSquadId, cp.x, cp.y, cp.id);
+          }
+        }
+      }
+      return false;
     }
 
     if (this.phase !== 'planning') return false;
@@ -892,6 +999,17 @@ export class BattleEngine {
     this.draggingSquadId = null;
   }
 
+  handleCanvasRightClick(sx: number, sy: number): boolean {
+    if (this.phase !== 'fighting' || this.selectedSquadId === null) return false;
+    const { x: wx, y: wy } = this.screenToWorld(sx, sy);
+    for (const cp of this.controlPoints) {
+      if (Math.hypot(wx - cp.x, wy - cp.y) <= cp.radius + 24) {
+        return this.issueLiveSquadRally(this.selectedSquadId, cp.x, cp.y, cp.id);
+      }
+    }
+    return this.issueLiveSquadRally(this.selectedSquadId, wx, wy, null);
+  }
+
   startBattle() {
     if (this.phase !== 'planning') return;
     this.phase = 'fighting';
@@ -900,6 +1018,7 @@ export class BattleEngine {
     this.autoCamera = true;
     this.audio.playHorn();
     this.showBanner('全軍出擊！奪取戰略據點・擊潰敵陣！', 2.8);
+    this.pushCombatLog('戰鼓擂響，全軍開拔接戰！', '#fde68a');
   }
 
   togglePause() {
@@ -938,6 +1057,7 @@ export class BattleEngine {
         ? '🛡️ 號令【鐵壁固守】！全軍防禦 +35%・盾牌格擋率大幅提升！'
         : '🔥 號令【集火齊射】！遠程攻速大幅提升・全軍暴擊 +20%！';
     this.showBanner(msg, 3.0);
+    this.pushCombatLog(msg, '#34d399');
     return true;
   }
 
@@ -1115,6 +1235,7 @@ export class BattleEngine {
               u.skillTimer = 0;
               u.bossSkillPending = true;
               u.bossTelegraphTimer = 1.0;
+              this.pushCombatLog(`⚠️ ${u.name} 正在蓄力毀滅震擊！`, '#f97316');
               continue;
             }
           }
@@ -1258,6 +1379,10 @@ export class BattleEngine {
         this.showBanner(
           isAlly ? `🚩 我方佔領【${cp.name}】！${cp.effectDesc}` : `⚠️ 敵軍奪走【${cp.name}】！`,
           2.8
+        );
+        this.pushCombatLog(
+          isAlly ? `🚩 我方奪下據點【${cp.name}】` : `⚠️ 敵軍佔領據點【${cp.name}】`,
+          isAlly ? '#38bdf8' : '#fb7185'
         );
         this.shockwaves.push({
           x: cp.x,
@@ -2065,6 +2190,7 @@ export class BattleEngine {
       color: t.accentColor,
       timer: 1.35,
     };
+    this.pushCombatLog(`★ ${t.name} 發動奧義【${t.skillName}】`, '#fde047');
 
     this.allyMorale = Math.min(100, this.allyMorale + 4);
     const enemies = aliveUnits.filter((u) => u.team === 'enemy' && u.hp > 0);
@@ -2826,9 +2952,15 @@ export class BattleEngine {
         if (this.statMap[attackerStatKey]) this.statMap[attackerStatKey].kills += 1;
         this.allyMorale = Math.min(100, this.allyMorale + (target.isBoss ? 8 : 1));
         this.enemyMorale = Math.max(8, this.enemyMorale - (target.isBoss ? 10 : 1));
+        if (target.isBoss) {
+          this.pushCombatLog(`🏆 敵軍統帥【${target.name}】已被擊破！`, '#fbbf24');
+        }
       } else {
         this.enemyMorale = Math.min(100, this.enemyMorale + (target.isHero ? 6 : 1));
         this.allyMorale = Math.max(8, this.allyMorale - (target.isHero ? 7 : 1));
+        if (target.isHero) {
+          this.pushCombatLog(`💔 我方英雄【${target.name}】重傷退場！`, '#fda4af');
+        }
       }
     }
 
@@ -3111,6 +3243,9 @@ export class BattleEngine {
       pt.life -= dt;
     }
     this.particles = this.particles.filter((p) => p.life > 0);
+
+    for (const rm of this.rallyMarkers) rm.life -= dt;
+    this.rallyMarkers = this.rallyMarkers.filter((r) => r.life > 0);
   }
 
   private updateCameraAndShake(dtReal: number) {
@@ -3125,6 +3260,20 @@ export class BattleEngine {
       this.shakeY = 0;
     }
 
+    if (this.phase === 'fighting' && this.focusedHeroId) {
+      const hero = this.units.find(
+        (u) => u.team === 'ally' && u.isHero && u.heroId === this.focusedHeroId && u.hp > 0
+      );
+      if (hero) {
+        const lerp = Math.min(1, dtReal * 5.2);
+        this.camCenterX += (hero.x - this.camCenterX) * lerp;
+        this.camCenterY += (hero.y - this.camCenterY) * lerp;
+        this.cameraZoom += (1.05 - this.cameraZoom) * Math.min(1, dtReal * 3.5);
+        return;
+      }
+      this.focusedHeroId = null;
+    }
+
     if ((this.phase === 'fighting' || this.phase === 'outro') && this.autoCamera) {
       let sumX = 0;
       let sumY = 0;
@@ -3134,11 +3283,15 @@ export class BattleEngine {
         const weight =
           this.phase === 'outro'
             ? u.isHero
-              ? 3
+              ? 3.5
               : 1
-            : u.attackAnim > 0 || u.hitFlash > 0 || u.chargeSpeed > 0.5
-            ? 2.5
-            : 1;
+            : u.attackAnim > 0 || u.hitFlash > 0 || u.skillAnimTimer > 0
+            ? 5.5
+            : u.isHero || u.isBoss
+            ? 3.0
+            : u.chargeSpeed > 0.5
+            ? 2.8
+            : 0.6;
         sumX += u.x * weight;
         sumY += u.y * weight;
         count += weight;
@@ -3467,6 +3620,8 @@ export class BattleEngine {
         effectDesc: c.effectDesc,
       })),
       plans: this.plans,
+      combatLogs: [...this.combatLogs],
+      focusedHeroId: this.focusedHeroId,
     };
   }
 
@@ -3503,6 +3658,9 @@ export class BattleEngine {
       outroProgress: this.phase === 'outro' ? 1 - this.outroTimer / this.outroDuration : 0,
       elapsedSec: this.elapsedSec,
       loadImage: this.loadImage,
+      rallyMarkers: this.rallyMarkers,
+      activeOrder: this.activeOrder,
+      orderTimer: this.orderTimer,
     };
   }
 
