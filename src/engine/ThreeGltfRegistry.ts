@@ -64,7 +64,7 @@ export interface GltfModelInstance {
   auraRing?: THREE.Mesh;
   telegraphRing?: THREE.Mesh;
   play: (state: GltfAnimState) => void;
-  setHitFlash: (active: boolean) => void;
+  setHitFlash: (flashIntensity: number | boolean, skillGlow?: boolean, accentColorHex?: number) => void;
   update: (dt: number) => void;
   dispose: () => void;
 }
@@ -530,13 +530,33 @@ export class ThreeGltfRegistry {
       nextAct.reset().fadeIn(fadeSec).play();
     };
 
-    let lastHitFlash = false;
-    const setHitFlash = (active: boolean) => {
-      if (active === lastHitFlash) return;
-      lastHitFlash = active;
+    let lastFlashTier = -1;
+    let lastAccentHex = -1;
+    const setHitFlash = (
+      flashIntensity: number | boolean,
+      skillGlow = false,
+      accentColorHex = 0xfbbf24
+    ) => {
+      const val = typeof flashIntensity === 'boolean' ? (flashIntensity ? 1 : 0) : flashIntensity;
+      // 0: off, 1: crimson trailing hit flash, 2: white-gold crisp impact flash, 3: skill cast aura
+      const tier = val > 0.55 ? 2 : val > 0.01 ? 1 : skillGlow ? 3 : 0;
+      if (tier === lastFlashTier && (tier !== 3 || accentColorHex === lastAccentHex)) return;
+      lastFlashTier = tier;
+      lastAccentHex = accentColorHex;
+
+      const hex =
+        tier === 2
+          ? 0xfff1c2
+          : tier === 1
+          ? 0xff3b3b
+          : tier === 3
+          ? accentColorHex
+          : 0x000000;
+      const intensity = tier === 2 ? 1.15 : tier === 1 ? 0.62 : tier === 3 ? 0.48 : 0;
+
       for (const mat of emissiveMats) {
-        mat.emissive.setHex(active ? 0xff4444 : 0x000000);
-        mat.emissiveIntensity = active ? 0.65 : 0;
+        mat.emissive.setHex(hex);
+        mat.emissiveIntensity = intensity;
       }
     };
 

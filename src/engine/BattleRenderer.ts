@@ -16,6 +16,7 @@ import {
   ScorchMark,
   Shockwave,
   SkillCutIn,
+  SkillEffectVfx,
   SlashVfx,
 } from './BattleTypes';
 
@@ -54,6 +55,10 @@ export interface RenderContextState {
   rallyMarkers?: RallyMarker[];
   activeOrder?: BattleOrderId | null;
   orderTimer?: number;
+  skillEffects?: SkillEffectVfx[];
+  cameraPunch?: number;
+  shakeRoll?: number;
+  screenFlash?: { color: string; alpha: number } | null;
 }
 
 const STANCE_LABELS: Record<SquadOrderStance, string> = {

@@ -89,7 +89,8 @@ export class ThreeUnitSystem {
   private partDummy = new THREE.Object3D();
   private tmpMat = new THREE.Matrix4();
   private tmpCol = new THREE.Color();
-  private flashCol = new THREE.Color(0xffcccc);
+  private flashHotCol = new THREE.Color(0xfff1c2);
+  private flashCol = new THREE.Color(0xff4444);
 
   constructor() {
     this.gltfRegistry.init();
@@ -424,13 +425,21 @@ export class ThreeUnitSystem {
 
       const groundY = heightFn(u.x, u.y);
       const isDying = u.hp <= 0 && u.deathTimer > 0;
-      const deathProg = isDying ? 1 - u.deathTimer / 0.5 : 0;
+      const deathProg = isDying ? Math.min(1, Math.max(0, 1 - u.deathTimer / 0.55)) : 0;
       const isStunned = u.stunTimer > 0 || u.z > 4;
       const isWalking = !isDying && !isStunned && u.animState === 'walk' && u.attackAnim <= 0;
       const isAttacking = !isDying && u.attackAnim > 0;
       const isWindup = isAttacking && u.attackAnim > 0.2;
       const isStrike = isAttacking && u.attackAnim <= 0.2;
       const yaw = -u.facingAngle;
+
+      // Directional hit recoil & impact vibration
+      const staggerNorm = Math.min(1, u.hitStagger / 0.16);
+      const hitJitter = staggerNorm > 0.05 ? Math.sin(elapsedSec * 95 + i * 1.7) * 1.6 * staggerNorm : 0;
+      const recoilDir = u.hitAngle - u.facingAngle;
+      const recoilForward = Math.cos(recoilDir) * staggerNorm;
+      const recoilSide = Math.sin(recoilDir) * staggerNorm;
+      const flashNorm = Math.min(1, u.hitFlash / 0.16);
 
       // Drop-in .glb skeletal model override when declared in /assets/models/manifest.json
       const slotKey =
@@ -487,27 +496,44 @@ export class ThreeUnitSystem {
         }
         if (inst) {
           inst.root.visible = true;
-          let posX = u.x;
-          let posZ = u.y;
+          let posX = u.x + hitJitter * Math.cos(u.hitAngle);
+          let posZ = u.y + hitJitter * Math.sin(u.hitAngle);
           let jumpY = 0;
-          let tiltZ = 0;
+          let tiltZ = recoilForward * 0.26;
+          let tiltX = -recoilSide * 0.18;
           let spinYaw = 0;
+          let popScale = 1.0;
 
-          if (isDying && !inst.hasNativeDeath) {
-            tiltZ = -deathProg * 1.35;
-          } else if (u.skillAnimTimer > 0 && !inst.hasNativeSkill) {
-            const prog = 1 - u.skillAnimTimer / 0.95;
-            jumpY = Math.sin(prog * Math.PI) * 16;
-            spinYaw = prog * Math.PI * 2;
+          if (isDying) {
+            if (!inst.hasNativeDeath) {
+              tiltZ = -deathProg * 1.35;
+            } else if (u.z > 3) {
+              tiltZ = Math.min(0.65, u.z * 0.008);
+            }
+          } else if (u.z > 4) {
+            // Knocked airborne tumble tilt
+            tiltZ = Math.min(0.68, 0.22 + u.z * 0.007);
+          } else if (u.skillAnimTimer > 0) {
+            const prog = 1 - Math.min(1, u.skillAnimTimer / 0.95);
+            popScale = 1 + Math.sin(prog * Math.PI) * 0.16;
+            if (!inst.hasNativeSkill) {
+              jumpY = Math.sin(prog * Math.PI) * 16;
+              spinYaw = prog * Math.PI * 2;
+            }
           } else if (isAttacking && !inst.hasNativeAttack) {
             const lunge = isStrike ? 9 : -3;
             posX += Math.cos(u.facingAngle) * lunge;
             posZ += Math.sin(u.facingAngle) * lunge;
-            tiltZ = isStrike ? -0.18 : 0.12;
+            tiltZ += isStrike ? -0.18 : 0.12;
+          }
+
+          if (staggerNorm > 0.05 && !isDying) {
+            popScale *= 1 - staggerNorm * 0.06;
           }
 
           inst.root.position.set(posX, groundY + u.z + jumpY, posZ);
-          inst.root.rotation.set(0, yaw + spinYaw, tiltZ);
+          inst.root.rotation.set(tiltX, yaw + spinYaw, tiltZ);
+          inst.root.scale.set(popScale, popScale * (staggerNorm > 0.1 ? 0.94 : 1), popScale);
 
           if (inst.auraRing) {
             inst.auraRing.visible = !isDying && u.z < 5;
@@ -538,7 +564,8 @@ export class ThreeUnitSystem {
             ? 'walk'
             : 'idle';
           inst.play(animState);
-          inst.setHitFlash(u.hitFlash > 0);
+          const accentHex = u.isBoss ? 0xef4444 : new THREE.Color(u.color).getHex();
+          inst.setHitFlash(flashNorm, u.skillAnimTimer > 0 && !isDying, accentHex);
           inst.update(dt);
           continue;
         }
@@ -659,9 +686,12 @@ export class ThreeUnitSystem {
         hb.standee.rotation.z = tiltZ;
         hb.standee.scale.set((u.facing >= 0 ? 1 : -1) * sx, sy, 1);
 
-        if (u.hitFlash > 0) {
-          hb.standeeMat.emissive.setHex(0xff6666);
-          hb.standeeMat.emissiveIntensity = 0.95;
+        if (flashNorm > 0.55) {
+          hb.standeeMat.emissive.setHex(0xfff1c2);
+          hb.standeeMat.emissiveIntensity = 1.25;
+        } else if (u.hitFlash > 0) {
+          hb.standeeMat.emissive.setHex(0xff4444);
+          hb.standeeMat.emissiveIntensity = 0.85;
         } else {
           hb.standeeMat.emissive.setHex(0xffffff);
           hb.standeeMat.emissiveIntensity = 0.24;
@@ -709,7 +739,13 @@ export class ThreeUnitSystem {
       }
 
       const baseY = groundY + u.z + bob;
-      const fallRot = isDying ? deathProg * 1.48 : u.z > 3 ? -Math.min(0.6, u.z * 0.008) : 0;
+      const fallRot = isDying
+        ? deathProg * 1.48
+        : u.z > 3
+        ? Math.min(0.65, 0.16 + u.z * 0.008)
+        : recoilForward * 0.32;
+      const soldierPosX = u.x + hitJitter * Math.cos(u.hitAngle);
+      const soldierPosZ = u.y + hitJitter * Math.sin(u.hitAngle);
 
       const setPartMatrix = (
         pool: THREE.InstancedMesh,
@@ -725,9 +761,13 @@ export class ThreeUnitSystem {
         sz: number,
         colHex: number
       ) => {
-        this.dummy.position.set(u.x, baseY, u.y);
-        this.dummy.rotation.set(0, yaw, fallRot);
-        this.dummy.scale.setScalar(s);
+        this.dummy.position.set(soldierPosX, baseY, soldierPosZ);
+        this.dummy.rotation.set(-recoilSide * 0.2, yaw, fallRot);
+        this.dummy.scale.set(
+          s * (staggerNorm > 0.1 ? 1.06 : 1),
+          s * (staggerNorm > 0.1 ? 0.92 : 1),
+          s * (staggerNorm > 0.1 ? 1.06 : 1)
+        );
         this.dummy.updateMatrix();
 
         this.partDummy.position.set(lx, ly, lz);
@@ -739,7 +779,8 @@ export class ThreeUnitSystem {
         pool.setMatrixAt(idx, this.tmpMat);
 
         this.tmpCol.setHex(colHex);
-        if (u.hitFlash > 0) this.tmpCol.lerp(this.flashCol, 0.75);
+        if (flashNorm > 0.55) this.tmpCol.lerp(this.flashHotCol, 0.88);
+        else if (u.hitFlash > 0) this.tmpCol.lerp(this.flashCol, 0.72);
         pool.setColorAt(idx, this.tmpCol);
       };
 

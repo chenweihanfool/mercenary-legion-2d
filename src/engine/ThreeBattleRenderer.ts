@@ -33,6 +33,59 @@ const WAYPOINT_SHORT: Record<WaypointAction, string> = {
 
 const SQUAD_COLORS = ['#38bdf8', '#fbbf24', '#34d399'];
 
+function buildCrescentSlashGeo(
+  radius = 24,
+  arcRad = Math.PI * 0.92,
+  maxWidth = 8.4,
+  bevel = 1.6,
+  segments = 20
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const theta = (t - 0.5) * arcRad;
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    const taper = Math.pow(Math.sin(t * Math.PI), 0.72);
+    const innerR = radius - maxWidth * 0.35 * taper;
+    const midR = radius + maxWidth * 0.12 * taper;
+    const outerR = radius + maxWidth * 0.68 * taper;
+    const h = bevel * taper;
+
+    // 3 vertices per cross-section: inner edge, beveled ridge, outer edge
+    positions.push(c * innerR, 0, s * innerR);
+    positions.push(c * midR, h, s * midR);
+    positions.push(c * outerR, 0, s * outerR);
+
+    if (i < segments) {
+      const a = i * 3;
+      const b = (i + 1) * 3;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+      indices.push(a + 1, b + 1, a + 2, a + 2, b + 1, b + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildPetalGeo(): THREE.BufferGeometry {
+  const positions = new Float32Array([
+    0, 0, 2.2,
+    1.5, 0.35, 0,
+    0, 0, -2.2,
+    -1.5, 0.35, 0,
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export class ThreeBattleRenderer {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
@@ -48,8 +101,10 @@ export class ThreeBattleRenderer {
   private hemiLight: THREE.HemisphereLight;
   private rimLight: THREE.DirectionalLight;
   private fxLight: THREE.PointLight;
+  private fxLight2: THREE.PointLight;
 
   private lastElapsedSec = 0;
+  private lastCameraFov = 38;
 
   private terrainKey = '';
   private terrainSeed = 1337;
@@ -67,12 +122,21 @@ export class ThreeBattleRenderer {
   private arrowPool: THREE.InstancedMesh;
   private trailPool: THREE.InstancedMesh;
   private orbPool: THREE.InstancedMesh;
+  private orbCorePool: THREE.InstancedMesh;
   private groundArrowPool: THREE.InstancedMesh;
   private particlePool: THREE.InstancedMesh;
   private decalPool: THREE.InstancedMesh;
   private slashPool: THREE.InstancedMesh;
+  private slashCorePool: THREE.InstancedMesh;
+  private thrustPool: THREE.InstancedMesh;
   private ringPool: THREE.InstancedMesh;
   private meteorPool: THREE.InstancedMesh;
+  private pillarPool: THREE.InstancedMesh;
+  private pillarCorePool: THREE.InstancedMesh;
+  private crystalPool: THREE.InstancedMesh;
+  private petalPool: THREE.InstancedMesh;
+  private beamPool: THREE.InstancedMesh;
+  private haloPool: THREE.InstancedMesh;
   private planningGroup = new THREE.Group();
   private allyZoneMesh: THREE.Mesh;
   private enemyZoneMesh: THREE.Mesh;
@@ -89,6 +153,10 @@ export class ThreeBattleRenderer {
   private dummy = new THREE.Object3D();
   private tmpCol = new THREE.Color();
   private upAxis = new THREE.Vector3(0, 1, 0);
+  private xAxis = new THREE.Vector3(1, 0, 0);
+  private qAim = new THREE.Quaternion();
+  private qTilt = new THREE.Quaternion();
+  private qSweep = new THREE.Quaternion();
   private dirVec = new THREE.Vector3();
   private p0Vec = new THREE.Vector3();
   private p1Vec = new THREE.Vector3();
@@ -112,8 +180,9 @@ export class ThreeBattleRenderer {
     this.rimLight.position.set(-400, 300, -500);
     this.scene.add(this.rimLight);
 
-    this.fxLight = new THREE.PointLight(0xf97316, 0, 320, 1.4);
-    this.scene.add(this.fxLight);
+    this.fxLight = new THREE.PointLight(0xf97316, 0, 360, 1.35);
+    this.fxLight2 = new THREE.PointLight(0x38bdf8, 0, 320, 1.4);
+    this.scene.add(this.fxLight, this.fxLight2);
 
     this.scene.add(this.campGroup, this.unitSystem.group, this.planningGroup);
 
@@ -153,9 +222,22 @@ export class ThreeBattleRenderer {
       900
     );
 
-    const orbGeo = new THREE.SphereGeometry(3.8, 8, 8);
+    const orbGeo = new THREE.SphereGeometry(4.2, 8, 8);
     this.orbPool = mkPool(
       orbGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      220
+    );
+
+    const orbCoreGeo = new THREE.SphereGeometry(2.3, 7, 7);
+    this.orbCorePool = mkPool(
+      orbCoreGeo,
       new THREE.MeshBasicMaterial({ color: 0xffffff }),
       220
     );
@@ -189,19 +271,47 @@ export class ThreeBattleRenderer {
       260
     );
 
-    const slashGeo = new THREE.TorusGeometry(24, 2.2, 5, 16, Math.PI * 0.85);
-    slashGeo.rotateX(Math.PI / 2);
+    const slashGeo = buildCrescentSlashGeo(24, Math.PI * 0.94, 9.2, 1.8, 20);
     this.slashPool = mkPool(
       slashGeo,
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.92,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
-      90
+      120
+    );
+
+    const slashCoreGeo = buildCrescentSlashGeo(23.5, Math.PI * 0.84, 3.6, 0.9, 18);
+    this.slashCorePool = mkPool(
+      slashCoreGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      120
+    );
+
+    const thrustGeo = new THREE.CylinderGeometry(0.15, 3.6, 30, 8);
+    thrustGeo.rotateZ(-Math.PI / 2);
+    thrustGeo.translate(14, 0, 0);
+    this.thrustPool = mkPool(
+      thrustGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.88,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      80
     );
 
     const ringGeo = new THREE.RingGeometry(0.84, 1.0, 32);
@@ -211,23 +321,111 @@ export class ThreeBattleRenderer {
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.88,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
-      96
+      128
     );
 
-    const meteorGeo = new THREE.SphereGeometry(12, 10, 10);
+    const meteorGeo = new THREE.SphereGeometry(14, 10, 10);
     this.meteorPool = mkPool(
       meteorGeo,
       new THREE.MeshBasicMaterial({
         color: 0xf97316,
+        transparent: true,
+        opacity: 0.88,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
       30
+    );
+
+    const pillarGeo = new THREE.CylinderGeometry(0.55, 1.0, 1, 16, 1, true);
+    pillarGeo.translate(0, 0.5, 0);
+    this.pillarPool = mkPool(
+      pillarGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.62,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      80
+    );
+
+    const pillarCoreGeo = new THREE.CylinderGeometry(0.24, 0.45, 1, 12, 1, true);
+    pillarCoreGeo.translate(0, 0.5, 0);
+    this.pillarCorePool = mkPool(
+      pillarCoreGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      80
+    );
+
+    const crystalGeo = new THREE.OctahedronGeometry(1, 0);
+    crystalGeo.scale(0.6, 1.85, 0.6);
+    crystalGeo.translate(0, 1.45, 0);
+    this.crystalPool = mkPool(
+      crystalGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.88,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      160
+    );
+
+    const petalGeo = buildPetalGeo();
+    this.petalPool = mkPool(
+      petalGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      240
+    );
+
+    const beamGeo = new THREE.CylinderGeometry(0.45, 0.45, 1, 8);
+    this.beamPool = mkPool(
+      beamGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      120
+    );
+
+    const haloGeo = new THREE.TorusGeometry(1, 0.06, 6, 32);
+    haloGeo.rotateX(Math.PI / 2);
+    this.haloPool = mkPool(
+      haloGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      90
     );
 
     // Planning Zone Planes
@@ -290,6 +488,7 @@ export class ThreeBattleRenderer {
     hudCanvas.className = 'battle-canvas';
     hudCanvas.style.position = 'absolute';
     hudCanvas.style.inset = '0';
+    hudCanvas.style.margin = 'auto';
     hudCanvas.style.pointerEvents = 'none';
     this.hudCanvas = hudCanvas;
     this.hudCtx = hudCanvas.getContext('2d');
@@ -424,12 +623,22 @@ export class ThreeBattleRenderer {
     const tz = state.camCenterY;
     const ty = 8;
 
+    const targetFov = 38 - (state.cameraPunch ?? 0) * 3.8;
+    if (Math.abs(targetFov - this.lastCameraFov) > 0.02) {
+      this.camera.fov = targetFov;
+      this.camera.updateProjectionMatrix();
+      this.lastCameraFov = targetFov;
+    }
+
     this.camera.position.set(
-      tx + state.shakeX * 2.2,
-      ty + Math.sin(this.currentPitch) * dist + state.shakeY * 1.4,
+      tx + state.shakeX * 2.4,
+      ty + Math.sin(this.currentPitch) * dist + state.shakeY * 1.5,
       tz + Math.cos(this.currentPitch) * dist
     );
-    this.camera.lookAt(tx, ty, tz);
+    this.camera.lookAt(tx + state.shakeX * 0.45, ty + state.shakeY * 0.35, tz);
+    if (state.shakeRoll) {
+      this.camera.rotateZ(state.shakeRoll);
+    }
     this.camera.updateMatrixWorld();
 
     // Keep shadow frustum tight around active view
@@ -454,26 +663,62 @@ export class ThreeBattleRenderer {
       }
     }
 
-    // Dynamic magic point light for active meteors / shockwaves / spells
+    // Dual dynamic magic point lights for active spells, pillars, meteors & shockwaves
+    const activePillar = state.skillEffects?.find(
+      (e) => e.kind === 'light_pillar' || e.kind === 'dash_beam' || e.kind === 'frost_spire'
+    );
     const activeMeteor = state.meteors[0];
     const activeOrb = state.projectiles.find(
       (p) => p.kind === 'fireball' || p.kind === 'cannonball' || p.kind === 'shadow_bolt'
     );
     const activeSw = state.shockwaves[state.shockwaves.length - 1];
-    if (activeMeteor) {
+
+    if (activePillar) {
+      this.fxLight.color.set(activePillar.color);
+      this.fxLight.position.set(
+        activePillar.x,
+        this.sampleHeight(activePillar.x, activePillar.y) + 46,
+        activePillar.y
+      );
+      this.fxLight.intensity = 6.2 * Math.max(0.2, activePillar.life / activePillar.maxLife);
+    } else if (activeMeteor) {
       this.fxLight.color.setHex(0xf97316);
-      this.fxLight.position.set(activeMeteor.x, this.sampleHeight(activeMeteor.x, activeMeteor.y) + activeMeteor.z, activeMeteor.y);
-      this.fxLight.intensity = 5.5;
+      this.fxLight.position.set(
+        activeMeteor.x,
+        this.sampleHeight(activeMeteor.x, activeMeteor.y) + activeMeteor.z,
+        activeMeteor.y
+      );
+      this.fxLight.intensity = 5.8;
     } else if (activeSw) {
       this.fxLight.color.set(activeSw.color);
       this.fxLight.position.set(activeSw.x, this.sampleHeight(activeSw.x, activeSw.y) + 28, activeSw.y);
-      this.fxLight.intensity = 4.5 * (activeSw.life / activeSw.maxLife);
+      this.fxLight.intensity = 4.6 * (activeSw.life / activeSw.maxLife);
     } else if (activeOrb) {
       this.fxLight.color.set(activeOrb.color);
-      this.fxLight.position.set(activeOrb.x, this.sampleHeight(activeOrb.x, activeOrb.y) + activeOrb.z + 8, activeOrb.y);
-      this.fxLight.intensity = 3.2;
+      this.fxLight.position.set(
+        activeOrb.x,
+        this.sampleHeight(activeOrb.x, activeOrb.y) + activeOrb.z + 8,
+        activeOrb.y
+      );
+      this.fxLight.intensity = 3.4;
     } else {
       this.fxLight.intensity = 0;
+    }
+
+    if (activeSw && (activePillar || activeMeteor)) {
+      this.fxLight2.color.set(activeSw.color);
+      this.fxLight2.position.set(activeSw.x, this.sampleHeight(activeSw.x, activeSw.y) + 24, activeSw.y);
+      this.fxLight2.intensity = 4.2 * (activeSw.life / activeSw.maxLife);
+    } else if (activeOrb && (activePillar || activeMeteor || activeSw)) {
+      this.fxLight2.color.set(activeOrb.color);
+      this.fxLight2.position.set(
+        activeOrb.x,
+        this.sampleHeight(activeOrb.x, activeOrb.y) + activeOrb.z + 10,
+        activeOrb.y
+      );
+      this.fxLight2.intensity = 3.0;
+    } else {
+      this.fxLight2.intensity = 0;
     }
 
     // 3. Camps & Units
@@ -557,10 +802,19 @@ export class ThreeBattleRenderer {
     }
   }
 
+  private commitPool(pool: THREE.InstancedMesh, count: number) {
+    pool.count = count;
+    if (count > 0) {
+      pool.instanceMatrix.needsUpdate = true;
+      if (pool.instanceColor) pool.instanceColor.needsUpdate = true;
+    }
+  }
+
   private updateVfx3D(state: RenderContextState) {
     // 1. Projectiles & Additive Trails
     let aIdx = 0;
     let oIdx = 0;
+    let ocIdx = 0;
     let trIdx = 0;
     for (const p of state.projectiles) {
       const gy = this.sampleHeight(p.x, p.y);
@@ -569,19 +823,28 @@ export class ThreeBattleRenderer {
       if (p.kind === 'fireball' || p.kind === 'shadow_bolt' || p.kind === 'cannonball' || p.kind === 'chakram') {
         if (oIdx < 220) {
           this.dummy.position.set(p.x, py, p.y);
-          this.dummy.rotation.set(0, state.elapsedSec * 12, 0);
-          const sc = p.kind === 'cannonball' ? 1.5 : p.kind === 'chakram' ? 1.35 : p.kind === 'fireball' ? 1.45 : 1.05;
+          this.dummy.rotation.set(0, state.elapsedSec * 14, 0);
+          const sc = p.kind === 'cannonball' ? 1.6 : p.kind === 'chakram' ? 1.45 : p.kind === 'fireball' ? 1.55 : 1.1;
           this.dummy.scale.set(sc, p.kind === 'chakram' ? 0.35 : sc, sc);
           this.dummy.updateMatrix();
           this.orbPool.setMatrixAt(oIdx, this.dummy.matrix);
           this.orbPool.setColorAt(oIdx, this.tmpCol);
           oIdx += 1;
+
+          if (ocIdx < 220) {
+            this.dummy.scale.set(sc * 0.72, p.kind === 'chakram' ? 0.3 : sc * 0.72, sc * 0.72);
+            this.dummy.updateMatrix();
+            this.orbCorePool.setMatrixAt(ocIdx, this.dummy.matrix);
+            this.tmpCol.setHex(0xfffbeb);
+            this.orbCorePool.setColorAt(ocIdx, this.tmpCol);
+            ocIdx += 1;
+          }
         }
       } else if (aIdx < 500) {
         this.dummy.position.set(p.x, py, p.y);
         this.dirVec.set(p.vx, p.vz, p.vy).normalize();
         this.dummy.quaternion.setFromUnitVectors(this.upAxis, this.dirVec);
-        this.dummy.scale.setScalar(p.kind === 'wind_arrow' ? 1.35 : 1.0);
+        this.dummy.scale.setScalar(p.kind === 'wind_arrow' ? 1.38 : 1.0);
         this.dummy.updateMatrix();
         this.arrowPool.setMatrixAt(aIdx, this.dummy.matrix);
         this.arrowPool.setColorAt(aIdx, this.tmpCol);
@@ -604,7 +867,12 @@ export class ThreeBattleRenderer {
             this.dirVec.divideScalar(len);
             this.dummy.position.addVectors(this.p0Vec, this.p1Vec).multiplyScalar(0.5);
             this.dummy.quaternion.setFromUnitVectors(this.upAxis, this.dirVec);
-            const width = p.kind === 'fireball' || p.kind === 'cannonball' ? 1.8 : 0.95;
+            const width =
+              p.kind === 'fireball' || p.kind === 'cannonball'
+                ? 2.2
+                : p.kind === 'wind_arrow'
+                ? 1.45
+                : 0.95;
             this.dummy.scale.set(width, len, width);
             this.dummy.updateMatrix();
             this.trailPool.setMatrixAt(trIdx, this.dummy.matrix);
@@ -630,21 +898,10 @@ export class ThreeBattleRenderer {
       aIdx += 1;
     }
 
-    this.arrowPool.count = aIdx;
-    if (aIdx > 0) {
-      this.arrowPool.instanceMatrix.needsUpdate = true;
-      if (this.arrowPool.instanceColor) this.arrowPool.instanceColor.needsUpdate = true;
-    }
-    this.trailPool.count = trIdx;
-    if (trIdx > 0) {
-      this.trailPool.instanceMatrix.needsUpdate = true;
-      if (this.trailPool.instanceColor) this.trailPool.instanceColor.needsUpdate = true;
-    }
-    this.orbPool.count = oIdx;
-    if (oIdx > 0) {
-      this.orbPool.instanceMatrix.needsUpdate = true;
-      if (this.orbPool.instanceColor) this.orbPool.instanceColor.needsUpdate = true;
-    }
+    this.commitPool(this.arrowPool, aIdx);
+    this.commitPool(this.trailPool, trIdx);
+    this.commitPool(this.orbPool, oIdx);
+    this.commitPool(this.orbCorePool, ocIdx);
 
     // 2. Ground Arrows
     let gaIdx = 0;
@@ -657,8 +914,7 @@ export class ThreeBattleRenderer {
       this.dummy.updateMatrix();
       this.groundArrowPool.setMatrixAt(gaIdx++, this.dummy.matrix);
     }
-    this.groundArrowPool.count = gaIdx;
-    if (gaIdx > 0) this.groundArrowPool.instanceMatrix.needsUpdate = true;
+    this.commitPool(this.groundArrowPool, gaIdx);
 
     // 3. Battle Decals + Scorch Marks
     let dIdx = 0;
@@ -695,40 +951,65 @@ export class ThreeBattleRenderer {
       this.decalPool.setMatrixAt(dIdx, this.dummy.matrix);
       this.decalPool.setColorAt(dIdx++, this.tmpCol);
     }
-    this.decalPool.count = dIdx;
-    if (dIdx > 0) {
-      this.decalPool.instanceMatrix.needsUpdate = true;
-      if (this.decalPool.instanceColor) this.decalPool.instanceColor.needsUpdate = true;
-    }
+    this.commitPool(this.decalPool, dIdx);
 
-    // 4. Slashes
+    // 4. Tapered 3D Crescent Slashes + White-Hot Blade Cores + Piercing Thrust Beams
     let slIdx = 0;
+    let scIdx = 0;
+    let thIdx = 0;
     for (const sl of state.slashes) {
-      if (slIdx >= 90) break;
       const gy = this.sampleHeight(sl.x, sl.y);
-      const fade = Math.max(0.15, sl.life / sl.maxLife);
-      this.dummy.position.set(sl.x, gy + sl.z * 0.6, sl.y);
-      this.dummy.rotation.set(0, -sl.angle + Math.PI * 0.42, 0);
-      const sc = (sl.radius / 24) * (1.15 - 0.15 * fade);
-      this.dummy.scale.setScalar(sc);
+      const fade = Math.max(0.08, sl.life / sl.maxLife);
+      const prog = 1 - sl.life / sl.maxLife;
+      if (sl.kind === 'thrust') {
+        if (thIdx >= 80) continue;
+        this.dummy.position.set(sl.x, gy + sl.z * 0.72, sl.y);
+        this.dummy.rotation.set(0, -sl.angle, 0);
+        const lenScale = (sl.radius / 26) * (0.7 + 0.65 * Math.sin(Math.min(1, prog * 1.4) * Math.PI * 0.5));
+        const widScale = (sl.heavy ? 1.45 : 1.0) * fade;
+        this.dummy.scale.set(lenScale, widScale, widScale);
+        this.dummy.updateMatrix();
+        this.thrustPool.setMatrixAt(thIdx, this.dummy.matrix);
+        this.tmpCol.set(sl.color).multiplyScalar(fade * 1.1);
+        this.thrustPool.setColorAt(thIdx++, this.tmpCol);
+        continue;
+      }
+
+      if (slIdx >= 120) continue;
+      const spin = sl.spinDir ?? 1;
+      const sweepOffset = spin * (-0.7 + prog * 1.35);
+      const sc = (sl.radius / 24) * (0.88 + 0.28 * Math.sin(prog * Math.PI * 0.65));
+
+      this.qAim.setFromAxisAngle(this.upAxis, -sl.angle);
+      this.qTilt.setFromAxisAngle(this.xAxis, sl.tilt ?? 0);
+      this.qSweep.setFromAxisAngle(this.upAxis, sweepOffset);
+      this.dummy.quaternion.copy(this.qAim).multiply(this.qTilt).multiply(this.qSweep);
+      this.dummy.position.set(sl.x, gy + sl.z * 0.75, sl.y);
+      this.dummy.scale.set(sc, (sl.heavy ? 1.35 : 0.9) * (0.4 + 0.6 * fade), sc);
       this.dummy.updateMatrix();
       this.slashPool.setMatrixAt(slIdx, this.dummy.matrix);
       this.tmpCol.set(sl.color).multiplyScalar(fade);
       this.slashPool.setColorAt(slIdx++, this.tmpCol);
-    }
-    this.slashPool.count = slIdx;
-    if (slIdx > 0) {
-      this.slashPool.instanceMatrix.needsUpdate = true;
-      if (this.slashPool.instanceColor) this.slashPool.instanceColor.needsUpdate = true;
-    }
 
-    // 5. Shockwaves + Encircled unit rings + Rally Markers
+      if (scIdx < 120 && (sl.heavy || fade > 0.35)) {
+        this.dummy.scale.set(sc * 0.96, 1.0 * fade, sc * 0.96);
+        this.dummy.updateMatrix();
+        this.slashCorePool.setMatrixAt(scIdx, this.dummy.matrix);
+        this.tmpCol.set(sl.coreColor ?? '#ffffff').multiplyScalar(Math.min(1, fade * 1.25));
+        this.slashCorePool.setColorAt(scIdx++, this.tmpCol);
+      }
+    }
+    this.commitPool(this.slashPool, slIdx);
+    this.commitPool(this.slashCorePool, scIdx);
+    this.commitPool(this.thrustPool, thIdx);
+
+    // 5. Shockwaves + Meteor Ground Warning Rings + Encircled unit rings + Rally Markers
     let rIdx = 0;
     for (const sw of state.shockwaves) {
-      if (rIdx >= 96) break;
+      if (rIdx >= 128) break;
       const gy = this.sampleHeight(sw.x, sw.y);
       const fade = Math.max(0.12, sw.life / sw.maxLife);
-      this.dummy.position.set(sw.x, gy + 1.5, sw.y);
+      this.dummy.position.set(sw.x, gy + 1.6, sw.y);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.scale.setScalar(Math.max(4, sw.radius));
       this.dummy.updateMatrix();
@@ -736,8 +1017,26 @@ export class ThreeBattleRenderer {
       this.tmpCol.set(sw.color).multiplyScalar(fade);
       this.ringPool.setColorAt(rIdx++, this.tmpCol);
     }
+    for (const m of state.meteors) {
+      if (rIdx + 1 >= 128) break;
+      const gy = this.sampleHeight(m.x, m.y);
+      const prox = Math.max(0.18, 1 - m.z / 480);
+      this.dummy.position.set(m.x, gy + 1.5, m.y);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.scale.setScalar(m.radius * 0.72);
+      this.dummy.updateMatrix();
+      this.ringPool.setMatrixAt(rIdx, this.dummy.matrix);
+      this.tmpCol.setHex(0xf97316).multiplyScalar(0.5 + 0.45 * prox);
+      this.ringPool.setColorAt(rIdx++, this.tmpCol);
+
+      this.dummy.scale.setScalar(Math.max(8, m.radius * 0.72 * prox));
+      this.dummy.updateMatrix();
+      this.ringPool.setMatrixAt(rIdx, this.dummy.matrix);
+      this.tmpCol.setHex(0xfef08a).multiplyScalar(0.85);
+      this.ringPool.setColorAt(rIdx++, this.tmpCol);
+    }
     let encCount = 0;
-    for (let i = 0; i < state.units.length && rIdx < 96 && encCount < 24; i++) {
+    for (let i = 0; i < state.units.length && rIdx < 128 && encCount < 24; i++) {
       const u = state.units[i];
       if (u.hp <= 0 || !u.encircled) continue;
       const gy = this.sampleHeight(u.x, u.y);
@@ -753,7 +1052,7 @@ export class ThreeBattleRenderer {
     }
     if (state.rallyMarkers) {
       for (const rm of state.rallyMarkers) {
-        if (rIdx + 1 >= 96) break;
+        if (rIdx + 1 >= 128) break;
         const gy = this.sampleHeight(rm.x, rm.y);
         const fade = Math.max(0.15, rm.life / rm.maxLife);
         const pulse = 22 + Math.sin(state.elapsedSec * 10) * 6;
@@ -771,33 +1070,147 @@ export class ThreeBattleRenderer {
         this.ringPool.setColorAt(rIdx++, this.tmpCol);
       }
     }
-    this.ringPool.count = rIdx;
-    if (rIdx > 0) {
-      this.ringPool.instanceMatrix.needsUpdate = true;
-      if (this.ringPool.instanceColor) this.ringPool.instanceColor.needsUpdate = true;
-    }
+    this.commitPool(this.ringPool, rIdx);
 
-    // 6. Meteors
+    // 6. Meteors + Jagged Cores & Signature 3D Skill Effects
     let mIdx = 0;
+    let pilIdx = 0;
+    let pilCIdx = 0;
+    let cryIdx = 0;
+    let petIdx = 0;
+    let bmIdx = 0;
+    let hlIdx = 0;
+
     for (const m of state.meteors) {
       if (mIdx >= 30) break;
       const gy = this.sampleHeight(m.x, m.y);
       this.dummy.position.set(m.x, gy + m.z, m.y);
-      this.dummy.rotation.set(0, state.elapsedSec * 5, 0);
-      this.dummy.scale.setScalar(1.3);
+      this.dummy.rotation.set(state.elapsedSec * 4, state.elapsedSec * 6, 0);
+      this.dummy.scale.setScalar(1.45);
       this.dummy.updateMatrix();
       this.meteorPool.setMatrixAt(mIdx++, this.dummy.matrix);
-    }
-    this.meteorPool.count = mIdx;
-    if (mIdx > 0) this.meteorPool.instanceMatrix.needsUpdate = true;
 
-    // 7. Particles
+      if (cryIdx < 160) {
+        this.dummy.position.set(m.x, gy + m.z - 8, m.y);
+        this.dummy.rotation.set(state.elapsedSec * 5, state.elapsedSec * 7, 0.35);
+        this.dummy.scale.set(11, 7, 11);
+        this.dummy.updateMatrix();
+        this.crystalPool.setMatrixAt(cryIdx, this.dummy.matrix);
+        this.tmpCol.setHex(0xfef08a);
+        this.crystalPool.setColorAt(cryIdx++, this.tmpCol);
+      }
+    }
+    this.commitPool(this.meteorPool, mIdx);
+
+    if (state.skillEffects) {
+      for (const fx of state.skillEffects) {
+        const fade = Math.max(0.06, fx.life / fx.maxLife);
+        const prog = 1 - fx.life / fx.maxLife;
+        const gy = this.sampleHeight(fx.x, fx.y);
+
+        if (fx.kind === 'light_pillar') {
+          if (pilIdx < 80) {
+            const rad = fx.scale * (0.75 + 0.45 * Math.sin(prog * Math.PI * 0.65));
+            const h = (fx.height ?? 140) * (0.55 + 0.65 * Math.min(1, prog * 3.5));
+            this.dummy.position.set(fx.x, gy + fx.z, fx.y);
+            this.dummy.rotation.set(0, state.elapsedSec * 4, 0);
+            this.dummy.scale.set(rad, h, rad);
+            this.dummy.updateMatrix();
+            this.pillarPool.setMatrixAt(pilIdx, this.dummy.matrix);
+            this.tmpCol.set(fx.color).multiplyScalar(fade);
+            this.pillarPool.setColorAt(pilIdx++, this.tmpCol);
+
+            if (pilCIdx < 80) {
+              this.dummy.scale.set(rad * 0.72, h * 1.06, rad * 0.72);
+              this.dummy.updateMatrix();
+              this.pillarCorePool.setMatrixAt(pilCIdx, this.dummy.matrix);
+              this.tmpCol.set(fx.coreColor ?? '#ffffff').multiplyScalar(fade);
+              this.pillarCorePool.setColorAt(pilCIdx++, this.tmpCol);
+            }
+          }
+        } else if (fx.kind === 'frost_spire' || fx.kind === 'shadow_shard') {
+          if (cryIdx < 160) {
+            const pop = Math.min(1, prog * 5.0);
+            const h = (fx.height ?? 45) * 0.35 * pop * (0.35 + 0.65 * fade);
+            const w = fx.scale * (0.4 + 0.6 * fade);
+            this.dummy.position.set(fx.x, gy + fx.z, fx.y);
+            this.dummy.rotation.set(fx.tilt ?? 0, fx.rot ?? 0, (fx.tilt ?? 0) * 0.5);
+            this.dummy.scale.set(w, h, w);
+            this.dummy.updateMatrix();
+            this.crystalPool.setMatrixAt(cryIdx, this.dummy.matrix);
+            this.tmpCol.set(fx.color).multiplyScalar(0.35 + 0.65 * fade);
+            this.crystalPool.setColorAt(cryIdx++, this.tmpCol);
+          }
+        } else if (fx.kind === 'petal') {
+          if (petIdx < 240) {
+            this.dummy.position.set(fx.x, gy + fx.z, fx.y);
+            this.dummy.rotation.set(
+              Math.sin(state.elapsedSec * 9 + (fx.rot ?? 0)) * 0.85,
+              (fx.rot ?? 0) + state.elapsedSec * 5,
+              Math.cos(state.elapsedSec * 7 + (fx.rot ?? 0)) * 0.75
+            );
+            this.dummy.scale.setScalar(fx.scale * (0.45 + 0.55 * fade));
+            this.dummy.updateMatrix();
+            this.petalPool.setMatrixAt(petIdx, this.dummy.matrix);
+            this.tmpCol.set(fx.color).multiplyScalar(0.3 + 0.7 * fade);
+            this.petalPool.setColorAt(petIdx++, this.tmpCol);
+          }
+        } else if (fx.kind === 'dash_beam' || fx.kind === 'muzzle_flash') {
+          if (bmIdx < 120) {
+            const gEnd = this.sampleHeight(fx.tx ?? fx.x, fx.ty ?? fx.y);
+            this.p0Vec.set(fx.x, gy + fx.z, fx.y);
+            this.p1Vec.set(fx.tx ?? fx.x, gEnd + (fx.tz ?? fx.z), fx.ty ?? fx.y);
+            this.dirVec.subVectors(this.p1Vec, this.p0Vec);
+            const len = this.dirVec.length();
+            if (len > 1) {
+              this.dirVec.divideScalar(len);
+              this.dummy.position.addVectors(this.p0Vec, this.p1Vec).multiplyScalar(0.5);
+              this.dummy.quaternion.setFromUnitVectors(this.upAxis, this.dirVec);
+              const w = fx.scale * fade;
+              this.dummy.scale.set(w, len, w);
+              this.dummy.updateMatrix();
+              this.beamPool.setMatrixAt(bmIdx, this.dummy.matrix);
+              this.tmpCol.set(fx.color).multiplyScalar(fade);
+              this.beamPool.setColorAt(bmIdx++, this.tmpCol);
+            }
+          }
+        } else if (fx.kind === 'halo_ring' || fx.kind === 'wind_vortex') {
+          if (hlIdx < 90) {
+            const rad = fx.scale * (0.35 + 0.85 * prog);
+            this.dummy.position.set(fx.x, gy + fx.z + prog * (fx.kind === 'wind_vortex' ? 42 : 18), fx.y);
+            this.dummy.rotation.set(fx.tilt ?? 0, state.elapsedSec * 7 + (fx.rot ?? 0), 0);
+            this.dummy.scale.setScalar(Math.max(4, rad));
+            this.dummy.updateMatrix();
+            this.haloPool.setMatrixAt(hlIdx, this.dummy.matrix);
+            this.tmpCol.set(fx.color).multiplyScalar(fade);
+            this.haloPool.setColorAt(hlIdx++, this.tmpCol);
+          }
+        }
+      }
+    }
+
+    // 7. Particles (and flutter petal particles in petalPool)
     let pIdx = 0;
     for (const pt of state.particles) {
-      if (pIdx >= 450) break;
       const gy = this.sampleHeight(pt.x, pt.y);
       const fade = Math.max(0.15, pt.life / pt.maxLife);
-      const isDust = pt.kind === 'dust';
+      if (pt.kind === 'petal') {
+        if (petIdx >= 240) continue;
+        this.dummy.position.set(pt.x, gy + pt.z, pt.y);
+        this.dummy.rotation.set(
+          Math.sin(state.elapsedSec * 11 + pt.x) * 0.9,
+          state.elapsedSec * 6 + pt.y,
+          Math.cos(state.elapsedSec * 8 + pt.x) * 0.8
+        );
+        this.dummy.scale.setScalar(Math.max(0.6, pt.size * 0.55 * fade));
+        this.dummy.updateMatrix();
+        this.petalPool.setMatrixAt(petIdx, this.dummy.matrix);
+        this.tmpCol.set(pt.color).multiplyScalar(fade);
+        this.petalPool.setColorAt(petIdx++, this.tmpCol);
+        continue;
+      }
+      if (pIdx >= 450) continue;
+      const isDust = pt.kind === 'dust' || pt.kind === 'smoke';
       this.dummy.position.set(pt.x, gy + pt.z, pt.y);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.scale.setScalar(
@@ -810,11 +1223,14 @@ export class ThreeBattleRenderer {
         .multiplyScalar(isDust ? fade * 0.42 : fade);
       this.particlePool.setColorAt(pIdx++, this.tmpCol);
     }
-    this.particlePool.count = pIdx;
-    if (pIdx > 0) {
-      this.particlePool.instanceMatrix.needsUpdate = true;
-      if (this.particlePool.instanceColor) this.particlePool.instanceColor.needsUpdate = true;
-    }
+
+    this.commitPool(this.pillarPool, pilIdx);
+    this.commitPool(this.pillarCorePool, pilCIdx);
+    this.commitPool(this.crystalPool, cryIdx);
+    this.commitPool(this.petalPool, petIdx);
+    this.commitPool(this.beamPool, bmIdx);
+    this.commitPool(this.haloPool, hlIdx);
+    this.commitPool(this.particlePool, pIdx);
   }
 
   private projectPoint(wx: number, wy: number, wz: number): { sx: number; sy: number; visible: boolean } {
@@ -1002,6 +1418,25 @@ export class ThreeBattleRenderer {
       ctx.strokeText(t.text, 0, 0);
       ctx.fillStyle = t.color;
       ctx.fillText(t.text, 0, 0);
+      ctx.restore();
+    }
+
+    // Screen Impact Flash (Ultimate / Boss Slam / Heavy Charge)
+    if (state.screenFlash && state.screenFlash.alpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.42, state.screenFlash.alpha);
+      const flashGrad = ctx.createRadialGradient(
+        viewWidth * 0.5,
+        viewHeight * 0.5,
+        Math.min(viewWidth, viewHeight) * 0.22,
+        viewWidth * 0.5,
+        viewHeight * 0.5,
+        Math.max(viewWidth, viewHeight) * 0.72
+      );
+      flashGrad.addColorStop(0, 'rgba(255,255,255,0)');
+      flashGrad.addColorStop(1, state.screenFlash.color);
+      ctx.fillStyle = flashGrad;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
       ctx.restore();
     }
 

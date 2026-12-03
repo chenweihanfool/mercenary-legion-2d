@@ -41,6 +41,7 @@ import {
   ScorchMark,
   Shockwave,
   SkillCutIn,
+  SkillEffectVfx,
   SlashVfx,
   SquadHudInfo,
   StatMap,
@@ -95,7 +96,12 @@ export class BattleEngine {
   shakeIntensity = 0;
   shakeX = 0;
   shakeY = 0;
+  shakeRoll = 0;
+  cameraPunch = 0;
+  screenFlashColor = '#ffffff';
+  screenFlashAlpha = 0;
   hitstopTimer = 0;
+  private hitstopCooldown = 0;
 
   units: BattleUnit[] = [];
   controlPoints: ControlPointState[] = [];
@@ -113,6 +119,7 @@ export class BattleEngine {
   texts: FloatingText[] = [];
   shockwaves: Shockwave[] = [];
   slashes: SlashVfx[] = [];
+  skillEffects: SkillEffectVfx[] = [];
   particles: Particle[] = [];
   rallyMarkers: RallyMarker[] = [];
   combatLogs: CombatLogEntry[] = [];
@@ -241,23 +248,86 @@ export class BattleEngine {
     if (this.isLargeBattle || aliveApprox > 120) {
       if (source === 'soldier') return;
       if (this.shakeCooldown > 0) return;
-      this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(2.6, amount * 0.32));
-      this.shakeCooldown = 0.65;
+      this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(2.8, amount * 0.34));
+      this.shakeCooldown = 0.6;
       return;
     }
     if (source === 'soldier') {
       if (this.shakeCooldown > 0) return;
-      this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(1.4, amount * 0.4));
-      this.shakeCooldown = 0.35;
+      this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(1.6, amount * 0.42));
+      this.shakeCooldown = 0.32;
       return;
     }
-    this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(5.0, amount * 0.65));
+    this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(5.8, amount * 0.7));
   }
 
   private triggerHitstop(duration: number, source: 'soldier' | 'hero' | 'boss') {
     if (this.isLargeBattle || this.units.length > 120) return;
-    if (source === 'soldier') return;
-    this.hitstopTimer = Math.max(this.hitstopTimer, Math.min(0.045, duration));
+    if (source === 'soldier' && this.hitstopCooldown > 0) return;
+    if (this.hitstopCooldown > 0 && duration < 0.045) return;
+    this.hitstopTimer = Math.max(this.hitstopTimer, Math.min(0.068, duration));
+    this.hitstopCooldown = source === 'soldier' ? 0.35 : 0.16;
+  }
+
+  private triggerCameraImpulse(
+    punch: number,
+    shake: number,
+    flashColor: string,
+    flashAlpha: number,
+    source: 'soldier' | 'hero' | 'boss' | 'meteor'
+  ) {
+    this.triggerShake(shake, source);
+    if (this.isLargeBattle || this.units.length > 120) {
+      if (source === 'hero' || source === 'boss') {
+        this.cameraPunch = Math.max(this.cameraPunch, punch * 0.35);
+      }
+      return;
+    }
+    this.cameraPunch = Math.max(this.cameraPunch, Math.min(1.0, punch));
+    this.shakeRoll = (Math.random() > 0.5 ? 1 : -1) * Math.min(0.022, punch * 0.02);
+    if (flashAlpha > this.screenFlashAlpha) {
+      this.screenFlashColor = flashColor;
+      this.screenFlashAlpha = Math.min(0.4, flashAlpha);
+    }
+  }
+
+  private integrateUnitKnockback(u: BattleUnit, dt: number, allowLandingDust = true) {
+    if (u.z <= 0 && Math.abs(u.vz) <= 0.1 && Math.abs(u.vx) <= 0.5 && Math.abs(u.vy) <= 0.5) {
+      return;
+    }
+    u.x = this.clampWorldX(u.x + u.vx * dt);
+    u.y = this.clampWorldY(u.y + u.vy * dt);
+    u.vx *= Math.exp(-4.6 * dt);
+    u.vy *= Math.exp(-4.6 * dt);
+
+    if (u.z > 0 || u.vz !== 0) {
+      const prevVz = u.vz;
+      u.vz -= GRAVITY * dt;
+      u.z += u.vz * dt;
+      if (u.z <= 0) {
+        u.z = 0;
+        if (allowLandingDust && prevVz < -85 && this.particles.length < 340) {
+          for (let d = 0; d < 3; d++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 28 + Math.random() * 44;
+            this.particles.push({
+              x: u.x + (Math.random() - 0.5) * 8,
+              y: u.y + (Math.random() - 0.5) * 6,
+              z: 3,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd * 0.7,
+              vz: 18 + Math.random() * 24,
+              size: u.isHero || u.isBoss ? 5.2 : 3.8,
+              color: 'rgba(214, 199, 169, 0.5)',
+              life: 0.34,
+              maxLife: 0.34,
+              kind: 'dust',
+            });
+          }
+        }
+        u.vz = Math.abs(prevVz) > 175 ? Math.abs(prevVz) * 0.22 : 0;
+      }
+    }
   }
 
   private initControlPoints(quest: Quest) {
@@ -477,6 +547,8 @@ export class BattleEngine {
           color: t.accentColor,
           walkPhase: hIdx * 1.1,
           hitFlash: 0,
+          hitStagger: 0,
+          hitAngle: 0,
           attackAnim: 0,
           deathTimer: 0,
           dead: false,
@@ -554,6 +626,8 @@ export class BattleEngine {
           color: st.color,
           walkPhase: Math.random() * Math.PI * 2,
           hitFlash: 0,
+          hitStagger: 0,
+          hitAngle: 0,
           attackAnim: 0,
           deathTimer: 0,
           dead: false,
@@ -702,6 +776,8 @@ export class BattleEngine {
           color: wave.color,
           walkPhase: Math.random() * Math.PI * 2,
           hitFlash: 0,
+          hitStagger: 0,
+          hitAngle: 0,
           attackAnim: 0,
           deathTimer: 0,
           dead: false,
@@ -1092,6 +1168,10 @@ export class BattleEngine {
       return;
     }
 
+    if (this.hitstopCooldown > 0) {
+      this.hitstopCooldown = Math.max(0, this.hitstopCooldown - dtReal);
+    }
+
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dtReal);
       this.updateCameraAndShake(dtReal);
@@ -1137,6 +1217,9 @@ export class BattleEngine {
     for (const u of this.units) {
       if (u.hp <= 0) {
         if (u.deathTimer > 0) {
+          u.hitFlash = Math.max(0, u.hitFlash - dt);
+          u.hitStagger = Math.max(0, u.hitStagger - dt);
+          this.integrateUnitKnockback(u, dt, true);
           u.deathTimer = Math.max(0, u.deathTimer - dt);
           if (u.deathTimer === 0) u.dead = true;
         }
@@ -1144,6 +1227,7 @@ export class BattleEngine {
       }
 
       u.hitFlash = Math.max(0, u.hitFlash - dt);
+      u.hitStagger = Math.max(0, u.hitStagger - dt);
       u.attackAnim = Math.max(0, u.attackAnim - dt);
       u.skillAnimTimer = Math.max(0, u.skillAnimTimer - dt);
       u.parryTimer = Math.max(0, (u.parryTimer ?? 0) - dt);
@@ -1191,21 +1275,7 @@ export class BattleEngine {
         if (u.encircledTimer === 0) u.encircled = false;
       }
 
-      if (u.z > 0 || Math.abs(u.vz) > 0.1 || Math.abs(u.vx) > 0.5 || Math.abs(u.vy) > 0.5) {
-        u.x = this.clampWorldX(u.x + u.vx * dt);
-        u.y = this.clampWorldY(u.y + u.vy * dt);
-        u.vx *= Math.exp(-5.5 * dt);
-        u.vy *= Math.exp(-5.5 * dt);
-
-        if (u.z > 0 || u.vz !== 0) {
-          u.vz -= GRAVITY * dt;
-          u.z += u.vz * dt;
-          if (u.z <= 0) {
-            u.z = 0;
-            u.vz = 0;
-          }
-        }
-      }
+      this.integrateUnitKnockback(u, dt, true);
 
       if (u.stunTimer > 0 || u.z > 4) {
         u.animState = 'idle';
@@ -1215,6 +1285,23 @@ export class BattleEngine {
       if (u.isBoss) {
         if (u.bossSkillPending) {
           u.bossTelegraphTimer -= dt;
+          if (Math.random() < dt * 16 && this.particles.length < 340) {
+            const ang = Math.random() * Math.PI * 2;
+            const distR = 95 + Math.random() * 50;
+            this.particles.push({
+              x: u.x + Math.cos(ang) * distR,
+              y: u.y + Math.sin(ang) * distR,
+              z: 6 + Math.random() * 14,
+              vx: -Math.cos(ang) * 95,
+              vy: -Math.sin(ang) * 95,
+              vz: 38 + Math.random() * 35,
+              size: 3.4,
+              color: Math.random() < 0.5 ? '#ef4444' : '#f97316',
+              life: 0.42,
+              maxLife: 0.42,
+              kind: 'ember',
+            });
+          }
           if (u.bossTelegraphTimer <= 0) {
             u.bossSkillPending = false;
             this.executeBossSlam(u);
@@ -1235,6 +1322,7 @@ export class BattleEngine {
               u.skillTimer = 0;
               u.bossSkillPending = true;
               u.bossTelegraphTimer = 1.0;
+              this.audio.playBossTelegraph();
               this.pushCombatLog(`⚠️ ${u.name} 正在蓄力毀滅震擊！`, '#f97316');
               continue;
             }
@@ -1244,11 +1332,19 @@ export class BattleEngine {
 
       if (u.team === 'ally' && u.isHero && u.skillCooldown > 0) {
         u.skillTimer = Math.min(u.skillCooldown, u.skillTimer + dt);
-        if (this.autoSkill && u.skillTimer >= u.skillCooldown) {
-          const nearEnemy = this.findBestTarget(u, aliveUnits);
-          if (nearEnemy && Math.hypot(nearEnemy.x - u.x, nearEnemy.y - u.y) <= 460) {
-            this.castHeroSkill(u, aliveUnits);
+        if (u.skillTimer >= u.skillCooldown) {
+          if (!u.skillReadyNotified && !this.autoSkill) {
+            u.skillReadyNotified = true;
+            this.audio.playHeroReady();
           }
+          if (this.autoSkill) {
+            const nearEnemy = this.findBestTarget(u, aliveUnits);
+            if (nearEnemy && Math.hypot(nearEnemy.x - u.x, nearEnemy.y - u.y) <= 460) {
+              this.castHeroSkill(u, aliveUnits);
+            }
+          }
+        } else {
+          u.skillReadyNotified = false;
         }
       }
 
@@ -1841,6 +1937,22 @@ export class BattleEngine {
     if (isRanged) {
       if (u.heroClass === 'gunner') {
         this.audio.playGunshot();
+        const mx = u.x + Math.cos(u.facingAngle) * 24;
+        const my = u.y + Math.sin(u.facingAngle) * 16;
+        this.skillEffects.push({
+          kind: 'muzzle_flash',
+          x: mx,
+          y: my,
+          z: 28,
+          tx: mx + Math.cos(u.facingAngle) * 32,
+          ty: my + Math.sin(u.facingAngle) * 32,
+          tz: 32,
+          scale: 6.5,
+          color: '#7dd3fc',
+          life: 0.14,
+          maxLife: 0.14,
+        });
+
         for (let s = 0; s < 5; s++) {
           if (this.particles.length >= 340) break;
           this.particles.push({
@@ -1938,6 +2050,8 @@ export class BattleEngine {
 
     const isSword = u.soldierType === 'sword';
     const isSpear = u.soldierType === 'spear';
+    const isValkyrie = u.heroClass === 'vanguard';
+    const isKnight = u.heroClass === 'cavalry';
     const isAssassin = u.heroClass === 'assassin';
     const isSamurai = u.heroClass === 'samurai';
     const isFrost = u.heroClass === 'frost';
@@ -1951,53 +2065,108 @@ export class BattleEngine {
       ? Math.random() < 0.2 + extraCrit
       : Math.random() < extraCrit;
 
+    const slashColor = isSamurai
+      ? '#f43f5e'
+      : isAssassin
+      ? '#c084fc'
+      : isFrost
+      ? '#67e8f9'
+      : isValkyrie
+      ? '#fb7185'
+      : isKnight
+      ? '#38bdf8'
+      : isSword
+      ? '#fb7185'
+      : u.team === 'ally'
+      ? u.isHero
+        ? u.color
+        : '#e2e8f0'
+      : '#f87171';
+
+    const isThrust = (isSpear || isValkyrie || isKnight) && !isCrit;
+    const tiltBase = isThrust
+      ? 0
+      : isSamurai || isAssassin
+      ? (Math.random() > 0.5 ? 1 : -1) * (0.48 + Math.random() * 0.28)
+      : (Math.random() > 0.5 ? 1 : -1) * (0.24 + Math.random() * 0.22);
+
     this.slashes.push({
-      x: u.x + Math.cos(u.facingAngle) * (u.isHero ? 28 : 22),
-      y: u.y + Math.sin(u.facingAngle) * (u.isHero ? 28 : 22),
+      x: u.x + Math.cos(u.facingAngle) * (u.isHero ? 26 : 20),
+      y: u.y + Math.sin(u.facingAngle) * (u.isHero ? 26 : 20),
       z: 24,
       angle: u.facingAngle,
-      color: isSamurai
-        ? '#f43f5e'
-        : isAssassin
-        ? '#c084fc'
-        : isFrost
-        ? '#67e8f9'
-        : isSword
-        ? '#fb7185'
-        : u.team === 'ally'
-        ? u.isHero
-          ? u.color
-          : '#e2e8f0'
-        : '#f87171',
-      radius: isSword || isFrost || isSamurai ? 30 : u.isHero ? 26 : 19,
+      tilt: tiltBase,
+      spinDir: Math.random() > 0.5 ? 1 : -1,
+      kind: isThrust ? 'thrust' : isCrit ? 'cleave' : 'blade',
+      color: slashColor,
+      coreColor: isCrit ? '#fef08a' : '#ffffff',
+      radius: isSword || isFrost || isSamurai ? 34 : u.isHero ? 29 : 21,
       heavy: isSword || isCrit || u.isHero,
-      life: 0.16,
-      maxLife: 0.16,
+      life: isThrust ? 0.14 : 0.19,
+      maxLife: isThrust ? 0.14 : 0.19,
     });
+
+    if (isAssassin && isCrit) {
+      this.slashes.push({
+        x: u.x + Math.cos(u.facingAngle) * 26,
+        y: u.y + Math.sin(u.facingAngle) * 26,
+        z: 26,
+        angle: u.facingAngle,
+        tilt: -tiltBase,
+        spinDir: -1,
+        kind: 'cleave',
+        color: '#e879f9',
+        coreColor: '#ffffff',
+        radius: 30,
+        heavy: true,
+        life: 0.18,
+        maxLife: 0.18,
+      });
+    }
 
     if (isSamurai) {
       this.audio.playKatanaSlash();
       if (isCrit) {
-        this.triggerHitstop(0.025, 'hero');
+        this.triggerHitstop(0.03, 'hero');
+        this.triggerCameraImpulse(0.32, 4.2, '#f43f5e', 0.1, 'hero');
+        for (let p = 0; p < 3 && this.particles.length < 340; p++) {
+          this.particles.push({
+            x: target.x + (Math.random() - 0.5) * 18,
+            y: target.y + (Math.random() - 0.5) * 12,
+            z: 28 + Math.random() * 14,
+            vx: Math.cos(u.facingAngle) * 55 + (Math.random() - 0.5) * 45,
+            vy: Math.sin(u.facingAngle) * 45 + (Math.random() - 0.5) * 35,
+            vz: 40 + Math.random() * 45,
+            size: 3.2,
+            color: '#fda4af',
+            life: 0.6,
+            maxLife: 0.6,
+            kind: 'petal',
+          });
+        }
+      }
+    } else if (isSword || isFrost || isAssassin) {
+      this.audio.playSwordHit(isCrit, isFrost || isSword);
+      if (isCrit) {
+        this.triggerHitstop(0.028, u.isHero ? 'hero' : 'soldier');
+        this.triggerCameraImpulse(0.28, 4.0, slashColor, 0.08, u.isHero ? 'hero' : 'soldier');
+      }
+    } else if (isSpear || isValkyrie || isKnight) {
+      this.audio.playSpearThrust();
+      if (isCrit && u.isHero) {
+        this.triggerHitstop(0.026, 'hero');
         this.triggerShake(3.6, 'hero');
       }
-    } else if (isSword) {
-      this.audio.playSwordHit(isCrit);
-      if (isCrit) {
-        this.triggerHitstop(0.025, u.isHero ? 'hero' : 'soldier');
-        this.triggerShake(3.8, u.isHero ? 'hero' : 'soldier');
-      }
-    } else if (isSpear) {
-      this.audio.playSpearThrust();
     } else {
-      this.audio.playSwordHit(false);
+      this.audio.playSwordHit(isCrit);
     }
 
     this.applyDamage(u.uid, u.statKey, u.team, u.soldierType, target, rawDmg, {
       isCrit,
       incomingAngle: u.facingAngle,
-      armorPierce: Math.min(0.85, (isSpear ? 0.55 : isSamurai ? 0.28 : 0) + extraAp),
-      knockback: isSword || isSamurai ? 14 : 6,
+      armorPierce: Math.min(0.85, (isSpear || isValkyrie ? 0.55 : isSamurai ? 0.28 : 0) + extraAp),
+      knockback: isSword || isSamurai || isFrost ? 16 : isValkyrie ? 12 : 7,
+      launchZ: isCrit && (isSword || isFrost || isValkyrie) ? 72 : 0,
     });
   }
 
@@ -2041,7 +2210,31 @@ export class BattleEngine {
     cav.vz = 75;
 
     this.audio.playSpearThrust();
-    this.triggerShake(4.5, 'soldier');
+    this.triggerHitstop(0.032, 'soldier');
+    this.triggerShake(5.0, 'soldier');
+    const spearAng = Math.atan2(dy, dx);
+    this.slashes.push({
+      x: spear.x + Math.cos(spearAng) * 20,
+      y: spear.y + Math.sin(spearAng) * 20,
+      z: 26,
+      angle: spearAng,
+      kind: 'thrust',
+      color: '#fde047',
+      coreColor: '#ffffff',
+      radius: 38,
+      heavy: true,
+      life: 0.2,
+      maxLife: 0.2,
+    });
+    this.shockwaves.push({
+      x: cav.x,
+      y: cav.y,
+      radius: 10,
+      maxRadius: 58,
+      color: '#fde047',
+      life: 0.28,
+      maxLife: 0.28,
+    });
     this.texts.push({
       x: cav.x,
       y: cav.y,
@@ -2072,8 +2265,27 @@ export class BattleEngine {
     cav.attackAnim = 0.42;
 
     this.audio.playCavalryImpact();
-    this.triggerShake(8.5, cav.isHero ? 'hero' : 'soldier');
-    this.triggerHitstop(0.042, cav.isHero ? 'hero' : 'soldier');
+    this.triggerCameraImpulse(
+      cav.isHero ? 0.48 : 0.26,
+      cav.isHero ? 9.5 : 7.5,
+      cav.team === 'ally' ? '#e879f9' : '#fb7185',
+      cav.isHero ? 0.14 : 0.08,
+      cav.isHero ? 'hero' : 'soldier'
+    );
+    this.triggerHitstop(0.046, cav.isHero ? 'hero' : 'soldier');
+    this.slashes.push({
+      x: cav.x + Math.cos(cav.facingAngle) * 24,
+      y: cav.y + Math.sin(cav.facingAngle) * 24,
+      z: 24,
+      angle: cav.facingAngle,
+      kind: 'thrust',
+      color: cav.team === 'ally' ? '#e879f9' : '#fb7185',
+      coreColor: '#ffffff',
+      radius: 46,
+      heavy: true,
+      life: 0.22,
+      maxLife: 0.22,
+    });
 
     this.shockwaves.push({
       x: primaryTarget.x,
@@ -2209,9 +2421,11 @@ export class BattleEngine {
         big: true,
       });
 
+      const sx = hero.x + Math.cos(hero.facingAngle) * 32;
+      const sy = hero.y + Math.sin(hero.facingAngle) * 32;
       this.shockwaves.push({
-        x: hero.x + Math.cos(hero.facingAngle) * 32,
-        y: hero.y + Math.sin(hero.facingAngle) * 32,
+        x: sx,
+        y: sy,
         radius: 16,
         maxRadius: 210,
         color: '#fb7185',
@@ -2219,17 +2433,57 @@ export class BattleEngine {
         maxLife: 0.5,
         lineWidth: 6,
       });
-      this.triggerShake(8, 'hero');
-      this.triggerHitstop(0.045, 'hero');
+      this.skillEffects.push(
+        {
+          kind: 'light_pillar',
+          x: hero.x,
+          y: hero.y,
+          z: 0,
+          scale: 28,
+          height: 165,
+          color: '#fb7185',
+          coreColor: '#fef08a',
+          life: 0.58,
+          maxLife: 0.58,
+        },
+        {
+          kind: 'halo_ring',
+          x: sx,
+          y: sy,
+          z: 16,
+          scale: 135,
+          color: '#fbbf24',
+          life: 0.52,
+          maxLife: 0.52,
+        }
+      );
+      this.slashes.push({
+        x: sx,
+        y: sy,
+        z: 26,
+        angle: hero.facingAngle,
+        tilt: 0.16,
+        spinDir: 1,
+        kind: 'cleave',
+        color: '#fb7185',
+        coreColor: '#fef08a',
+        radius: 68,
+        heavy: true,
+        life: 0.28,
+        maxLife: 0.28,
+      });
+      this.audio.playShieldBash();
+      this.triggerCameraImpulse(0.68, 9, '#fb7185', 0.2, 'hero');
+      this.triggerHitstop(0.055, 'hero');
 
       for (const e of enemies) {
         const d = Math.hypot(e.x - hero.x, e.y - hero.y);
         if (d <= 215) {
           const ang = Math.atan2(e.y - hero.y, e.x - hero.x);
-          e.vx = Math.cos(ang) * 195;
-          e.vy = Math.sin(ang) * 145;
-          e.vz = e.isBoss ? 55 : 145;
-          e.stunTimer = 0.6;
+          e.vx = Math.cos(ang) * 215;
+          e.vy = Math.sin(ang) * 165;
+          e.vz = e.isBoss ? 60 : 165;
+          e.stunTimer = 0.68;
           this.applyDamage(hero.uid, hero.statKey, 'ally', undefined, e, hero.atk * 2.5, {
             isSkill: true,
             incomingAngle: ang,
@@ -2242,6 +2496,19 @@ export class BattleEngine {
       const cy = target ? target.y : hero.y;
       const flameMult = 1 + (hero.flameStacks ?? 0) * 0.08;
       hero.flameStacks = 0;
+
+      this.audio.playMagicCast('fire');
+      this.triggerCameraImpulse(0.45, 6.5, '#f97316', 0.16, 'hero');
+      this.skillEffects.push({
+        kind: 'halo_ring',
+        x: hero.x,
+        y: hero.y,
+        z: 24,
+        scale: 52,
+        color: '#fb923c',
+        life: 0.55,
+        maxLife: 0.55,
+      });
 
       for (let i = 0; i < 5; i++) {
         const ox = (Math.random() - 0.5) * 170;
@@ -2263,16 +2530,48 @@ export class BattleEngine {
       const sorted = [...enemies].sort(
         (a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y)
       );
+      this.audio.playMagicCast('wind');
       this.audio.playArrowVolley();
+      this.triggerCameraImpulse(0.35, 5, '#34d399', 0.12, 'hero');
+      for (let r = 0; r < 3; r++) {
+        this.skillEffects.push({
+          kind: 'wind_vortex',
+          x: hero.x,
+          y: hero.y,
+          z: 8 + r * 12,
+          rot: r * 1.2,
+          scale: 32 + r * 14,
+          color: r % 2 === 0 ? '#34d399' : '#a7f3d0',
+          life: 0.55 + r * 0.1,
+          maxLife: 0.65,
+        });
+      }
       for (let i = 0; i < 16; i++) {
         const tgt = sorted[i % Math.max(1, sorted.length)];
         if (!tgt) break;
+        const tx = tgt.x + (Math.random() - 0.5) * 75;
+        const ty = tgt.y + (Math.random() - 0.5) * 60;
+        if (i < 4) {
+          this.skillEffects.push({
+            kind: 'dash_beam',
+            x: hero.x + 12,
+            y: hero.y,
+            z: 36,
+            tx,
+            ty,
+            tz: 16,
+            scale: 1.4,
+            color: '#6ee7b7',
+            life: 0.22,
+            maxLife: 0.22,
+          });
+        }
         this.spawnParabolicProjectile(
           hero.x + 12,
           hero.y + (Math.random() - 0.5) * 20,
           36,
-          tgt.x + (Math.random() - 0.5) * 75,
-          tgt.y + (Math.random() - 0.5) * 60,
+          tx,
+          ty,
           12,
           560 + Math.random() * 80,
           'ally',
@@ -2302,8 +2601,68 @@ export class BattleEngine {
 
       this.allyMorale = Math.min(100, this.allyMorale + 8);
       this.audio.playCavalryImpact();
-      this.triggerShake(9, 'hero');
-      this.triggerHitstop(0.045, 'hero');
+      this.triggerCameraImpulse(0.72, 10, '#38bdf8', 0.22, 'hero');
+      this.triggerHitstop(0.058, 'hero');
+
+      this.skillEffects.push(
+        {
+          kind: 'dash_beam',
+          x: sx,
+          y: sy,
+          z: 24,
+          tx: ex,
+          ty: ey,
+          tz: 24,
+          scale: 7.5,
+          color: '#7dd3fc',
+          life: 0.45,
+          maxLife: 0.45,
+        },
+        {
+          kind: 'light_pillar',
+          x: ex,
+          y: ey,
+          z: 0,
+          scale: 24,
+          height: 150,
+          color: '#38bdf8',
+          coreColor: '#ffffff',
+          life: 0.52,
+          maxLife: 0.52,
+        }
+      );
+      this.slashes.push(
+        {
+          x: ex,
+          y: ey,
+          z: 26,
+          angle: ang,
+          tilt: 0.45,
+          spinDir: 1,
+          kind: 'cleave',
+          color: '#7dd3fc',
+          coreColor: '#ffffff',
+          radius: 56,
+          heavy: true,
+          life: 0.25,
+          maxLife: 0.25,
+        },
+        {
+          x: ex,
+          y: ey,
+          z: 26,
+          angle: ang,
+          tilt: -0.45,
+          spinDir: -1,
+          kind: 'cleave',
+          color: '#38bdf8',
+          coreColor: '#fef08a',
+          radius: 56,
+          heavy: true,
+          life: 0.25,
+          maxLife: 0.25,
+        }
+      );
 
       for (const ratio of [0.25, 0.65, 1.0]) {
         const px = sx + (ex - sx) * ratio;
@@ -2319,16 +2678,16 @@ export class BattleEngine {
           lineWidth: 5,
         });
       }
-      for (let k = 0; k < 14; k++) {
+      for (let k = 0; k < 16; k++) {
         const ratio = Math.random();
         this.particles.push({
           x: sx + (ex - sx) * ratio + (Math.random() - 0.5) * 40,
           y: sy + (ey - sy) * ratio + (Math.random() - 0.5) * 32,
           z: 20 + Math.random() * 20,
-          vx: Math.cos(ang) * 80 + (Math.random() - 0.5) * 60,
-          vy: Math.sin(ang) * 80 + (Math.random() - 0.5) * 60,
-          vz: 70 + Math.random() * 90,
-          size: 4,
+          vx: Math.cos(ang) * 90 + (Math.random() - 0.5) * 65,
+          vy: Math.sin(ang) * 90 + (Math.random() - 0.5) * 65,
+          vz: 75 + Math.random() * 95,
+          size: 4.2,
           color: k % 2 === 0 ? '#7dd3fc' : '#fef08a',
           life: 0.5,
           maxLife: 0.5,
@@ -2344,10 +2703,10 @@ export class BattleEngine {
         const closestX = sx + tProj * segDx;
         const closestY = sy + tProj * segDy;
         if (Math.hypot(e.x - closestX, e.y - closestY) <= 95) {
-          e.vx = Math.cos(ang) * 210;
-          e.vy = Math.sin(ang) * 165;
-          e.vz = e.isBoss ? 75 : 210;
-          e.stunTimer = e.isBoss ? 0.25 : 0.85;
+          e.vx = Math.cos(ang) * 230;
+          e.vy = Math.sin(ang) * 180;
+          e.vz = e.isBoss ? 80 : 230;
+          e.stunTimer = e.isBoss ? 0.28 : 0.9;
           this.applyDamage(hero.uid, hero.statKey, 'ally', 'cavalry', e, hero.atk * 2.8, {
             isSkill: true,
             incomingAngle: ang,
@@ -2356,6 +2715,8 @@ export class BattleEngine {
       }
     } else if (hero.heroId === 'priest') {
       this.allyMorale = Math.min(100, this.allyMorale + 10);
+      this.audio.playMagicCast('holy');
+      this.triggerCameraImpulse(0.4, 4.5, '#fbbf24', 0.16, 'hero');
       this.shockwaves.push({
         x: hero.x,
         y: hero.y,
@@ -2366,12 +2727,50 @@ export class BattleEngine {
         maxLife: 0.65,
         lineWidth: 6,
       });
+      this.skillEffects.push({
+        kind: 'light_pillar',
+        x: hero.x,
+        y: hero.y,
+        z: 0,
+        scale: 34,
+        height: 220,
+        color: '#fbbf24',
+        coreColor: '#fffbeb',
+        life: 0.85,
+        maxLife: 0.85,
+      });
+      for (let r = 0; r < 3; r++) {
+        this.skillEffects.push({
+          kind: 'halo_ring',
+          x: hero.x,
+          y: hero.y,
+          z: 10 + r * 22,
+          scale: 95 + r * 65,
+          color: r % 2 === 0 ? '#fef08a' : '#fbbf24',
+          life: 0.72 + r * 0.1,
+          maxLife: 0.82,
+        });
+      }
       const allies = aliveUnits.filter((u) => u.team === 'ally' && u.hp > 0);
       for (const a of allies) {
         if (Math.hypot(a.x - hero.x, a.y - hero.y) <= 380) {
           const healAmt = Math.round(a.maxHp * 0.35);
           a.hp = Math.min(a.maxHp, a.hp + healAmt);
           a.stunTimer = 0;
+          if (a.isHero && a.uid !== hero.uid) {
+            this.skillEffects.push({
+              kind: 'light_pillar',
+              x: a.x,
+              y: a.y,
+              z: 0,
+              scale: 12,
+              height: 110,
+              color: '#fef08a',
+              coreColor: '#ffffff',
+              life: 0.55,
+              maxLife: 0.55,
+            });
+          }
           this.texts.push({
             x: a.x,
             y: a.y,
@@ -2413,6 +2812,8 @@ export class BattleEngine {
         this.findBestTarget(hero, aliveUnits) ||
         enemies[0];
       if (target) {
+        const sx = hero.x;
+        const sy = hero.y;
         const destX = this.clampWorldX(target.x + (hero.x < target.x ? 34 : -34));
         const destY = this.clampWorldY(target.y + (Math.random() - 0.5) * 24);
         hero.x = destX;
@@ -2420,9 +2821,38 @@ export class BattleEngine {
         hero.facing = target.x >= hero.x ? 1 : -1;
         hero.facingAngle = Math.atan2(target.y - hero.y, target.x - hero.x);
 
-        this.audio.playSwordHit(true);
-        this.triggerShake(8, 'hero');
-        this.triggerHitstop(0.05, 'hero');
+        this.audio.playAssassinBlink();
+        this.triggerCameraImpulse(0.65, 9, '#c084fc', 0.2, 'hero');
+        this.triggerHitstop(0.056, 'hero');
+        this.skillEffects.push({
+          kind: 'dash_beam',
+          x: sx,
+          y: sy,
+          z: 24,
+          tx: destX,
+          ty: destY,
+          tz: 24,
+          scale: 5.5,
+          color: '#c084fc',
+          life: 0.38,
+          maxLife: 0.38,
+        });
+        for (let sh = 0; sh < 8; sh++) {
+          const sa = (sh / 8) * Math.PI * 2;
+          this.skillEffects.push({
+            kind: 'shadow_shard',
+            x: target.x + Math.cos(sa) * 48,
+            y: target.y + Math.sin(sa) * 38,
+            z: 0,
+            rot: sa,
+            tilt: 0.38,
+            scale: 7.5,
+            height: 55,
+            color: sh % 2 === 0 ? '#c084fc' : '#e879f9',
+            life: 0.5,
+            maxLife: 0.5,
+          });
+        }
         this.shockwaves.push({
           x: target.x,
           y: target.y,
@@ -2433,17 +2863,21 @@ export class BattleEngine {
           maxLife: 0.45,
           lineWidth: 5,
         });
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 6; k++) {
           this.slashes.push({
             x: target.x + (Math.random() - 0.5) * 28,
             y: target.y + (Math.random() - 0.5) * 22,
             z: 24 + k * 4,
-            angle: (k * Math.PI) / 2.5,
+            angle: (k * Math.PI) / 3,
+            tilt: (k % 2 === 0 ? 1 : -1) * 0.65,
+            spinDir: k % 2 === 0 ? 1 : -1,
+            kind: 'cleave',
             color: k % 2 === 0 ? '#e879f9' : '#c084fc',
-            radius: 34,
+            coreColor: '#ffffff',
+            radius: 38,
             heavy: true,
-            life: 0.24,
-            maxLife: 0.24,
+            life: 0.25,
+            maxLife: 0.25,
           });
         }
         for (const e of enemies) {
@@ -2454,15 +2888,16 @@ export class BattleEngine {
               isSkill: true,
               isCrit: true,
               armorPierce: 0.4,
+              launchZ: e.uid === target.uid ? 110 : 65,
             });
           }
         }
       }
     } else if (hero.heroId === 'frost') {
       this.enemyMorale = Math.max(0, this.enemyMorale - 10);
-      this.audio.playCavalryImpact();
-      this.triggerShake(9, 'hero');
-      this.triggerHitstop(0.05, 'hero');
+      this.audio.playFrostShatter();
+      this.triggerCameraImpulse(0.7, 9.5, '#67e8f9', 0.22, 'hero');
+      this.triggerHitstop(0.06, 'hero');
       const fx = hero.x + Math.cos(hero.facingAngle) * 40;
       const fy = hero.y + Math.sin(hero.facingAngle) * 40;
       this.shockwaves.push({
@@ -2475,6 +2910,48 @@ export class BattleEngine {
         maxLife: 0.6,
         lineWidth: 7,
       });
+      this.slashes.push({
+        x: fx,
+        y: fy,
+        z: 28,
+        angle: hero.facingAngle,
+        tilt: 0.25,
+        spinDir: 1,
+        kind: 'cleave',
+        color: '#67e8f9',
+        coreColor: '#ffffff',
+        radius: 76,
+        heavy: true,
+        life: 0.32,
+        maxLife: 0.32,
+      });
+      this.skillEffects.push({
+        kind: 'halo_ring',
+        x: fx,
+        y: fy,
+        z: 10,
+        scale: 210,
+        color: '#a5f3fc',
+        life: 0.72,
+        maxLife: 0.72,
+      });
+      for (let sp = 0; sp < 14; sp++) {
+        const a = (sp / 14) * Math.PI * 2 + Math.random() * 0.2;
+        const rad = 52 + (sp % 3) * 58;
+        this.skillEffects.push({
+          kind: 'frost_spire',
+          x: this.clampWorldX(fx + Math.cos(a) * rad),
+          y: this.clampWorldY(fy + Math.sin(a) * rad * 0.85),
+          z: 0,
+          rot: a,
+          tilt: 0.22 + (sp % 2) * 0.14,
+          scale: 9 + (sp % 3) * 2.5,
+          height: 48 + (sp % 3) * 22,
+          color: sp % 2 === 0 ? '#67e8f9' : '#e0f2fe',
+          life: 1.15,
+          maxLife: 1.15,
+        });
+      }
       if (this.battleDecals.length < 180) {
         this.battleDecals.push({
           x: fx,
@@ -2500,7 +2977,7 @@ export class BattleEngine {
           color: k % 2 === 0 ? '#67e8f9' : '#e0f2fe',
           life: 0.6,
           maxLife: 0.6,
-          kind: 'spark',
+          kind: 'ice',
         });
       }
       for (const e of enemies) {
@@ -2524,38 +3001,58 @@ export class BattleEngine {
       hero.parryTimer = 2.0;
 
       this.audio.playKatanaSlash();
-      this.triggerShake(8, 'hero');
-      this.triggerHitstop(0.05, 'hero');
+      this.audio.playMagicCast('shadow');
+      this.triggerCameraImpulse(0.68, 9, '#f43f5e', 0.2, 'hero');
+      this.triggerHitstop(0.058, 'hero');
 
-      for (let k = 0; k < 6; k++) {
-        const px = sx + (hero.x - sx) * (k / 5);
-        const py = sy + (hero.y - sy) * (k / 5);
+      this.skillEffects.push({
+        kind: 'dash_beam',
+        x: sx,
+        y: sy,
+        z: 24,
+        tx: hero.x,
+        ty: hero.y,
+        tz: 24,
+        scale: 6.2,
+        color: '#fb7185',
+        life: 0.36,
+        maxLife: 0.36,
+      });
+
+      for (let k = 0; k < 7; k++) {
+        const px = sx + (hero.x - sx) * (k / 6);
+        const py = sy + (hero.y - sy) * (k / 6);
         this.slashes.push({
           x: px + (Math.random() - 0.5) * 44,
           y: py + (Math.random() - 0.5) * 34,
           z: 24 + k * 3,
-          angle: ang + (k - 2.5) * 0.45,
+          angle: ang + (k - 3) * 0.45,
+          tilt: (k % 2 === 0 ? 1 : -1) * 0.62,
+          spinDir: k % 2 === 0 ? 1 : -1,
+          kind: 'cleave',
           color: k % 2 === 0 ? '#f43f5e' : '#fda4af',
-          radius: 46,
+          coreColor: '#fff1f2',
+          radius: 48,
           heavy: true,
-          life: 0.28,
-          maxLife: 0.28,
+          life: 0.3,
+          maxLife: 0.3,
         });
       }
-      for (let k = 0; k < 16; k++) {
-        const a = (k / 16) * Math.PI * 2;
-        this.particles.push({
-          x: hero.x + Math.cos(a) * 24,
-          y: hero.y + Math.sin(a) * 18,
-          z: 22 + Math.random() * 20,
-          vx: Math.cos(a) * 90,
-          vy: Math.sin(a) * 65,
-          vz: 50 + Math.random() * 55,
-          size: 4.2,
+      for (let k = 0; k < 20; k++) {
+        const a = (k / 20) * Math.PI * 2;
+        this.skillEffects.push({
+          kind: 'petal',
+          x: hero.x + Math.cos(a) * 28,
+          y: hero.y + Math.sin(a) * 22,
+          z: 20 + Math.random() * 28,
+          vx: Math.cos(a) * (75 + Math.random() * 75),
+          vy: Math.sin(a) * (55 + Math.random() * 55),
+          vz: 42 + Math.random() * 48,
+          rot: a,
+          scale: 3.4,
           color: k % 2 === 0 ? '#fda4af' : '#f43f5e',
-          life: 0.65,
-          maxLife: 0.65,
-          kind: 'spark',
+          life: 1.05,
+          maxLife: 1.05,
         });
       }
       this.shockwaves.push({
@@ -2576,13 +3073,14 @@ export class BattleEngine {
             isCrit: true,
             armorPierce: 0.55,
             incomingAngle: ang,
+            launchZ: 95,
           });
         }
       }
     } else if (hero.heroId === 'dancer') {
       this.allyMorale = Math.min(100, this.allyMorale + 12);
-      this.audio.playSkillCast();
-      this.triggerShake(6.5, 'hero');
+      this.audio.playMagicCast('fire');
+      this.triggerCameraImpulse(0.5, 7, '#f59e0b', 0.16, 'hero');
       this.shockwaves.push({
         x: hero.x,
         y: hero.y,
@@ -2593,6 +3091,59 @@ export class BattleEngine {
         maxLife: 0.6,
         lineWidth: 6,
       });
+      this.skillEffects.push(
+        {
+          kind: 'light_pillar',
+          x: hero.x,
+          y: hero.y,
+          z: 0,
+          scale: 26,
+          height: 155,
+          color: '#f59e0b',
+          coreColor: '#fef08a',
+          life: 0.65,
+          maxLife: 0.65,
+        },
+        {
+          kind: 'halo_ring',
+          x: hero.x,
+          y: hero.y,
+          z: 24,
+          tilt: 0.25,
+          scale: 165,
+          color: '#fbbf24',
+          life: 0.65,
+          maxLife: 0.65,
+        },
+        {
+          kind: 'halo_ring',
+          x: hero.x,
+          y: hero.y,
+          z: 36,
+          tilt: -0.25,
+          scale: 195,
+          color: '#fb7185',
+          life: 0.7,
+          maxLife: 0.7,
+        }
+      );
+      for (let p = 0; p < 18; p++) {
+        const a = (p / 18) * Math.PI * 2;
+        this.skillEffects.push({
+          kind: 'petal',
+          x: hero.x + Math.cos(a) * 26,
+          y: hero.y + Math.sin(a) * 20,
+          z: 18 + Math.random() * 24,
+          vx: Math.cos(a) * 95,
+          vy: Math.sin(a) * 75,
+          vz: 55 + Math.random() * 45,
+          rot: a,
+          scale: 3.6,
+          color: p % 2 === 0 ? '#fbbf24' : '#fb7185',
+          life: 0.95,
+          maxLife: 0.95,
+        });
+      }
       for (const a of aliveUnits) {
         if (a.team === 'ally' && a.hp > 0 && Math.hypot(a.x - hero.x, a.y - hero.y) <= 280) {
           const healAmt = Math.round(a.maxHp * 0.18);
@@ -2612,9 +3163,9 @@ export class BattleEngine {
         const d = Math.hypot(e.x - hero.x, e.y - hero.y);
         if (d <= 240) {
           const ang = Math.atan2(e.y - hero.y, e.x - hero.x);
-          e.vx = Math.cos(ang) * 185;
-          e.vy = Math.sin(ang) * 140;
-          e.vz = e.isBoss ? 50 : 135;
+          e.vx = Math.cos(ang) * 195;
+          e.vy = Math.sin(ang) * 145;
+          e.vz = e.isBoss ? 50 : 145;
           this.applyDamage(hero.uid, hero.statKey, 'ally', undefined, e, hero.atk * 2.3, {
             isSkill: true,
             incomingAngle: ang,
@@ -2626,13 +3177,41 @@ export class BattleEngine {
       const cx = target ? target.x : hero.x + 280;
       const cy = target ? target.y : hero.y;
       this.audio.playGunshot();
-      this.triggerShake(8.5, 'hero');
+      this.triggerCameraImpulse(0.55, 8.5, '#38bdf8', 0.16, 'hero');
+      const mx = hero.x + Math.cos(hero.facingAngle) * 26;
+      const my = hero.y + Math.sin(hero.facingAngle) * 18;
+      this.skillEffects.push(
+        {
+          kind: 'muzzle_flash',
+          x: mx,
+          y: my,
+          z: 30,
+          tx: mx + Math.cos(hero.facingAngle) * 58,
+          ty: my + Math.sin(hero.facingAngle) * 58,
+          tz: 42,
+          scale: 12,
+          color: '#7dd3fc',
+          life: 0.2,
+          maxLife: 0.2,
+        },
+        {
+          kind: 'halo_ring',
+          x: mx,
+          y: my,
+          z: 30,
+          tilt: Math.PI * 0.45,
+          scale: 38,
+          color: '#38bdf8',
+          life: 0.3,
+          maxLife: 0.3,
+        }
+      );
       for (let i = 0; i < 4; i++) {
         const ox = (Math.random() - 0.5) * 150;
         const oy = (Math.random() - 0.5) * 110;
         this.spawnParabolicProjectile(
-          hero.x + Math.cos(hero.facingAngle) * 24,
-          hero.y + Math.sin(hero.facingAngle) * 18,
+          mx,
+          my,
           30,
           this.clampWorldX(cx + ox),
           this.clampWorldY(cy + oy),
@@ -2654,26 +3233,67 @@ export class BattleEngine {
 
   private executeBossSlam(boss: BattleUnit) {
     boss.attackAnim = 0.45;
-    this.audio.playCavalryImpact();
-    this.triggerShake(9, 'boss');
-    this.shockwaves.push({
+    this.audio.playBossSlam();
+    this.triggerCameraImpulse(0.85, 11, '#ef4444', 0.26, 'boss');
+    this.triggerHitstop(0.064, 'boss');
+    this.shockwaves.push(
+      {
+        x: boss.x,
+        y: boss.y,
+        radius: 16,
+        maxRadius: 165,
+        color: '#ef4444',
+        life: 0.5,
+        maxLife: 0.5,
+        lineWidth: 7,
+      },
+      {
+        x: boss.x,
+        y: boss.y,
+        radius: 8,
+        maxRadius: 110,
+        color: '#f97316',
+        life: 0.35,
+        maxLife: 0.35,
+        lineWidth: 5,
+      }
+    );
+    this.skillEffects.push({
+      kind: 'light_pillar',
       x: boss.x,
       y: boss.y,
-      radius: 16,
-      maxRadius: 155,
+      z: 0,
+      scale: 34,
+      height: 185,
       color: '#ef4444',
-      life: 0.45,
-      maxLife: 0.45,
-      lineWidth: 6,
+      coreColor: '#fed7aa',
+      life: 0.65,
+      maxLife: 0.65,
     });
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      this.skillEffects.push({
+        kind: 'shadow_shard',
+        x: boss.x + Math.cos(a) * 70,
+        y: boss.y + Math.sin(a) * 58,
+        z: 0,
+        rot: a,
+        tilt: 0.3,
+        scale: 9,
+        height: 60,
+        color: '#dc2626',
+        life: 0.6,
+        maxLife: 0.6,
+      });
+    }
     for (const ally of this.units) {
       if (ally.team === 'ally' && ally.hp > 0) {
         const d = Math.hypot(ally.x - boss.x, ally.y - boss.y);
         if (d <= 155) {
           const ang = Math.atan2(ally.y - boss.y, ally.x - boss.x);
-          ally.vx = Math.cos(ang) * 160;
-          ally.vy = Math.sin(ang) * 120;
-          ally.vz = 110;
+          ally.vx = Math.cos(ang) * 185;
+          ally.vy = Math.sin(ang) * 140;
+          ally.vz = 135;
           this.applyDamage(boss.uid, boss.statKey, 'enemy', undefined, ally, boss.atk * 1.8, {
             isSkill: true,
             incomingAngle: ang,
@@ -2697,6 +3317,7 @@ export class BattleEngine {
       incomingAngle?: number;
       armorPierce?: number;
       knockback?: number;
+      launchZ?: number;
       projVx?: number;
       projVy?: number;
     } = {}
@@ -2719,6 +3340,8 @@ export class BattleEngine {
       target.hp = Math.max(1, target.hp - reduced);
       target.attackAnim = 0.28;
       this.audio.playParryClang();
+      this.triggerHitstop(0.032, 'hero');
+      this.triggerCameraImpulse(0.3, 4.5, '#fef08a', 0.1, 'hero');
       this.texts.push({
         x: target.x,
         y: target.y,
@@ -2729,21 +3352,53 @@ export class BattleEngine {
         maxLife: 0.75,
         big: true,
       });
-      this.slashes.push({
-        x: target.x + target.facing * 24,
+      this.slashes.push(
+        {
+          x: target.x + target.facing * 24,
+          y: target.y,
+          z: 26,
+          angle: target.facingAngle,
+          tilt: 0.45,
+          spinDir: 1,
+          kind: 'parry',
+          color: '#fef08a',
+          coreColor: '#ffffff',
+          radius: 36,
+          heavy: true,
+          life: 0.2,
+          maxLife: 0.2,
+        },
+        {
+          x: target.x + target.facing * 24,
+          y: target.y,
+          z: 26,
+          angle: target.facingAngle,
+          tilt: -0.45,
+          spinDir: -1,
+          kind: 'parry',
+          color: '#fda4af',
+          coreColor: '#ffffff',
+          radius: 36,
+          heavy: true,
+          life: 0.2,
+          maxLife: 0.2,
+        }
+      );
+      this.shockwaves.push({
+        x: target.x + target.facing * 18,
         y: target.y,
-        z: 26,
-        angle: target.facingAngle,
+        radius: 8,
+        maxRadius: 62,
         color: '#fef08a',
-        radius: 34,
-        heavy: true,
-        life: 0.18,
-        maxLife: 0.18,
+        life: 0.24,
+        maxLife: 0.24,
       });
       const attackerUnit = this.uidUnitMap.get(_attackerUid);
       if (attackerUnit && attackerUnit.hp > 0 && Math.hypot(attackerUnit.x - target.x, attackerUnit.y - target.y) <= 95) {
         attackerUnit.hp = Math.max(0, attackerUnit.hp - Math.round(target.atk * 0.65));
-        attackerUnit.hitFlash = 0.14;
+        attackerUnit.hitFlash = 0.16;
+        attackerUnit.hitStagger = 0.14;
+        attackerUnit.hitAngle = target.facingAngle;
       }
       return;
     }
@@ -2782,6 +3437,16 @@ export class BattleEngine {
           color: '#7dd3fc',
           life: 0.7,
           maxLife: 0.7,
+        });
+
+        this.shockwaves.push({
+          x: target.x + faceX * 14,
+          y: target.y + faceY * 10,
+          radius: 6,
+          maxRadius: 34,
+          color: '#7dd3fc',
+          life: 0.2,
+          maxLife: 0.2,
         });
 
         for (let s = 0; s < 5; s++) {
@@ -2864,7 +3529,11 @@ export class BattleEngine {
     });
 
     target.hp = Math.max(0, target.hp - dmg);
-    target.hitFlash = 0.15;
+    target.hitFlash = opts.isCrit || opts.isSkill ? 0.2 : 0.15;
+    target.hitStagger = opts.isCrit || opts.isSkill ? 0.17 : 0.11;
+    if (opts.incomingAngle !== undefined) {
+      target.hitAngle = opts.incomingAngle;
+    }
 
     // Valkyrie 不屈誓約 passive (once per battle at HP < 35%)
     if (
@@ -2900,9 +3569,14 @@ export class BattleEngine {
       });
     }
 
-    if (opts.knockback && opts.incomingAngle !== undefined && !target.isBoss) {
-      target.vx += Math.cos(opts.incomingAngle) * opts.knockback * 4.5;
-      target.vy += Math.sin(opts.incomingAngle) * opts.knockback * 3.5;
+    if (opts.incomingAngle !== undefined && !target.isBoss) {
+      if (opts.knockback) {
+        target.vx += Math.cos(opts.incomingAngle) * opts.knockback * 4.8;
+        target.vy += Math.sin(opts.incomingAngle) * opts.knockback * 3.8;
+      }
+      if (opts.launchZ && opts.launchZ > 0) {
+        target.vz = Math.max(target.vz, opts.launchZ);
+      }
     }
 
     if (attackerTeam === 'ally') {
@@ -2915,7 +3589,13 @@ export class BattleEngine {
     }
 
     if (target.hp <= 0) {
-      target.deathTimer = 0.5;
+      const fatalLaunch = Boolean(opts.isCrit || opts.isSkill || target.vz > 40);
+      target.deathTimer = fatalLaunch ? 0.68 : 0.52;
+      if (fatalLaunch && opts.incomingAngle !== undefined && !target.isBoss) {
+        target.vx += Math.cos(opts.incomingAngle) * 145;
+        target.vy += Math.sin(opts.incomingAngle) * 110;
+        target.vz = Math.max(target.vz, 95 + Math.random() * 55);
+      }
       this.corpses.push({
         x: target.x,
         y: target.y,
@@ -2969,25 +3649,29 @@ export class BattleEngine {
         ? 4
         : 1
       : opts.isSkill || opts.isCrit
-      ? 7
+      ? 8
       : 3;
-    const maxParticles = this.isLargeBattle ? 350 : 300;
+    const maxParticles = this.isLargeBattle ? 360 : 320;
+    const baseAng = opts.incomingAngle ?? 0;
     for (let s = 0; s < pCount; s++) {
       if (this.particles.length >= maxParticles) break;
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * 95;
-      const isBlood = !opts.isProjectile && Math.random() < 0.55;
+      const useDirectional = opts.incomingAngle !== undefined && s % 2 === 0;
+      const ang = useDirectional
+        ? baseAng + (Math.random() - 0.5) * 1.15
+        : Math.random() * Math.PI * 2;
+      const spd = (useDirectional ? 95 : 48) + Math.random() * 105;
+      const isBlood = !opts.isProjectile && Math.random() < 0.5;
       this.particles.push({
         x: target.x + (Math.random() - 0.5) * 10,
         y: target.y + (Math.random() - 0.5) * 8,
         z: 20 + Math.random() * 12,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        vz: 45 + Math.random() * 75,
-        size: opts.isCrit || opts.isSkill ? 3.5 : 2.4,
-        color: isBlood ? '#e11d48' : opts.isSkill ? '#fde047' : '#f8fafc',
-        life: 0.28 + Math.random() * 0.14,
-        maxLife: 0.42,
+        vz: 48 + Math.random() * 82,
+        size: opts.isCrit || opts.isSkill ? 3.8 : 2.5,
+        color: isBlood ? '#e11d48' : opts.isCrit ? '#fef08a' : opts.isSkill ? '#fde047' : '#f8fafc',
+        life: 0.28 + Math.random() * 0.16,
+        maxLife: 0.44,
         kind: isBlood ? 'blood' : 'spark',
       });
     }
@@ -3098,7 +3782,8 @@ export class BattleEngine {
   private explodeAoe(p: Projectile, aliveUnits: BattleUnit[]) {
     const r = p.aoeRadius ?? 68;
     if (p.kind === 'cannonball') {
-      this.audio.playCavalryImpact();
+      this.audio.playCannonExplosion();
+      this.triggerCameraImpulse(0.32, 6.2, '#38bdf8', 0.1, 'hero');
       this.scorchMarks.push({
         x: p.x,
         y: p.y,
@@ -3106,6 +3791,35 @@ export class BattleEngine {
         life: 12,
         maxLife: 12,
       });
+      this.skillEffects.push({
+        kind: 'light_pillar',
+        x: p.x,
+        y: p.y,
+        z: 0,
+        scale: r * 0.24,
+        height: 115,
+        color: '#38bdf8',
+        coreColor: '#ffffff',
+        life: 0.36,
+        maxLife: 0.36,
+      });
+      for (let k = 0; k < 7 && this.particles.length < 340; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 70 + Math.random() * 100;
+        this.particles.push({
+          x: p.x,
+          y: p.y,
+          z: 10,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          vz: 85 + Math.random() * 85,
+          size: 3.6,
+          color: k % 2 === 0 ? '#7dd3fc' : '#fde047',
+          life: 0.42,
+          maxLife: 0.42,
+          kind: 'ember',
+        });
+      }
     }
     this.shockwaves.push({
       x: p.x,
@@ -3119,13 +3833,16 @@ export class BattleEngine {
     for (const t of aliveUnits) {
       if (t.team === p.team || t.hp <= 0) continue;
       if (Math.hypot(t.x - p.x, t.y - p.y) <= r) {
+        const ang = Math.atan2(t.y - p.y, t.x - p.x);
         if (p.kind === 'cannonball' && !t.isBoss) {
-          t.vz = Math.max(t.vz, 95);
+          t.vx += Math.cos(ang) * 145;
+          t.vy += Math.sin(ang) * 110;
+          t.vz = Math.max(t.vz, 125);
         }
         this.applyDamage(p.attackerUid, p.attackerStatKey, p.team, undefined, t, p.damage, {
           isSkill: true,
           armorPierce: p.armorPierce,
-          incomingAngle: Math.atan2(t.y - p.y, t.x - p.x),
+          incomingAngle: ang,
         });
       }
     }
@@ -3135,10 +3852,25 @@ export class BattleEngine {
     for (const m of this.meteors) {
       if (m.exploded) continue;
       m.z += m.vz * dt;
+      if (m.z > 24 && Math.random() < dt * 26 && this.particles.length < 350) {
+        this.particles.push({
+          x: m.x + (Math.random() - 0.5) * 14,
+          y: m.y + (Math.random() - 0.5) * 10,
+          z: m.z + 6,
+          vx: (Math.random() - 0.5) * 35,
+          vy: (Math.random() - 0.5) * 28,
+          vz: 55 + Math.random() * 55,
+          size: 4.5,
+          color: Math.random() < 0.5 ? '#fb923c' : '#fde047',
+          life: 0.28,
+          maxLife: 0.28,
+          kind: 'ember',
+        });
+      }
       if (m.z <= 0) {
         m.exploded = true;
-        this.audio.playCavalryImpact();
-        this.triggerShake(6.5, 'meteor');
+        this.audio.playMeteorImpact();
+        this.triggerCameraImpulse(0.45, 7.5, '#f97316', 0.14, 'meteor');
         this.scorchMarks.push({
           x: m.x,
           y: m.y,
@@ -3156,30 +3888,47 @@ export class BattleEngine {
           maxLife: 0.45,
           lineWidth: 5,
         });
-        for (let k = 0; k < 10; k++) {
+        this.skillEffects.push({
+          kind: 'light_pillar',
+          x: m.x,
+          y: m.y,
+          z: 0,
+          scale: m.radius * 0.26,
+          height: 155,
+          color: '#f97316',
+          coreColor: '#fef08a',
+          life: 0.48,
+          maxLife: 0.48,
+        });
+        for (let k = 0; k < 12; k++) {
           const ang = Math.random() * Math.PI * 2;
-          const spd = 60 + Math.random() * 120;
+          const spd = 65 + Math.random() * 130;
           this.particles.push({
             x: m.x,
             y: m.y,
             z: 8,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
-            vz: 80 + Math.random() * 110,
-            size: 4,
+            vz: 90 + Math.random() * 120,
+            size: 4.2,
             color: k % 2 === 0 ? '#fb923c' : '#fde047',
-            life: 0.45,
-            maxLife: 0.45,
+            life: 0.48,
+            maxLife: 0.48,
             kind: 'ember',
           });
         }
         for (const t of aliveUnits) {
           if (t.team === m.team || t.hp <= 0) continue;
           if (Math.hypot(t.x - m.x, t.y - m.y) <= m.radius) {
-            t.vz = t.isBoss ? 40 : 120;
+            const ang = Math.atan2(t.y - m.y, t.x - m.x);
+            if (!t.isBoss) {
+              t.vx += Math.cos(ang) * 115;
+              t.vy += Math.sin(ang) * 85;
+            }
+            t.vz = t.isBoss ? 40 : 135;
             this.applyDamage(m.attackerUid, m.attackerStatKey, m.team, undefined, t, m.damage, {
               isSkill: true,
-              incomingAngle: Math.atan2(t.y - m.y, t.x - m.x),
+              incomingAngle: ang,
             });
           }
         }
@@ -3230,12 +3979,30 @@ export class BattleEngine {
     for (const sl of this.slashes) sl.life -= dt;
     this.slashes = this.slashes.filter((s) => s.life > 0);
 
+    for (const fx of this.skillEffects) {
+      if (fx.vx) fx.x += fx.vx * dt;
+      if (fx.vy) fx.y += fx.vy * dt;
+      if (fx.kind === 'petal') {
+        fx.z = Math.max(2, fx.z + (fx.vz ?? 20) * dt);
+        fx.vz = (fx.vz ?? 20) - 55 * dt;
+        fx.vx = (fx.vx ?? 0) * Math.exp(-1.5 * dt);
+        fx.vy = (fx.vy ?? 0) * Math.exp(-1.5 * dt);
+      }
+      fx.life -= dt;
+    }
+    this.skillEffects = this.skillEffects.filter((f) => f.life > 0);
+
     for (const pt of this.particles) {
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      if (pt.kind === 'dust' || pt.kind === 'heal') {
+      if (pt.kind === 'dust' || pt.kind === 'heal' || pt.kind === 'smoke') {
         pt.z += pt.vz * dt;
         pt.size += 3.5 * dt;
+      } else if (pt.kind === 'petal') {
+        pt.vz -= 65 * dt;
+        pt.z = Math.max(1, pt.z + pt.vz * dt);
+        pt.vx *= Math.exp(-1.8 * dt);
+        pt.vy *= Math.exp(-1.8 * dt);
       } else {
         pt.vz -= GRAVITY * 0.85 * dt;
         pt.z = Math.max(0, pt.z + pt.vz * dt);
@@ -3258,6 +4025,22 @@ export class BattleEngine {
       this.shakeIntensity = 0;
       this.shakeX = 0;
       this.shakeY = 0;
+    }
+
+    if (this.cameraPunch > 0.005) {
+      this.cameraPunch *= Math.exp(-11 * dtReal);
+    } else {
+      this.cameraPunch = 0;
+    }
+    if (Math.abs(this.shakeRoll) > 0.0005) {
+      this.shakeRoll *= Math.exp(-18 * dtReal);
+    } else {
+      this.shakeRoll = 0;
+    }
+    if (this.screenFlashAlpha > 0.005) {
+      this.screenFlashAlpha *= Math.exp(-9.5 * dtReal);
+    } else {
+      this.screenFlashAlpha = 0;
     }
 
     if (this.phase === 'fighting' && this.focusedHeroId) {
@@ -3323,6 +4106,9 @@ export class BattleEngine {
     for (const u of this.units) {
       if (u.hp <= 0) {
         if (u.deathTimer > 0) {
+          u.hitFlash = Math.max(0, u.hitFlash - simDt);
+          u.hitStagger = Math.max(0, u.hitStagger - simDt);
+          this.integrateUnitKnockback(u, simDt, true);
           u.deathTimer = Math.max(0, u.deathTimer - simDt);
           if (u.deathTimer === 0) u.dead = true;
         }
@@ -3330,25 +4116,12 @@ export class BattleEngine {
       }
 
       u.hitFlash = Math.max(0, u.hitFlash - simDt);
+      u.hitStagger = Math.max(0, u.hitStagger - simDt);
       u.attackAnim = Math.max(0, u.attackAnim - simDt);
       u.animTime += simDt;
       u.animState = u.attackAnim > 0 ? 'attack' : 'idle';
 
-      if (u.z > 0 || Math.abs(u.vz) > 0.1 || Math.abs(u.vx) > 0.5 || Math.abs(u.vy) > 0.5) {
-        u.x = this.clampWorldX(u.x + u.vx * simDt);
-        u.y = this.clampWorldY(u.y + u.vy * simDt);
-        u.vx *= Math.exp(-5.5 * simDt);
-        u.vy *= Math.exp(-5.5 * simDt);
-
-        if (u.z > 0 || u.vz !== 0) {
-          u.vz -= GRAVITY * simDt;
-          u.z += u.vz * simDt;
-          if (u.z <= 0) {
-            u.z = 0;
-            u.vz = 0;
-          }
-        }
-      }
+      this.integrateUnitKnockback(u, simDt, true);
     }
 
     // Victory cheer jumps & celebratory confetti sparks
@@ -3661,6 +4434,13 @@ export class BattleEngine {
       rallyMarkers: this.rallyMarkers,
       activeOrder: this.activeOrder,
       orderTimer: this.orderTimer,
+      skillEffects: this.skillEffects,
+      cameraPunch: this.cameraPunch,
+      shakeRoll: this.shakeRoll,
+      screenFlash:
+        this.screenFlashAlpha > 0.01
+          ? { color: this.screenFlashColor, alpha: this.screenFlashAlpha }
+          : null,
     };
   }
 

@@ -6,7 +6,7 @@ function parseArgs(argv) {
   const args = {
     url: 'http://localhost:4173/',
     out: path.resolve('playtest_output'),
-    version: 'v0.12.1',
+    version: 'v0.12.2',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -37,15 +37,15 @@ const TEST_SAVE_STATE = {
   clearedQuests: [],
   heroes: [
     { id: 'valkyrie', level: 5, exp: 0, deployed: true },
-    { id: 'mage', level: 5, exp: 0, deployed: false },
-    { id: 'archer', level: 5, exp: 0, deployed: true },
+    { id: 'mage', level: 5, exp: 0, deployed: true },
+    { id: 'archer', level: 5, exp: 0, deployed: false },
     { id: 'knight', level: 5, exp: 0, deployed: true },
     { id: 'priest', level: 5, exp: 0, deployed: false },
     { id: 'assassin', level: 5, exp: 0, deployed: false },
-    { id: 'frost', level: 5, exp: 0, deployed: false },
-    { id: 'samurai', level: 5, exp: 0, deployed: false },
-    { id: 'dancer', level: 5, exp: 0, deployed: true },
-    { id: 'gunner', level: 5, exp: 0, deployed: true },
+    { id: 'frost', level: 5, exp: 0, deployed: true },
+    { id: 'samurai', level: 5, exp: 0, deployed: true },
+    { id: 'dancer', level: 5, exp: 0, deployed: false },
+    { id: 'gunner', level: 5, exp: 0, deployed: false },
   ],
   soldiers: {
     shield: 20,
@@ -62,7 +62,7 @@ const TEST_SAVE_STATE = {
       id: 0,
       name: '第一先鋒隊（中路）',
       lane: 'mid',
-      heroIds: ['dancer', 'knight'],
+      heroIds: ['samurai', 'frost'],
       soldierType: 'cavalry',
       soldierCount: 6,
     },
@@ -70,7 +70,7 @@ const TEST_SAVE_STATE = {
       id: 1,
       name: '第二突擊隊（上路）',
       lane: 'top',
-      heroIds: ['archer', 'gunner'],
+      heroIds: ['knight', 'valkyrie'],
       soldierType: 'shield',
       soldierCount: 6,
     },
@@ -78,7 +78,7 @@ const TEST_SAVE_STATE = {
       id: 2,
       name: '第三援護隊（下路）',
       lane: 'bot',
-      heroIds: ['valkyrie'],
+      heroIds: ['mage'],
       soldierType: 'archer',
       soldierCount: 6,
     },
@@ -193,10 +193,11 @@ async function main() {
     await page.waitForTimeout(400);
   }
 
-  // Launch first quest battle
-  const deployBtn = page.locator('button', { hasText: /出征佔領據點|強行出征/ }).first();
-  await deployBtn.waitFor({ state: 'visible', timeout: 10000 });
-  await deployBtn.click();
+  // Launch 3rd quest battle (Black Iron Mercenaries with Boss & heavy clash)
+  const deployBtns = page.locator('button', { hasText: /出征佔領據點|強行出征/ });
+  const targetDeploy = (await deployBtns.count()) >= 3 ? deployBtns.nth(2) : deployBtns.first();
+  await targetDeploy.waitFor({ state: 'visible', timeout: 10000 });
+  await targetDeploy.click();
 
   // Wait for 3D scene and GLB models + animations to settle
   await page.waitForTimeout(4000);
@@ -216,15 +217,22 @@ async function main() {
   await startBtn.waitFor({ state: 'visible', timeout: 10000 });
   await startBtn.click();
 
-  // Let battle engage, then test live squad selection, horn order (Q), stance switch, and right-click rally
-  await page.waitForTimeout(2200);
+  // Switch to 2x speed (0.5x -> 1x -> 2x) so clashes & hero ultimates unfold quickly even under SwiftShader
+  const speedBtn = page.locator('button', { hasText: /x 速度/ }).first();
+  if (await speedBtn.count()) {
+    await speedBtn.click();
+    await speedBtn.click();
+  }
+
+  // Let battle advance until units collide near midfield, then test squad select, Q horn & right-click rally
+  await page.waitForTimeout(3000);
   const firstLiveSquad = page.locator('.squad-live-card').first();
   if (await firstLiveSquad.count()) {
     await firstLiveSquad.click();
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(200);
   }
   await page.keyboard.press('KeyQ');
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(200);
 
   const canvasBox = await page.locator('.battle-canvas-wrap').first().boundingBox();
   if (canvasBox) {
@@ -235,10 +243,37 @@ async function main() {
     );
   }
 
-  await page.waitForTimeout(2600);
+  // Wait until real combat engagement (enemy count drops or elapsed >= 7s)
+  await page
+    .waitForFunction(
+      () => {
+        const text = document.body.innerText;
+        const m = text.match(/敵軍\s*(\d+)/);
+        const secM = text.match(/第\s*(\d+)\s*秒/);
+        return (m && Number(m[1]) < 21) || (secM && Number(secM[1]) >= 7);
+      },
+      { timeout: 32000 }
+    )
+    .catch(() => {});
 
   const shotCombat = path.join(opts.out, '03_battle_combat.png');
   await page.screenshot({ path: shotCombat });
+
+  // Wait for hero ultimate activation in combat feed (or +4s fallback)
+  await page
+    .waitForFunction(
+      () => {
+        const feed = document.querySelector('.battle-combat-feed')?.textContent || '';
+        const secM = document.body.innerText.match(/第\s*(\d+)\s*秒/);
+        return feed.includes('奧義') || (secM && Number(secM[1]) >= 13);
+      },
+      { timeout: 26000 }
+    )
+    .catch(() => {});
+  await page.waitForTimeout(450);
+
+  const shotUltimates = path.join(opts.out, '03b_battle_ultimates.png');
+  await page.screenshot({ path: shotUltimates });
 
   // Verify Canvas is rendered with non-zero bounding box
   const canvasInfo = await page.evaluate(() => {
@@ -262,7 +297,7 @@ async function main() {
     consoleErrors,
     pageErrors,
     failedRequests,
-    screenshots: [shotLobby, shotTavern, shotHeroDetail, shotPlanning, shotCombat].filter(Boolean),
+    screenshots: [shotLobby, shotTavern, shotHeroDetail, shotPlanning, shotCombat, shotUltimates].filter(Boolean),
   };
 
   console.log(JSON.stringify(report, null, 2));

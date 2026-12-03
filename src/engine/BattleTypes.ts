@@ -52,6 +52,8 @@ export interface BattleUnit {
   color: string;
   walkPhase: number;
   hitFlash: number;
+  hitStagger: number;
+  hitAngle: number;
   attackAnim: number;
   deathTimer: number;
   dead: boolean;
@@ -72,6 +74,7 @@ export interface BattleUnit {
   passiveTriggered?: boolean;
   flameStacks?: number;
   parryTimer?: number;
+  skillReadyNotified?: boolean;
 }
 
 export interface ControlPointState {
@@ -202,9 +205,45 @@ export interface SlashVfx {
   y: number;
   z: number;
   angle: number;
+  tilt?: number;
+  sweepArc?: number;
+  spinDir?: 1 | -1;
+  kind?: 'blade' | 'thrust' | 'cleave' | 'parry';
   color: string;
+  coreColor?: string;
   radius: number;
   heavy?: boolean;
+  life: number;
+  maxLife: number;
+}
+
+export type SkillVfxKind =
+  | 'light_pillar'
+  | 'frost_spire'
+  | 'shadow_shard'
+  | 'dash_beam'
+  | 'petal'
+  | 'wind_vortex'
+  | 'halo_ring'
+  | 'muzzle_flash';
+
+export interface SkillEffectVfx {
+  kind: SkillVfxKind;
+  x: number;
+  y: number;
+  z: number;
+  tx?: number;
+  ty?: number;
+  tz?: number;
+  vx?: number;
+  vy?: number;
+  vz?: number;
+  rot?: number;
+  tilt?: number;
+  scale: number;
+  height?: number;
+  color: string;
+  coreColor?: string;
   life: number;
   maxLife: number;
 }
@@ -220,7 +259,7 @@ export interface Particle {
   color: string;
   life: number;
   maxLife: number;
-  kind: 'dust' | 'spark' | 'blood' | 'heal' | 'ember';
+  kind: 'dust' | 'spark' | 'blood' | 'heal' | 'ember' | 'ice' | 'smoke' | 'petal';
 }
 
 export interface SkillCutIn {
