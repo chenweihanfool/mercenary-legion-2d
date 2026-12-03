@@ -5,6 +5,15 @@ import { RenderContextState, getRadarRect } from './BattleRenderer';
 import { CampVisual3D, buildCamp3D, updateCampVisual3D } from './ThreeCampBuilder';
 import { buildArenaEnvMap } from './ThreePbrTextures';
 import { ThreeTerrainResult, buildThreeTerrain, getTerrainHeight } from './ThreeTerrainBuilder';
+import {
+  ThreeSpellVfxManager,
+  createDecalTexture,
+  createEnergyBeamMaterial,
+  createGlacialIceMaterial,
+  createIceCrystalClusterGeo,
+  createShockwaveRingMaterial,
+  createSoftCloudTexture,
+} from './ThreeSpellVfx';
 import { ThreeUnitSystem } from './ThreeUnitSystem';
 
 export type CameraAngleMode = 'tactical' | 'cinematic';
@@ -102,6 +111,7 @@ export class ThreeBattleRenderer {
   private rimLight: THREE.DirectionalLight;
   private fxLight: THREE.PointLight;
   private fxLight2: THREE.PointLight;
+  private fxLight3: THREE.PointLight;
 
   private lastElapsedSec = 0;
   private lastCameraFov = 38;
@@ -117,6 +127,10 @@ export class ThreeBattleRenderer {
   private campVisuals: CampVisual3D[] = [];
 
   private unitSystem = new ThreeUnitSystem();
+  private spellVfx = new ThreeSpellVfxManager();
+  private ringShaderMat: THREE.ShaderMaterial;
+  private pillarShaderMat: THREE.ShaderMaterial;
+  private crystalShaderMat: THREE.ShaderMaterial;
 
   // Instanced VFX pools
   private arrowPool: THREE.InstancedMesh;
@@ -131,7 +145,6 @@ export class ThreeBattleRenderer {
   private slashCorePool: THREE.InstancedMesh;
   private thrustPool: THREE.InstancedMesh;
   private ringPool: THREE.InstancedMesh;
-  private meteorPool: THREE.InstancedMesh;
   private pillarPool: THREE.InstancedMesh;
   private pillarCorePool: THREE.InstancedMesh;
   private crystalPool: THREE.InstancedMesh;
@@ -181,11 +194,12 @@ export class ThreeBattleRenderer {
     this.rimLight.position.set(-400, 300, -500);
     this.scene.add(this.rimLight);
 
-    this.fxLight = new THREE.PointLight(0xf97316, 0, 360, 1.35);
-    this.fxLight2 = new THREE.PointLight(0x38bdf8, 0, 320, 1.4);
-    this.scene.add(this.fxLight, this.fxLight2);
+    this.fxLight = new THREE.PointLight(0xf97316, 0, 380, 1.3);
+    this.fxLight2 = new THREE.PointLight(0x38bdf8, 0, 340, 1.35);
+    this.fxLight3 = new THREE.PointLight(0xfef08a, 0, 320, 1.35);
+    this.scene.add(this.fxLight, this.fxLight2, this.fxLight3);
 
-    this.scene.add(this.campGroup, this.unitSystem.group, this.planningGroup);
+    this.scene.add(this.campGroup, this.unitSystem.group, this.spellVfx.group, this.planningGroup);
 
     // VFX Instanced Pools
     const mkPool = (
@@ -252,13 +266,16 @@ export class ThreeBattleRenderer {
       true
     );
 
-    const ptGeo = new THREE.IcosahedronGeometry(1.75, 0);
+    const cloudTex = createSoftCloudTexture();
+    const ptGeo = new THREE.PlaneGeometry(4.6, 4.6);
+    this.disposables.push(cloudTex);
     this.particlePool = mkPool(
       ptGeo,
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
+        map: cloudTex,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.72,
         blending: THREE.NormalBlending,
         depthWrite: false,
       }),
@@ -279,10 +296,19 @@ export class ThreeBattleRenderer {
       450
     );
 
-    const decalGeo = new THREE.CylinderGeometry(10, 10, 0.6, 12);
+    const decalTex = createDecalTexture();
+    const decalGeo = new THREE.PlaneGeometry(22, 22);
+    decalGeo.rotateX(-Math.PI / 2);
+    this.disposables.push(decalTex);
     this.decalPool = mkPool(
       decalGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.58 }),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        map: decalTex,
+        transparent: true,
+        opacity: 0.76,
+        depthWrite: false,
+      }),
       260
     );
 
@@ -329,78 +355,27 @@ export class ThreeBattleRenderer {
       80
     );
 
-    const ringGeo = new THREE.RingGeometry(0.84, 1.0, 32);
+    const ringGeo = new THREE.PlaneGeometry(2, 2);
     ringGeo.rotateX(-Math.PI / 2);
-    this.ringPool = mkPool(
-      ringGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.88,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-      128
-    );
+    this.ringShaderMat = createShockwaveRingMaterial();
+    this.ringPool = mkPool(ringGeo, this.ringShaderMat, 128);
+    this.ringPool.setColorAt(0, new THREE.Color(0xffffff));
 
-    const meteorGeo = new THREE.SphereGeometry(14, 10, 10);
-    this.meteorPool = mkPool(
-      meteorGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xf97316,
-        transparent: true,
-        opacity: 0.88,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-      30
-    );
-
-    const pillarGeo = new THREE.CylinderGeometry(0.55, 1.0, 1, 16, 1, true);
+    const pillarGeo = new THREE.CylinderGeometry(0.55, 1.0, 1, 20, 1, true);
     pillarGeo.translate(0, 0.5, 0);
-    this.pillarPool = mkPool(
-      pillarGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.62,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-      80
-    );
+    this.pillarShaderMat = createEnergyBeamMaterial();
+    this.pillarPool = mkPool(pillarGeo, this.pillarShaderMat, 80);
+    this.pillarPool.setColorAt(0, new THREE.Color(0xffffff));
 
-    const pillarCoreGeo = new THREE.CylinderGeometry(0.24, 0.45, 1, 12, 1, true);
+    const pillarCoreGeo = new THREE.CylinderGeometry(0.24, 0.45, 1, 14, 1, true);
     pillarCoreGeo.translate(0, 0.5, 0);
-    this.pillarCorePool = mkPool(
-      pillarCoreGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.9,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-      80
-    );
+    this.pillarCorePool = mkPool(pillarCoreGeo, this.pillarShaderMat, 80);
+    this.pillarCorePool.setColorAt(0, new THREE.Color(0xffffff));
 
-    const crystalGeo = new THREE.OctahedronGeometry(1, 0);
-    crystalGeo.scale(0.6, 1.85, 0.6);
-    crystalGeo.translate(0, 1.45, 0);
-    this.crystalPool = mkPool(
-      crystalGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.88,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-      160
-    );
+    const crystalGeo = createIceCrystalClusterGeo();
+    this.crystalShaderMat = createGlacialIceMaterial();
+    this.crystalPool = mkPool(crystalGeo, this.crystalShaderMat, 200);
+    this.crystalPool.setColorAt(0, new THREE.Color(0x67e8f9));
 
     const petalGeo = buildPetalGeo();
     this.petalPool = mkPool(
@@ -678,7 +653,10 @@ export class ThreeBattleRenderer {
       }
     }
 
-    // Dual dynamic magic point lights for active spells, pillars, meteors & shockwaves
+    // Dynamic multi-light spell illumination (explosions, frost fields, pillars, meteors & shockwaves)
+    const activeExp = state.explosions?.[0];
+    const activeExp2 = state.explosions?.[1];
+    const activeFrost = state.frostFields?.[0];
     const activePillar = state.skillEffects?.find(
       (e) => e.kind === 'light_pillar' || e.kind === 'dash_beam' || e.kind === 'frost_spire'
     );
@@ -688,7 +666,16 @@ export class ThreeBattleRenderer {
     );
     const activeSw = state.shockwaves[state.shockwaves.length - 1];
 
-    if (activePillar) {
+    if (activeExp) {
+      const f = Math.max(0.08, activeExp.life / activeExp.maxLife);
+      this.fxLight.color.set(activeExp.color);
+      this.fxLight.position.set(
+        activeExp.x,
+        this.sampleHeight(activeExp.x, activeExp.y) + activeExp.z + 28,
+        activeExp.y
+      );
+      this.fxLight.intensity = 9.5 * Math.pow(f, 1.15);
+    } else if (activePillar) {
       this.fxLight.color.set(activePillar.color);
       this.fxLight.position.set(
         activePillar.x,
@@ -720,20 +707,50 @@ export class ThreeBattleRenderer {
       this.fxLight.intensity = 0;
     }
 
-    if (activeSw && (activePillar || activeMeteor)) {
+    if (activeFrost) {
+      const f = Math.max(0.1, activeFrost.life / activeFrost.maxLife);
+      this.fxLight2.color.setHex(0x67e8f9);
+      this.fxLight2.position.set(
+        activeFrost.x,
+        this.sampleHeight(activeFrost.x, activeFrost.y) + 38,
+        activeFrost.y
+      );
+      this.fxLight2.intensity = 7.4 * Math.min(1, f * 1.4);
+    } else if (activeSw && (activePillar || activeMeteor || activeExp)) {
       this.fxLight2.color.set(activeSw.color);
       this.fxLight2.position.set(activeSw.x, this.sampleHeight(activeSw.x, activeSw.y) + 24, activeSw.y);
-      this.fxLight2.intensity = 4.2 * (activeSw.life / activeSw.maxLife);
-    } else if (activeOrb && (activePillar || activeMeteor || activeSw)) {
+      this.fxLight2.intensity = 4.4 * (activeSw.life / activeSw.maxLife);
+    } else if (activeOrb && (activePillar || activeMeteor || activeSw || activeExp)) {
       this.fxLight2.color.set(activeOrb.color);
       this.fxLight2.position.set(
         activeOrb.x,
         this.sampleHeight(activeOrb.x, activeOrb.y) + activeOrb.z + 10,
         activeOrb.y
       );
-      this.fxLight2.intensity = 3.0;
+      this.fxLight2.intensity = 3.2;
     } else {
       this.fxLight2.intensity = 0;
+    }
+
+    if (activeExp2) {
+      const f = Math.max(0.08, activeExp2.life / activeExp2.maxLife);
+      this.fxLight3.color.set(activeExp2.color);
+      this.fxLight3.position.set(
+        activeExp2.x,
+        this.sampleHeight(activeExp2.x, activeExp2.y) + activeExp2.z + 24,
+        activeExp2.y
+      );
+      this.fxLight3.intensity = 7.2 * Math.pow(f, 1.2);
+    } else if (activeMeteor && activeExp) {
+      this.fxLight3.color.setHex(0xfb923c);
+      this.fxLight3.position.set(
+        activeMeteor.x,
+        this.sampleHeight(activeMeteor.x, activeMeteor.y) + activeMeteor.z,
+        activeMeteor.y
+      );
+      this.fxLight3.intensity = 5.4;
+    } else {
+      this.fxLight3.intensity = 0;
     }
 
     // 3. Camps & Units
@@ -743,8 +760,14 @@ export class ThreeBattleRenderer {
       }
     }
 
-    const dt = Math.min(0.05, Math.max(0.001, state.elapsedSec - this.lastElapsedSec));
+    const rawElapsedDelta = Math.max(0, state.elapsedSec - this.lastElapsedSec);
     this.lastElapsedSec = state.elapsedSec;
+    const dtAnim =
+      rawElapsedDelta === 0
+        ? 0
+        : state.phase === 'planning'
+        ? Math.min(0.05, rawElapsedDelta)
+        : Math.min(0.08, rawElapsedDelta / 0.38);
     const largeCount = state.units.length > 200;
     this.unitSystem.update(
       state.units,
@@ -752,13 +775,20 @@ export class ThreeBattleRenderer {
       this.sampleHeight,
       largeCount,
       this.camera.position,
-      dt
+      dtAnim
     );
 
     // 4. 3D Planning Zones & Waypoints
     this.updatePlanning3D(state);
 
-    // 5. 3D Projectiles, Persistent Scars & Particles
+    // 5. 3D Projectiles, Volumetric Spell Shaders, Persistent Scars & Particles
+    this.spellVfx.update(
+      state.explosions ?? [],
+      state.frostFields ?? [],
+      state.meteors,
+      state.elapsedSec,
+      this.sampleHeight
+    );
     this.updateVfx3D(state);
 
     // 6. Render WebGL 3D Scene + Projected 2D HUD Overlay
@@ -936,22 +966,22 @@ export class ThreeBattleRenderer {
     for (const m of state.scorchMarks) {
       if (dIdx >= 260) break;
       const gy = this.sampleHeight(m.x, m.y);
-      this.dummy.position.set(m.x, gy + 0.5, m.y);
+      this.dummy.position.set(m.x, gy + 0.9, m.y);
       this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.set(m.radius * 0.09, 1, m.radius * 0.09);
+      this.dummy.scale.set(m.radius * 0.11, 1, m.radius * 0.11);
       this.dummy.updateMatrix();
       this.decalPool.setMatrixAt(dIdx, this.dummy.matrix);
-      this.tmpCol.setHex(0x1c0d07);
+      this.tmpCol.setHex(0x160a05).multiplyScalar(Math.min(1, m.life / 2.5));
       this.decalPool.setColorAt(dIdx++, this.tmpCol);
     }
     for (const d of state.battleDecals) {
       if (dIdx >= 260) break;
       const gy = this.sampleHeight(d.x, d.y);
-      this.dummy.position.set(d.x, gy + 0.45, d.y);
+      this.dummy.position.set(d.x, gy + 0.85, d.y);
       this.dummy.rotation.set(0, d.angle, 0);
       if (d.kind === 'frost') {
-        this.dummy.scale.set(d.scale * 1.9, 1, d.scale * 1.9);
-        this.tmpCol.setHex(0x67e8f9);
+        this.dummy.scale.set(d.scale * 2.1, 1, d.scale * 2.1);
+        this.tmpCol.setHex(0x38bdf8).multiplyScalar(0.55 * Math.min(1, d.life / 2.0));
       } else if (d.kind === 'hoof') {
         this.dummy.scale.set(0.32, 0.8, 0.22);
         this.tmpCol.setHex(0x291509);
@@ -1019,6 +1049,7 @@ export class ThreeBattleRenderer {
     this.commitPool(this.thrustPool, thIdx);
 
     // 5. Shockwaves + Meteor Ground Warning Rings + Encircled unit rings + Rally Markers
+    this.ringShaderMat.uniforms.uTime.value = state.elapsedSec;
     let rIdx = 0;
     for (const sw of state.shockwaves) {
       if (rIdx >= 128) break;
@@ -1087,35 +1118,16 @@ export class ThreeBattleRenderer {
     }
     this.commitPool(this.ringPool, rIdx);
 
-    // 6. Meteors + Jagged Cores & Signature 3D Skill Effects
-    let mIdx = 0;
+    // 6. Signature 3D Skill Effects & Falling Meteor Core Glows
+    this.pillarShaderMat.uniforms.uTime.value = state.elapsedSec;
+    this.crystalShaderMat.uniforms.uTime.value = state.elapsedSec;
+
     let pilIdx = 0;
     let pilCIdx = 0;
     let cryIdx = 0;
     let petIdx = 0;
     let bmIdx = 0;
     let hlIdx = 0;
-
-    for (const m of state.meteors) {
-      if (mIdx >= 30) break;
-      const gy = this.sampleHeight(m.x, m.y);
-      this.dummy.position.set(m.x, gy + m.z, m.y);
-      this.dummy.rotation.set(state.elapsedSec * 4, state.elapsedSec * 6, 0);
-      this.dummy.scale.setScalar(1.45);
-      this.dummy.updateMatrix();
-      this.meteorPool.setMatrixAt(mIdx++, this.dummy.matrix);
-
-      if (cryIdx < 160) {
-        this.dummy.position.set(m.x, gy + m.z - 8, m.y);
-        this.dummy.rotation.set(state.elapsedSec * 5, state.elapsedSec * 7, 0.35);
-        this.dummy.scale.set(11, 7, 11);
-        this.dummy.updateMatrix();
-        this.crystalPool.setMatrixAt(cryIdx, this.dummy.matrix);
-        this.tmpCol.setHex(0xfef08a);
-        this.crystalPool.setColorAt(cryIdx++, this.tmpCol);
-      }
-    }
-    this.commitPool(this.meteorPool, mIdx);
 
     if (state.skillEffects) {
       for (const fx of state.skillEffects) {
@@ -1144,16 +1156,16 @@ export class ThreeBattleRenderer {
             }
           }
         } else if (fx.kind === 'frost_spire' || fx.kind === 'shadow_shard') {
-          if (cryIdx < 160) {
-            const pop = Math.min(1, prog * 5.0);
-            const h = (fx.height ?? 45) * 0.35 * pop * (0.35 + 0.65 * fade);
-            const w = fx.scale * (0.4 + 0.6 * fade);
+          if (cryIdx < 200) {
+            const pop = Math.min(1, prog * 5.5);
+            const h = (fx.height ?? 45) * 0.36 * pop * (0.4 + 0.6 * fade);
+            const w = fx.scale * (0.45 + 0.55 * fade);
             this.dummy.position.set(fx.x, gy + fx.z, fx.y);
             this.dummy.rotation.set(fx.tilt ?? 0, fx.rot ?? 0, (fx.tilt ?? 0) * 0.5);
             this.dummy.scale.set(w, h, w);
             this.dummy.updateMatrix();
             this.crystalPool.setMatrixAt(cryIdx, this.dummy.matrix);
-            this.tmpCol.set(fx.color).multiplyScalar(0.35 + 0.65 * fade);
+            this.tmpCol.set(fx.color).multiplyScalar(0.55 + 0.65 * fade);
             this.crystalPool.setColorAt(cryIdx++, this.tmpCol);
           }
         } else if (fx.kind === 'petal') {
@@ -1226,6 +1238,20 @@ export class ThreeBattleRenderer {
         continue;
       }
 
+      if (pt.kind === 'ice_shard') {
+        if (cryIdx < 200) {
+          this.dummy.position.set(pt.x, gy + pt.z, pt.y);
+          this.dummy.rotation.set(pt.life * 9 + pt.x * 0.1, pt.life * 7, pt.y * 0.1);
+          const sc = Math.max(0.75, pt.size * 0.45 * fade);
+          this.dummy.scale.set(sc, sc * 1.45, sc);
+          this.dummy.updateMatrix();
+          this.crystalPool.setMatrixAt(cryIdx, this.dummy.matrix);
+          this.tmpCol.set(pt.color).multiplyScalar(0.65 + 0.55 * fade);
+          this.crystalPool.setColorAt(cryIdx++, this.tmpCol);
+        }
+        continue;
+      }
+
       if (pt.kind === 'spark' || pt.kind === 'ember') {
         if (spIdx >= 450) continue;
         const speed = Math.hypot(pt.vx, pt.vy, pt.vz);
@@ -1252,17 +1278,26 @@ export class ThreeBattleRenderer {
       }
 
       if (pIdx >= 450) continue;
-      const isDust = pt.kind === 'dust' || pt.kind === 'smoke';
+      const isDust = pt.kind === 'dust' || pt.kind === 'smoke' || pt.kind === 'frost_mist';
       const isBlood = pt.kind === 'blood';
       this.dummy.position.set(pt.x, gy + pt.z, pt.y);
-      this.dummy.rotation.set(pt.x * 0.3, pt.y * 0.3, pt.life * 4);
-      const baseSc = pt.size * (isDust ? 0.34 : isBlood ? 0.26 : 0.38) * (0.45 + 0.55 * fade);
-      this.dummy.scale.setScalar(Math.max(0.32, baseSc));
+      this.dummy.quaternion.copy(this.camera.quaternion);
+      this.dummy.rotateZ((pt.x + pt.y) * 0.1 + pt.life * 1.8);
+      const baseSc = pt.size * (isDust ? 0.56 : isBlood ? 0.34 : 0.48) * (0.55 + 0.45 * fade);
+      this.dummy.scale.setScalar(Math.max(0.42, baseSc));
       this.dummy.updateMatrix();
       this.particlePool.setMatrixAt(pIdx, this.dummy.matrix);
       this.tmpCol
         .set(pt.color.startsWith('rgba') ? '#8c7a62' : pt.color)
-        .multiplyScalar(isDust ? fade * 0.52 : isBlood ? fade * 0.78 : fade * 0.85);
+        .multiplyScalar(
+          pt.kind === 'frost_mist'
+            ? fade * 0.82
+            : isDust
+            ? fade * 0.68
+            : isBlood
+            ? fade * 0.78
+            : fade * 0.9
+        );
       this.particlePool.setColorAt(pIdx++, this.tmpCol);
     }
 
@@ -1746,6 +1781,7 @@ export class ThreeBattleRenderer {
     }
     this.planningLines = [];
     this.unitSystem.dispose();
+    this.spellVfx.dispose();
     for (const d of this.disposables) d.dispose();
     if (this.hudCanvas && this.hudCanvas.parentElement) {
       this.hudCanvas.parentElement.removeChild(this.hudCanvas);

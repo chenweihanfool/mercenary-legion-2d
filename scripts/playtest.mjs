@@ -6,7 +6,7 @@ function parseArgs(argv) {
   const args = {
     url: 'http://localhost:4173/',
     out: path.resolve('playtest_output'),
-    version: 'v0.13.1',
+    version: 'v0.14.0',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -45,7 +45,7 @@ const TEST_SAVE_STATE = {
     { id: 'frost', level: 5, exp: 0, deployed: true },
     { id: 'samurai', level: 5, exp: 0, deployed: true },
     { id: 'dancer', level: 5, exp: 0, deployed: false },
-    { id: 'gunner', level: 5, exp: 0, deployed: false },
+    { id: 'gunner', level: 5, exp: 0, deployed: true },
   ],
   soldiers: {
     shield: 20,
@@ -78,7 +78,7 @@ const TEST_SAVE_STATE = {
       id: 2,
       name: '第三援護隊（下路）',
       lane: 'bot',
-      heroIds: ['mage'],
+      heroIds: ['mage', 'gunner'],
       soldierType: 'archer',
       soldierCount: 6,
     },
@@ -217,10 +217,11 @@ async function main() {
   await startBtn.waitFor({ state: 'visible', timeout: 10000 });
   await startBtn.click();
 
-  // Switch to 2x speed (0.5x -> 1x -> 2x) so clashes & hero ultimates unfold quickly even under SwiftShader
+  // Verify default speed is 1x, then switch once to 2x speed (1x -> 2x) so clashes & hero ultimates unfold quickly even under SwiftShader
   const speedBtn = page.locator('button', { hasText: /x 速度/ }).first();
+  const initialSpeedText = (await speedBtn.count()) ? (await speedBtn.innerText()).trim() : '';
+  const defaultSpeedIs1x = initialSpeedText.startsWith('1x');
   if (await speedBtn.count()) {
-    await speedBtn.click();
     await speedBtn.click();
   }
 
@@ -290,6 +291,8 @@ async function main() {
     url: opts.url,
     expectedVersion: opts.version,
     hasVersion,
+    defaultSpeedIs1x,
+    initialSpeedText,
     manifestLoaded,
     glbLoadedCount: loadedModelUrls.size,
     l2dLoadedCount: loadedL2dUrls.size,
@@ -304,6 +307,7 @@ async function main() {
 
   const ok =
     hasVersion &&
+    defaultSpeedIs1x &&
     manifestLoaded &&
     loadedModelUrls.size >= 15 &&
     loadedL2dUrls.size >= 10 &&

@@ -70,7 +70,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const keysPressedRef = useRef<Set<string>>(new Set());
 
   const [snapshot, setSnapshot] = useState<EngineSnapshot | null>(null);
-  const [speed, setSpeed] = useState<0.25 | 0.5 | 1 | 2>(0.5);
+  const [speed, setSpeed] = useState<0.25 | 0.5 | 1 | 2>(1);
   const [muted, setMuted] = useState(false);
   const [result, setResult] = useState<BattleResult | null>(null);
   const [renderBackend, setRenderBackend] = useState<RenderBackendType | 'Init'>('Init');
@@ -544,10 +544,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
             {snapshot?.autoCamera ? '自動鏡頭' : '自由視角（點此重置）'}
           </button>
           <button
-            className={`btn ${speed !== 0.5 ? 'btn-primary' : 'btn-ghost'}`}
+            className={`btn ${speed !== 1 ? 'btn-primary' : 'btn-ghost'}`}
             onClick={toggleSpeed}
             style={{ padding: '7px 11px', fontSize: 12 }}
-            title="切換播放速度（0.25x 子彈時間 / 0.5x 寫實 / 1x 標準 / 2x 加速）"
+            title="切換播放速度（0.25x 子彈時間 / 0.5x 慢動作 / 1x 寫實標準 / 2x 加速）"
           >
             <FastForward size={14} />
             {speed}x 速度

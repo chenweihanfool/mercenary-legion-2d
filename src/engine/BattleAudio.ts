@@ -455,23 +455,27 @@ export class BattleAudio {
 
   playMeteorImpact(pan = 0) {
     if (!this.canPlay('meteor_impact', 110)) return;
-    this.playBank('cavalry_crash', 0.28, pan, 0.06, 0.72);
-    this.playTone(112, 34, 0.34, 'sine', 0.17, 0, pan);
-    this.playNoise(0.32, 1150, 0.9, 0.13, 0, 'lowpass', 280, pan);
+    this.playBank('cavalry_crash', 0.34, pan, 0.06, 0.66);
+    this.playTone(118, 28, 0.48, 'sine', 0.22, 0, pan);
+    this.playNoise(0.45, 920, 0.85, 0.16, 0, 'lowpass', 180, pan);
+    this.playNoise(0.22, 2600, 1.4, 0.08, 0.04, 'bandpass', 650, pan);
   }
 
   playCannonExplosion(pan = 0) {
     if (!this.canPlay('cannon_boom', 100)) return;
-    this.playTone(128, 38, 0.28, 'sine', 0.16, 0, pan);
-    this.playNoise(0.24, 1500, 1.0, 0.12, 0, 'lowpass', 340, pan);
-    this.playNoise(0.12, 3200, 1.8, 0.05, 0.05, 'highpass', undefined, pan);
+    this.playBank('cavalry_crash', 0.28, pan, 0.08, 0.78);
+    this.playTone(136, 32, 0.38, 'sine', 0.2, 0, pan);
+    this.playNoise(0.32, 1450, 0.95, 0.15, 0, 'lowpass', 240, pan);
+    this.playNoise(0.16, 3400, 1.8, 0.065, 0.04, 'highpass', undefined, pan);
   }
 
   playFrostShatter(pan = 0) {
     if (!this.canPlay('frost_shatter', 140)) return;
-    this.playBank('metal_clash', 0.18, pan, 0.06, 1.75);
-    this.playTone(135, 52, 0.22, 'sine', 0.12, 0, pan);
-    this.playNoise(0.22, 4200, 1.5, 0.085, 0, 'highpass', undefined, pan);
+    this.playBank('metal_clash', 0.2, pan, 0.06, 1.9);
+    this.playTone(135, 48, 0.28, 'sine', 0.14, 0, pan);
+    this.playTone(2217, 3136, 0.22, 'sine', 0.065, 0.02, pan);
+    this.playTone(2793, 3951, 0.26, 'sine', 0.055, 0.06, pan);
+    this.playNoise(0.28, 4600, 1.4, 0.1, 0, 'highpass', undefined, pan);
   }
 
   playAssassinBlink(pan = 0) {

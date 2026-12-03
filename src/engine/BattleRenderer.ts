@@ -7,7 +7,9 @@ import {
   ControlPointState,
   CorpseRemnant,
   DeflectedArrow,
+  ExplosionVfx,
   FloatingText,
+  FrostFieldVfx,
   GroundArrow,
   MeteorVfx,
   Particle,
@@ -56,6 +58,8 @@ export interface RenderContextState {
   activeOrder?: BattleOrderId | null;
   orderTimer?: number;
   skillEffects?: SkillEffectVfx[];
+  explosions?: ExplosionVfx[];
+  frostFields?: FrostFieldVfx[];
   cameraPunch?: number;
   shakeRoll?: number;
   screenFlash?: { color: string; alpha: number } | null;

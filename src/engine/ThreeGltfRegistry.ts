@@ -84,7 +84,13 @@ export interface GltfModelInstance {
   auraRing?: THREE.Mesh;
   telegraphRing?: THREE.Mesh;
   play: (state: GltfAnimState) => void;
-  setHitFlash: (flashIntensity: number | boolean, skillGlow?: boolean, accentColorHex?: number) => void;
+  setMoveRate: (ratio: number) => void;
+  setHitFlash: (
+    flashIntensity: number | boolean,
+    skillGlow?: boolean,
+    accentColorHex?: number,
+    freezeLevel?: 0 | 1 | 2
+  ) => void;
   update: (dt: number) => void;
   dispose: () => void;
 }
@@ -666,6 +672,41 @@ export class ThreeGltfRegistry {
     }
 
     let currentState: GltfAnimState | null = null;
+    let moveRate = 1.0;
+    let freezeSlowFactor = 1.0;
+
+    const applyActionSpeeds = () => {
+      if (!currentState) return;
+      const act = actions[currentState] ?? actions.idle;
+      const mountAct = mountActions[currentState] ?? mountActions.idle;
+      if (act) {
+        if (currentState === 'idle' && !asset.hasNativeIdle) {
+          act.timeScale = 0.22 * freezeSlowFactor;
+        } else if (currentState === 'walk') {
+          act.timeScale = moveRate * freezeSlowFactor;
+        } else if (currentState === 'attack' && !asset.hasNativeAttack) {
+          act.timeScale = 1.38 * freezeSlowFactor;
+        } else if (currentState === 'skill' && !asset.hasNativeSkill) {
+          act.timeScale = 1.55 * freezeSlowFactor;
+        } else {
+          act.timeScale = 1.0 * freezeSlowFactor;
+        }
+      }
+      if (mountAct) {
+        const baseM =
+          currentState === 'idle'
+            ? 0.72
+            : currentState === 'walk'
+            ? moveRate
+            : currentState === 'attack'
+            ? 1.25
+            : currentState === 'skill'
+            ? 1.3
+            : 1.0;
+        mountAct.timeScale = baseM * freezeSlowFactor;
+      }
+    };
+
     const play = (next: GltfAnimState) => {
       if (currentState === next) return;
       const prevAct = currentState ? actions[currentState] : undefined;
@@ -673,18 +714,10 @@ export class ThreeGltfRegistry {
       const prevMountAct = currentState ? mountActions[currentState] : undefined;
       const nextMountAct = mountActions[next] ?? mountActions.idle;
       currentState = next;
-      const fadeSec = next === 'attack' || next === 'skill' || next === 'death' ? 0.07 : 0.14;
+      const fadeSec = next === 'attack' || next === 'skill' || next === 'death' ? 0.08 : 0.16;
 
+      applyActionSpeeds();
       if (nextAct) {
-        if (next === 'idle' && !asset.hasNativeIdle) {
-          nextAct.timeScale = 0.22;
-        } else if (next === 'attack' && !asset.hasNativeAttack) {
-          nextAct.timeScale = 1.45;
-        } else if (next === 'skill' && !asset.hasNativeSkill) {
-          nextAct.timeScale = 1.65;
-        } else {
-          nextAct.timeScale = 1.0;
-        }
         if (prevAct && prevAct !== nextAct) {
           prevAct.fadeOut(fadeSec);
         }
@@ -692,12 +725,18 @@ export class ThreeGltfRegistry {
       }
 
       if (nextMountAct) {
-        nextMountAct.timeScale =
-          next === 'idle' ? 0.78 : next === 'attack' ? 1.3 : next === 'skill' ? 1.35 : 1.0;
         if (prevMountAct && prevMountAct !== nextMountAct) {
           prevMountAct.fadeOut(fadeSec);
         }
         nextMountAct.reset().fadeIn(fadeSec).play();
+      }
+    };
+
+    const setMoveRate = (ratio: number) => {
+      const clamped = Math.max(0.45, Math.min(1.65, ratio));
+      if (Math.abs(clamped - moveRate) > 0.05) {
+        moveRate = clamped;
+        if (currentState === 'walk') applyActionSpeeds();
       }
     };
 
@@ -706,11 +745,31 @@ export class ThreeGltfRegistry {
     const setHitFlash = (
       flashIntensity: number | boolean,
       skillGlow = false,
-      accentColorHex = 0xfbbf24
+      accentColorHex = 0xfbbf24,
+      freezeLevel: 0 | 1 | 2 = 0
     ) => {
       const val = typeof flashIntensity === 'boolean' ? (flashIntensity ? 1 : 0) : flashIntensity;
-      // 0: off, 1: crimson trailing hit flash, 2: white-gold crisp impact flash, 3: skill cast aura
-      const tier = val > 0.55 ? 2 : val > 0.01 ? 1 : skillGlow ? 3 : 0;
+      // 0: off, 1: crimson trailing hit flash, 2: white-gold crisp impact flash, 3: skill cast aura,
+      // 4: chilled frost glaze, 5: solidly encased in ice
+      const tier =
+        val > 0.55
+          ? 2
+          : val > 0.01
+          ? 1
+          : freezeLevel === 2
+          ? 5
+          : freezeLevel === 1
+          ? 4
+          : skillGlow
+          ? 3
+          : 0;
+
+      const nextFreezeSlow = freezeLevel === 2 ? 0.05 : freezeLevel === 1 ? 0.58 : 1.0;
+      if (Math.abs(nextFreezeSlow - freezeSlowFactor) > 0.02) {
+        freezeSlowFactor = nextFreezeSlow;
+        applyActionSpeeds();
+      }
+
       if (tier === lastFlashTier && (tier !== 3 || accentColorHex === lastAccentHex)) return;
       lastFlashTier = tier;
       lastAccentHex = accentColorHex;
@@ -720,10 +779,15 @@ export class ThreeGltfRegistry {
           ? 0xfff1c2
           : tier === 1
           ? 0xff3b3b
+          : tier === 5
+          ? 0x7dd3fc
+          : tier === 4
+          ? 0x38bdf8
           : tier === 3
           ? accentColorHex
           : 0x000000;
-      const intensity = tier === 2 ? 1.15 : tier === 1 ? 0.62 : tier === 3 ? 0.48 : 0;
+      const intensity =
+        tier === 2 ? 1.15 : tier === 1 ? 0.62 : tier === 5 ? 0.78 : tier === 4 ? 0.3 : tier === 3 ? 0.48 : 0;
 
       for (const mat of emissiveMats) {
         mat.emissive.setHex(hex);
@@ -741,6 +805,7 @@ export class ThreeGltfRegistry {
       hasNativeSkill: asset.hasNativeSkill,
       hasNativeDeath: asset.hasNativeDeath,
       play,
+      setMoveRate,
       setHitFlash,
       update: (dt: number) => {
         if (mountMixer) mountMixer.update(dt);

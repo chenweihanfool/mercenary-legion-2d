@@ -147,6 +147,16 @@
 - **下一步**：進遊戲測試蕾娜真 3D 模型於「貼地寫實 / 俯視沙盤」視角中的體感與動作流暢度，決定是否維持 Meshy 綁骨或用 Mixamo 重綁，後續依此流程擴展其他女英雄與士兵。
 - **commit**：待推送 `v0.10.5`
 
+### [v0.14.0] 戰場物理重量感重構、據點佔領防閃爍修正 ＆ Three.js GLSL 爆破冰凍特效升級
+- **日期**：2026-12-03 22:15
+- **做了什麼**：
+  1. 徹底診斷並修復英雄佔領據點原地閃爍前後震盪：在 [BattleEngine.ts](src/engine/BattleEngine.ts) 實作據點外圍站位槽位（`getControlPointSlot`，避開中心建築幾何並穩定分佈在佔領半徑內）、駐點滯後鎖定（`isParkedAtPoint`）、接戰滯後緩衝（`engageLatchTimer`）、短距離步伐夾限與建築防穿模推離。
+  2. 預設速度改為 `1x` 並全面重建戰場節奏與物理重量感：調整 `BASE_BATTLE_PACE = 0.38`，新增單位品質（`mass`）、水平加減速度慣性（`moveVx`/`moveVy`）、轉向角速度限制、騎兵轉彎側傾與前傾動量（[ThreeUnitSystem.ts](src/engine/ThreeUnitSystem.ts)）、質量加權碰撞分離／擊飛阻力，以及 [ThreeGltfRegistry.ts](src/engine/ThreeGltfRegistry.ts) 步頻與地面實際移速動態同步。
+  3. 新增 [ThreeSpellVfx.ts](src/engine/ThreeSpellVfx.ts) 並升級 [ThreeBattleRenderer.ts](src/engine/ThreeBattleRenderer.ts)：自研 GLSL 3D 噪聲熔岩火球爆破（高對比高溫核心→火焰渦流→冷卻黑煙）、半透明衝擊波穹頂、地面熱浪衝擊環、Voronoi 碎裂永凍冰場 Shader、三棱冰晶柱 Fresnel 折射材質、敵軍結凍冰封狀態（`freezeTimer`＋冰晶囚籠＋碎冰飛濺），並將粒子球升級為面向鏡頭柔霧雲團／放射狀焦痕貼圖。
+- **卡在哪**：初版 GLSL 爆破火球在戰術遠景下對比偏柔和，且白熾衝擊柱與硬邊圓環搶奪視線；補入片段著色器高頻 3D FBM 渦流對比並將 `ringPool`／`pillarCorePool` 全面改為 Shader 漸層發光環後解決。
+- **下一步**：實機長期遊玩觀察 `1x` 節奏與後續 SLG 大陸地圖推進。
+- **commit**：`v0.14.0`
+
 ---
 
 ## 📝 日記筆記摘要

@@ -3,11 +3,21 @@ import { BattleUnit } from './BattleTypes';
 import { GltfAnimState, GltfModelInstance, ThreeGltfRegistry } from './ThreeGltfRegistry';
 import { getPbrTextures } from './ThreePbrTextures';
 import { createSculptedUnitGeos } from './ThreeSculptedGeos';
+import { createGlacialIceMaterial, createIceCrystalClusterGeo } from './ThreeSpellVfx';
 
 const MAX_SOLDIERS = 1200;
 const MAX_LEGS = MAX_SOLDIERS * 2;
 const MAX_CAV = 400;
 const MAX_HORSE_LEGS = MAX_CAV * 4;
+const MAX_FROZEN_ICE = 160;
+
+interface UnitVisualState {
+  yaw: number;
+  bank: number;
+  pitch: number;
+  animHold: number;
+  lastAnim: GltfAnimState;
+}
 
 interface HeroBillboard3D {
   root: THREE.Group;
@@ -89,11 +99,14 @@ export class ThreeUnitSystem {
   private horseBodyPool: THREE.InstancedMesh;
   private horseHeadPool: THREE.InstancedMesh;
   private horseLegPool: THREE.InstancedMesh;
+  private frozenIcePool: THREE.InstancedMesh;
+  private frozenIceMat: THREE.ShaderMaterial;
 
   private heroBillboards = new Map<string, HeroBillboard3D>();
   private bossWarlords = new Map<string, BossWarlord3D>();
   private gltfRegistry = new ThreeGltfRegistry();
   private gltfInstances = new Map<string, GltfModelInstance>();
+  private unitVisuals = new Map<string, UnitVisualState>();
   private texLoader = new THREE.TextureLoader();
   private spriteTexCache = new Map<string, { tex: THREE.Texture; ready: boolean }>();
   private keyframeTexCache = new Map<string, KeyframeTexSet>();
@@ -107,6 +120,7 @@ export class ThreeUnitSystem {
   private tmpCol = new THREE.Color();
   private flashHotCol = new THREE.Color(0xfff1c2);
   private flashCol = new THREE.Color(0xff4444);
+  private frostCol = new THREE.Color(0x7dd3fc);
 
   constructor() {
     this.gltfRegistry.init();
@@ -254,6 +268,15 @@ export class ThreeUnitSystem {
     this.horseBodyPool = mkPool(horseBodyGeo, mHorse, MAX_CAV);
     this.horseHeadPool = mkPool(horseHeadGeo, mHorse, MAX_CAV);
     this.horseLegPool = mkPool(horseLegGeo, mHorse, MAX_HORSE_LEGS);
+
+    const iceGeo = createIceCrystalClusterGeo();
+    this.frozenIceMat = createGlacialIceMaterial();
+    this.frozenIcePool = new THREE.InstancedMesh(iceGeo, this.frozenIceMat, MAX_FROZEN_ICE);
+    this.frozenIcePool.frustumCulled = false;
+    this.frozenIcePool.count = 0;
+    this.frozenIcePool.setColorAt(0, this.frostCol);
+    this.group.add(this.frozenIcePool);
+    this.disposables.push(iceGeo, this.frozenIceMat);
   }
 
   private getSpriteTexture(url: string): THREE.Texture {
@@ -578,6 +601,9 @@ export class ThreeUnitSystem {
     let sBowIdx = 0;
     let cavIdx = 0;
     let hLegIdx = 0;
+    let iceIdx = 0;
+
+    this.frozenIceMat.uniforms.uTime.value = elapsedSec;
 
     const unitScale = largeBattle ? 0.74 : 0.96;
     const activeHeroIds = new Set<string>();
@@ -591,12 +617,64 @@ export class ThreeUnitSystem {
       const groundY = heightFn(u.x, u.y);
       const isDying = u.hp <= 0 && u.deathTimer > 0;
       const deathProg = isDying ? Math.min(1, Math.max(0, 1 - u.deathTimer / 0.55)) : 0;
-      const isStunned = u.stunTimer > 0 || u.z > 4;
+      const isFrozen = !isDying && u.freezeTimer > 0;
+      const isChilled = !isDying && !isFrozen && u.frostSlowTimer > 0;
+      const freezeLevel: 0 | 1 | 2 = isFrozen ? 2 : isChilled ? 1 : 0;
+      const isStunned = isFrozen || u.stunTimer > 0 || u.z > 4;
+      const moveSpeedNow = Math.hypot(u.moveVx ?? 0, u.moveVy ?? 0);
       const isWalking = !isDying && !isStunned && u.animState === 'walk' && u.attackAnim <= 0;
-      const isAttacking = !isDying && u.attackAnim > 0;
+      const isAttacking = !isDying && !isFrozen && u.attackAnim > 0;
       const isWindup = isAttacking && u.attackAnim > 0.2;
       const isStrike = isAttacking && u.attackAnim <= 0.2;
-      const yaw = -u.facingAngle;
+
+      // Smooth visual yaw, momentum lean & lateral turn banking so units feel weighty
+      let vis = this.unitVisuals.get(u.uid);
+      if (!vis) {
+        vis = {
+          yaw: -u.facingAngle,
+          bank: 0,
+          pitch: 0,
+          animHold: 0,
+          lastAnim: 'idle',
+        };
+        this.unitVisuals.set(u.uid, vis);
+      }
+      const targetYaw = -u.facingAngle;
+      const yawDiff = Math.atan2(Math.sin(targetYaw - vis.yaw), Math.cos(targetYaw - vis.yaw));
+      const yawStep = 1 - Math.exp(-Math.min(18, 13) * Math.max(0.004, dt));
+      const yawDelta = yawDiff * yawStep;
+      vis.yaw += yawDelta;
+
+      const isCavUnit = u.soldierType === 'cavalry' || u.heroClass === 'cavalry';
+      const speedNorm = Math.min(1.25, moveSpeedNow / Math.max(1, u.moveSpeed));
+      const targetPitch = isWalking ? -0.075 * speedNorm * (isCavUnit ? 1.25 : 1.0) : 0;
+      const angVel = dt > 0.0005 ? yawDelta / dt : 0;
+      const targetBank = isWalking ? Math.max(-0.2, Math.min(0.2, angVel * (isCavUnit ? 0.042 : 0.024))) : 0;
+      const leanBlend = 1 - Math.exp(-8.5 * Math.max(0.004, dt));
+      vis.pitch += (targetPitch - vis.pitch) * leanBlend;
+      vis.bank += (targetBank - vis.bank) * leanBlend;
+
+      vis.animHold = Math.max(0, vis.animHold - dt);
+      const desiredAnim: GltfAnimState = isDying
+        ? 'death'
+        : u.skillAnimTimer > 0 && !isFrozen
+        ? 'skill'
+        : isAttacking
+        ? 'attack'
+        : isWalking
+        ? 'walk'
+        : 'idle';
+      let chosenAnim = vis.lastAnim;
+      if (desiredAnim !== vis.lastAnim) {
+        const urgent = desiredAnim === 'death' || desiredAnim === 'attack' || desiredAnim === 'skill' || isFrozen;
+        if (urgent || vis.animHold <= 0) {
+          chosenAnim = desiredAnim;
+          vis.lastAnim = desiredAnim;
+          vis.animHold = 0.14;
+        }
+      }
+
+      const yaw = vis.yaw;
 
       // Directional hit recoil & impact vibration
       const staggerNorm = Math.min(1, u.hitStagger / 0.16);
@@ -605,6 +683,19 @@ export class ThreeUnitSystem {
       const recoilForward = Math.cos(recoilDir) * staggerNorm;
       const recoilSide = Math.sin(recoilDir) * staggerNorm;
       const flashNorm = Math.min(1, u.hitFlash / 0.16);
+
+      // Render 3D faceted glacial ice crystal prison around frozen units
+      if (isFrozen && iceIdx < MAX_FROZEN_ICE) {
+        const iceFade = Math.min(1, u.freezeTimer / 0.35);
+        const iceScale = (u.isBoss ? 17 : u.isHero ? 12.2 : 9.2) * (0.72 + 0.28 * iceFade);
+        this.dummy.position.set(u.x, groundY + u.z, u.y);
+        this.dummy.rotation.set(0.06, (i * 1.37) % (Math.PI * 2), -0.05);
+        this.dummy.scale.set(iceScale, iceScale * (u.isBoss ? 1.2 : 1.02), iceScale);
+        this.dummy.updateMatrix();
+        this.frozenIcePool.setMatrixAt(iceIdx, this.dummy.matrix);
+        this.tmpCol.setHex(i % 2 === 0 ? 0x67e8f9 : 0xe0f2fe);
+        this.frozenIcePool.setColorAt(iceIdx++, this.tmpCol);
+      }
 
       // Drop-in .glb skeletal model override when declared in /assets/models/manifest.json
       const slotKey =
@@ -666,8 +757,8 @@ export class ThreeUnitSystem {
           let posX = u.x + hitJitter * Math.cos(u.hitAngle);
           let posZ = u.y + hitJitter * Math.sin(u.hitAngle);
           let jumpY = 0;
-          let tiltZ = recoilForward * 0.26;
-          let tiltX = -recoilSide * 0.18;
+          let tiltZ = recoilForward * 0.26 + vis.pitch;
+          let tiltX = -recoilSide * 0.18 + vis.bank;
           let spinYaw = 0;
           let popScale = u.isBoss && slotKey === 'hero_frost' ? 1.15 : 1.0;
 
@@ -720,18 +811,10 @@ export class ThreeUnitSystem {
             }
           }
 
-          const animState: GltfAnimState = isDying
-            ? 'death'
-            : u.skillAnimTimer > 0
-            ? 'skill'
-            : isAttacking
-            ? 'attack'
-            : isWalking
-            ? 'walk'
-            : 'idle';
-          inst.play(animState);
+          inst.play(chosenAnim);
+          inst.setMoveRate(isWalking ? Math.max(0.5, speedNorm * 1.1) : 1.0);
           const accentHex = u.isBoss ? 0xef4444 : new THREE.Color(u.color).getHex();
-          inst.setHitFlash(flashNorm, u.skillAnimTimer > 0 && !isDying, accentHex);
+          inst.setHitFlash(flashNorm, u.skillAnimTimer > 0 && !isDying, accentHex, freezeLevel);
           inst.update(dt);
           continue;
         }
@@ -777,9 +860,32 @@ export class ThreeUnitSystem {
           bw.swordPivot.rotation.z = 0.25;
         }
 
-        const fTier = flashNorm > 0.55 ? 2 : u.hitFlash > 0 ? 1 : u.skillAnimTimer > 0 && !isDying ? 3 : 0;
-        const fHex = fTier === 2 ? 0xfff1c2 : fTier === 1 ? 0xff3b3b : fTier === 3 ? 0xef4444 : 0x000000;
-        const fInt = fTier === 2 ? 1.1 : fTier === 1 ? 0.65 : fTier === 3 ? 0.48 : 0;
+        const fTier =
+          flashNorm > 0.55
+            ? 2
+            : u.hitFlash > 0
+            ? 1
+            : isFrozen
+            ? 4
+            : isChilled
+            ? 5
+            : u.skillAnimTimer > 0 && !isDying
+            ? 3
+            : 0;
+        const fHex =
+          fTier === 2
+            ? 0xfff1c2
+            : fTier === 1
+            ? 0xff3b3b
+            : fTier === 4
+            ? 0x7dd3fc
+            : fTier === 5
+            ? 0x38bdf8
+            : fTier === 3
+            ? 0xef4444
+            : 0x000000;
+        const fInt =
+          fTier === 2 ? 1.1 : fTier === 1 ? 0.65 : fTier === 4 ? 0.78 : fTier === 5 ? 0.3 : fTier === 3 ? 0.48 : 0;
         for (const fm of bw.flashMats) {
           fm.emissive.setHex(fHex);
           fm.emissiveIntensity = fInt;
@@ -986,7 +1092,7 @@ export class ThreeUnitSystem {
         colHex: number
       ) => {
         this.dummy.position.set(soldierPosX, baseY, soldierPosZ);
-        this.dummy.rotation.set(-recoilSide * 0.2, yaw, fallRot);
+        this.dummy.rotation.set(-recoilSide * 0.2 + vis.bank, yaw, fallRot + vis.pitch);
         this.dummy.scale.set(
           s * (staggerNorm > 0.1 ? 1.06 : 1),
           s * (staggerNorm > 0.1 ? 0.92 : 1),
@@ -1005,6 +1111,8 @@ export class ThreeUnitSystem {
         this.tmpCol.setHex(colHex);
         if (flashNorm > 0.55) this.tmpCol.lerp(this.flashHotCol, 0.88);
         else if (u.hitFlash > 0) this.tmpCol.lerp(this.flashCol, 0.72);
+        else if (isFrozen) this.tmpCol.lerp(this.frostCol, 0.72);
+        else if (isChilled) this.tmpCol.lerp(this.frostCol, 0.38);
         pool.setColorAt(idx, this.tmpCol);
       };
 
@@ -1118,6 +1226,7 @@ export class ThreeUnitSystem {
     commitPool(this.horseBodyPool, cavIdx);
     commitPool(this.horseHeadPool, cavIdx);
     commitPool(this.horseLegPool, hLegIdx);
+    commitPool(this.frozenIcePool, iceIdx);
 
     for (const [uid, hb] of this.heroBillboards) {
       if (!activeHeroIds.has(uid)) {
@@ -1140,6 +1249,7 @@ export class ThreeUnitSystem {
     for (const d of this.disposables) d.dispose();
     for (const inst of this.gltfInstances.values()) inst.dispose();
     this.gltfInstances.clear();
+    this.unitVisuals.clear();
     this.bossWarlords.clear();
     this.gltfRegistry.dispose();
     this.heroBillboards.clear();

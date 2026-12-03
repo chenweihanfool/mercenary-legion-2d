@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.13.1';
+export const APP_VERSION = 'v0.14.0';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.14.0',
+    date: '2026-12-03',
+    title: '戰場物理重量感重構、據點佔領防閃爍修正 ＆ Three.js GLSL 爆破冰凍特效升級',
+    highlights: [
+      '徹底修復英雄佔領據點卡住原地前後閃爍問題：為所有單位配置據點外圍駐守站位環（避開中心建築碰撞體）、加入駐點滯後鎖定（`isParkedAtPoint`）、索敵接戰滯後緩衝（`engageLatchTimer`）、短距離步伐夾限與平順轉向角速度限制，佔領據點期間穩固面向前線不再 180° 來回反轉。',
+      '戰場預設速度調整為 1x 並全面重構重量感與寫實節奏：下調基準步調（`BASE_BATTLE_PACE = 0.38`）讓 1x 即為沉穩寫實戰術節奏；導入單位品質（`mass`）、水平加減速度慣性（`moveVx`/`moveVy`）、騎兵轉彎側傾（Banking）與前傾動量、質量加權推擠／擊飛物理、以及 GLB 步頻與地面實際移速同步。',
+      '法術特效與 Shader／粒子全面升級（`ThreeSpellVfx.ts`）：自研 GLSL 3D 噪聲熔岩火球爆破球體＋半透明衝擊波穹頂＋地面熱浪擴散環；實裝「絕對零度」Voronoi 碎裂永凍冰面 Shader、三棱冰晶柱 Fresnel 折射材質、敵軍結凍冰封狀態（`freezeTimer`＋冰晶囚籠包覆與碎冰飛濺），並將粒子球全面替換為面向鏡頭的柔霧雲團／放射狀焦痕貼圖。',
+    ],
+  },
   {
     version: 'v0.13.1',
     date: '2026-12-03',

@@ -37,6 +37,9 @@ export interface BattleUnit {
   vx: number;
   vy: number;
   vz: number;
+  moveVx: number;
+  moveVy: number;
+  mass: number;
   facing: 1 | -1;
   facingAngle: number;
   hp: number;
@@ -60,11 +63,16 @@ export interface BattleUnit {
   // Tactical & war physics state
   waypointIdx: number;
   reachedTargetPoint: boolean;
+  isParkedAtPoint: boolean;
+  engageLatchTimer: number;
+  engagedTargetUid: string | null;
   shieldRaised: boolean;
   blockRecoil: number;
   chargeSpeed: number; // 0..1 for cavalry
   chargeCooldown: number;
   stunTimer: number;
+  freezeTimer: number;
+  frostSlowTimer: number;
   bossTelegraphTimer: number;
   bossSkillPending: boolean;
   feintTimer: number;
@@ -178,6 +186,26 @@ export interface MeteorVfx {
   exploded: boolean;
 }
 
+export interface ExplosionVfx {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  color: string;
+  coreColor: string;
+  kind: 'fire' | 'cannon' | 'abyss' | 'lotus';
+  life: number;
+  maxLife: number;
+}
+
+export interface FrostFieldVfx {
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+}
+
 export interface FloatingText {
   x: number;
   y: number;
@@ -259,7 +287,17 @@ export interface Particle {
   color: string;
   life: number;
   maxLife: number;
-  kind: 'dust' | 'spark' | 'blood' | 'heal' | 'ember' | 'ice' | 'smoke' | 'petal';
+  kind:
+    | 'dust'
+    | 'spark'
+    | 'blood'
+    | 'heal'
+    | 'ember'
+    | 'ice'
+    | 'smoke'
+    | 'petal'
+    | 'frost_mist'
+    | 'ice_shard';
 }
 
 export interface SkillCutIn {
