@@ -5,9 +5,18 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.13.0';
+export const APP_VERSION = 'v0.13.1';
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: 'v0.13.1',
+    date: '2026-12-03',
+    title: 'Meshy 有機雕塑敵軍全軍團 ＆ 深淵戰馬 Boss 實裝',
+    highlights: [
+      '全面接入 Meshy PBR 有機雕塑級敵軍角色模型（`enemy_melee.glb` 黑鐵重鎧步兵／`enemy_ranged.glb` 暗影兜帽弩手／`enemy_boss.glb` 深淵雙角巨鎧魔王），並完成骨骼規格化重對應與 Draco＋1024 WebP 輕量化打包。',
+      '於 Blender 4.5 逐一校準並掛載 7 把敵軍專屬鍛造冷兵器 `.glb`（黑鐵戰斧、帶刺戰爭盾、鋸齒戰戟、斬首大劍、闇影長槍、暗紫反曲弓、深淵符文巨刃）與專屬有角深淵戰馬（`mount_warhorse_abyss.glb`），一次覆蓋 `enemy_shield`、`enemy_spear`、`enemy_sword`、`enemy_cavalry`、`enemy_archer`、`enemy_boss` 全部 6 個戰場槽位。',
+    ],
+  },
   {
     version: 'v0.13.0',
     date: '2026-12-03',
