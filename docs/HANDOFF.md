@@ -2,6 +2,12 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-06 Claude（Pages 換成 2D 版）
+
+- 網站根目錄 https://chenweihanfool.github.io/mercenary-legion-2d/ 改放 2D 原型，舊 3D 版移到 `/legacy-3d/`；合進 `main` 就自動部署（`deploy-pages.yml` 改跑 `npm run build:pages`）。
+- Gemini 交新的分格圖只要放進 `public/assets/battle/<單位>/` 合進 `main`，部署時會自動列入清單、上線就看得到。
+- 原型若改用絕對路徑（`/` 開頭）會在根目錄壞掉，一律寫相對路徑。
+
 ## 2026-12-06 Claude（004 整合）
 
 **目前狀態**
