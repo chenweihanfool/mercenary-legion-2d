@@ -39,7 +39,7 @@ Claude 開需求單 → 看板加一列「待美術」
 
 ## 5. 待使用者決定
 
-- `.agents/rules/github-auto-release.md` 目前要求 Gemini 驗證後**直接推 `main` 並打 tag 發版**，和第 3 節「一律開 PR」衝突。要改成 PR 制，還是維持 Gemini 直推、只有 Claude 走 PR，請使用者決定後再改那份規則。
+- ~~`.agents/rules/github-auto-release.md` 目前要求 Gemini 驗證後直接推 `main` 並打 tag 發版，和第 3 節「一律開 PR」衝突。~~ **已定案（2026-12-06）**：使用者決定全面採 **PR 制**，已更新 `.agents/rules/github-auto-release.md`；Claude 與 Gemini 雙方皆一律走功能分支＋PR 進 `main`，由使用者驗收後合併。
 
 ## 6. 進度看板
 
