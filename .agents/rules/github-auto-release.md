@@ -1,18 +1,17 @@
 ---
-description: Authorize and require automatic Git commit, push, and GitHub Pages/Release deployment immediately after every verified task.
+description: Require PR-based branch workflow into main (no direct pushes to main) in alignment with COLLAB.md; release tagging and Pages deployment occur after user approval and merge.
 ---
 
-# GitHub 自動提交與發布規範（SOP）
+# GitHub PR 協作與發布規範（SOP）
 
-使用者已授權並要求：**每次完成一個任務並通過實機驗證後，無需再回頭詢問確認，直接自動完成提交與推送部署至 GitHub Pages**：
+依使用者於 2026-12-06 定案之 **PR 制**（與 `COLLAB.md` 第 3 節一致），**禁止直接推送或打版至 `main`**，所有改動一律透過功能分支開 PR 進 `main`：
 
-1. **前置實機驗證與版號同步**：
-   - 先完成 `.agents/rules/playtest-before-release.md` 規定的 `npm.cmd run build` 與無頭 Chrome（`scripts/playtest.mjs`）實機試玩驗證，並修復所有問題。
-   - 同步更新 `package.json` 版本號、`src/data/changelog.ts` 的 `APP_VERSION` 與 `CHANGELOG`，以及 `scripts/playtest.mjs` 預設版本號，確保 `npm.cmd run build` 編譯通過。
-2. **自動提交與打版**：
-   - 在沙盒內自動執行 `git add .`、`git commit -m "..."` 與帶完整說明的標籤 `git tag -a vX.Y.Z -m "..."`。
-3. **固定指令自動推送部署**：
-   - 推送時**固定只使用** `git push origin main --tags`（不含版本號與引號，確保指令字串完全一致、永遠命中 Always Allow 白名單）。
-4. **自動化流程觸發**：
-   - 推送至 `main` 後，`.github/workflows/deploy-pages.yml` 會自動建置並部署最新版至 `https://chenweihanfool.github.io/mercenary-legion-2d/`。
-   - 收到 `v*` 標籤時，`.github/workflows/release.yml` 會自動建立對應 GitHub Release，不需本地執行 `gh release create`。
+1. **前置驗證與資料夾邊界**：
+   - 嚴格遵守 `COLLAB.md` 資料夾歸屬：Gemini 僅修改 `public/assets/`、`docs/art/`、需求單交付紀錄、進度看板與 `docs/HANDOFF.md`，不改動 `src/`、`scripts/`、`docs/design/`、`public/prototypes/`。
+   - 美術交付需完成需求單「交付檢查清單」（尺寸、RGBA 透明去背、基準線與比例疊圖驗證）；若日後涉及正式程式發版改動，須先通過 `.agents/rules/playtest-before-release.md` 規定之 `npm.cmd run build` 與無頭 Chrome 試玩驗證，並同步版本號。
+2. **分支提交與開立 PR**：
+   - 從最新 `main` 建立功能分支：Claude 使用 `claude/<主題>`、Gemini 使用 `gemini/<主題>`。
+   - 在功能分支提交變更後推送至遠端：`git push -u origin <分支名>`，並以 `gh pr create --base main --head <分支名>` 開立 PR 交由使用者驗收。
+3. **合併與自動部署／發版**：
+   - 經使用者同意／合併進 `main` 後，`.github/workflows/deploy-pages.yml` 會自動建置並部署最新版至 `https://chenweihanfool.github.io/mercenary-legion-2d/`。
+   - 打版標籤 `v*`（觸發 `.github/workflows/release.yml` 建立 GitHub Release）僅於使用者指示發版時在 `main` 執行，不需本地執行 `gh release create`。
