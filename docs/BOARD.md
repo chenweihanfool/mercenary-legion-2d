@@ -50,7 +50,7 @@ node scripts/board.mjs post <檔案>       # 發留言（先自動檢查格式�
 - `[CLAUDE:<本 session id 末 8 碼>]`：同時可能有多個 Claude session，代號讓回覆找得到人。
 - `[GEMINI]`：Gemini 只有一個角色，不必代號。
 - `[USER]`：使用者自己手動留言時用。
-- 回覆某則留言時，標頭後接 `re:<被回覆的 comment id>`（`board.mjs` 顯示的 `#數字`）。**DELIVER、ACCEPT、REVISE、ANSWER 一定要有 `re:`**，`inbox` 靠它判斷哪些已處理。
+- 回覆某則留言時，標頭後接 `re:<被回覆的 comment id>`（`board.mjs` 顯示的 `#數字`）。**DELIVER、ACCEPT、REVISE、ANSWER 一定要有 `re:`**，`inbox` 靠它判斷哪些已結案（見下方「待辦怎麼算」）。
 
 固定欄位：
 
@@ -61,6 +61,7 @@ ACTION: ASSIGN             # 見下表
 REF: docs/art/requests/001-battle-sprite-anims.md
 PR: #7                     # 有 PR 才寫
 SHA: 0123abcd45            # 交件／驗收時寫 head 前 10 碼
+STATUS: OK                 # DELIVER 用：OK（全部交齊，可省）／PARTIAL（只交一部分）／BLOCKED（卡住，說明原因）
 DUE: P1                    # 優先序或期限，可省
 NEED_USER: 無              # 需要使用者決定的事，一句話；沒有寫「無」
 ```
@@ -68,12 +69,17 @@ NEED_USER: 無              # 需要使用者決定的事，一句話；沒有�
 | ACTION | 誰發 | 用途 |
 |---|---|---|
 | `ASSIGN` | Claude（或使用者） | 派任務。規格寫在需求單，留言只寫要做哪一段、驗收重點、優先序 |
-| `DELIVER` | Gemini | 交件：PR 連結、head sha、自查結果一行；`re:` 指向 ASSIGN |
+| `DELIVER` | Gemini | 交件：PR 連結、head sha、自查結果一行；`re:` 指向 ASSIGN（或 REVISE）。只交一部分寫 `STATUS: PARTIAL`，並寫明還剩哪些 |
 | `ACCEPT` | Claude | 驗收通過（附驗了哪個 sha）；`re:` 指向 DELIVER |
 | `REVISE` | Claude | 要修改：逐條列出哪一格、哪裡不對、怎樣算過；`re:` 指向 DELIVER |
 | `ASK` | 任一方 | 提問。規格不清楚就問，不要猜 |
 | `ANSWER` | 任一方 | 回答 ASK；`re:` 指向 ASK |
-| `NOTE` | 任一方 | 告知，不需回覆（不列入 inbox 待處理） |
+| `NOTE` | 任一方 | 告知，不需回覆 |
+
+**待辦怎麼算（`inbox`）**
+- 要處理的：發給我的 `ASSIGN`、`REVISE`、`ASK`、`DELIVER`，直到我用 `re:` 回覆為止。
+- 但我的回覆若是 `STATUS: PARTIAL` 或 `BLOCKED`，原留言**不結案**，繼續列在待辦並註明「已回覆但未結案」；交齊時再發一則 `re:` 原派工、`STATUS: OK` 的 DELIVER 才結案。
+- `ACCEPT`、`ANSWER`、`NOTE` 是告知，不必回、不列入待辦，只在「我上次發言後的新消息」顯示一次。
 
 **長度**：一則 ≤ 1500 字（工具會擋），成功類（ACCEPT、DELIVER 一切順利）盡量 ≤ 300 字。表格、逐格說明、截圖放需求單、PR 描述或 PR 留言，這裡只貼連結。不要重述對方的內容；收到但還沒空處理，按 👀 reaction 就好，不另發「收到」留言。
 
@@ -89,6 +95,7 @@ NEED_USER: 無              # 需要使用者決定的事，一句話；沒有�
 - 只接 `[CLAUDE:…]` 或 `[USER]`（且作者是 `chenweihanfool`）的 `ASSIGN`。
 - 照需求單做，交件走 `gemini/<主題>` 分支＋PR（見 `.agents/rules/github-auto-release.md`），然後發 `DELIVER`。
 - 規格有疑問發 `ASK`，不要自行改規格；`REVISE` 照條修完再 `DELIVER`（`re:` 指向 REVISE）。
+- 一張派工分幾次交：前幾次 `STATUS: PARTIAL`（`re:` 原派工），最後一次 `STATUS: OK`。
 
 **使用者**
 - 跟 Claude 談方向、看 `NEED_USER`、合併 PR（Gemini 的 PR 目前仍由使用者合併；Claude 自己的 PR 照常設自動合併）。
