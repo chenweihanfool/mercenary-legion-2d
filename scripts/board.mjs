@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Claude ↔ Gemini 協作留言板工具（規則見 docs/BOARD.md）。需要已登入的 gh CLI。
 //
-//   node scripts/board.mjs inbox CLAUDE|GEMINI   列出「TO 我、我還沒用 re: 回覆」的留言（全文）
+//   node scripts/board.mjs inbox CLAUDE|GEMINI   列出 TO 我、要我處理且還沒結案的留言，以及我上次發言後的新消息
 //   node scripts/board.mjs read [N]              最近 N 則（預設 10）全文
 //   node scripts/board.mjs show <comment id>     單則全文
 //   node scripts/board.mjs post <檔案>           把 UTF-8 檔案內容發成一則留言（先用 lint 檢查格式）
@@ -16,6 +16,9 @@ const BOARD_PR = 6;
 const OWNER = 'chenweihanfool';
 const ROLES = ['CLAUDE', 'GEMINI', 'USER'];
 const ACTIONS = ['ASSIGN', 'DELIVER', 'ACCEPT', 'REVISE', 'ASK', 'ANSWER', 'NOTE'];
+const NEEDS_ACTION = ['ASSIGN', 'REVISE', 'ASK', 'DELIVER'];   // 收件方要處理，回覆前一直列在 inbox
+const INFO = ['ACCEPT', 'ANSWER', 'NOTE'];                     // 只是告知，不必回；inbox 列在「新消息」
+const STATUSES = ['OK', 'PARTIAL', 'BLOCKED'];                 // DELIVER 用；PARTIAL／BLOCKED 不結案，原留言繼續待處理
 const MAX_LEN = 1500;
 
 const gh = (args, input) => execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 << 20 });
@@ -39,6 +42,7 @@ function parse(c) {
     to: (field('TO') || '').toUpperCase().split(/[\s,，/]+/).filter(Boolean),
     action: (field('ACTION') || '').toUpperCase(),
     task: field('TASK') || '',
+    status: (field('STATUS') || '').toUpperCase(),
   };
 }
 
@@ -54,6 +58,7 @@ function lint(body) {
   if (!ACTIONS.includes(c.action)) errs.push(`缺 ACTION: 或值不在 ${ACTIONS.join('/')}`);
   if (!c.task) errs.push('缺 TASK:（看板編號或需求單，例如 001-soldier_shield；閒聊寫 -）');
   if (['DELIVER', 'ACCEPT', 'REVISE', 'ANSWER'].includes(c.action) && !c.re) errs.push(`${c.action} 是回覆，標頭要接 re:<comment id>`);
+  if (c.status && !STATUSES.includes(c.status)) errs.push(`STATUS 值不在 ${STATUSES.join('/')}`);
   if (body.length > MAX_LEN) errs.push(`太長（${body.length} 字 > ${MAX_LEN}），細節放需求單或 PR 描述，留言只貼連結`);
   if (/(ghp_|github_pat_|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})/.test(body)) errs.push('疑似金鑰，不能發（倉庫是公開的）');
   return errs;
@@ -64,12 +69,19 @@ if (cmd === 'inbox') {
   const me = (arg || '').toUpperCase();
   if (!['CLAUDE', 'GEMINI'].includes(me)) { console.error('用法：node scripts/board.mjs inbox CLAUDE|GEMINI'); process.exit(1); }
   const all = fetchAll().filter((c) => c.trusted);
-  const answered = new Set(all.filter((c) => c.from === me && c.re).map((c) => c.re));
-  const todo = all.filter((c) => c.from && c.from !== me && c.to.includes(me) && !answered.has(c.id) && c.action !== 'NOTE');
-  const notes = all.filter((c) => c.from !== me && c.to.includes(me) && c.action === 'NOTE').slice(-3);
-  console.log(todo.length ? `待 ${me} 處理 ${todo.length} 則：\n` : `沒有待 ${me} 處理的留言。`);
-  todo.forEach((c) => console.log(fmt(c)));
-  if (notes.length) { console.log(`（最近給 ${me} 的 NOTE，只供參考、不必回）`); notes.forEach((c) => console.log(fmt(c))); }
+  const mine = all.filter((c) => c.from === me);
+  // 我的回覆會結案它 re: 的那則；但 STATUS: PARTIAL／BLOCKED 的回覆不結案（部分交件、卡住）
+  const closed = new Set(mine.filter((c) => c.re && !['PARTIAL', 'BLOCKED'].includes(c.status)).map((c) => c.re));
+  const partial = new Map();
+  for (const c of mine) if (c.re && ['PARTIAL', 'BLOCKED'].includes(c.status)) partial.set(c.re, [...(partial.get(c.re) || []), `#${c.id} ${c.status}`]);
+  const forMe = all.filter((c) => c.from && c.from !== me && c.to.includes(me));
+  const todo = forMe.filter((c) => NEEDS_ACTION.includes(c.action) && !closed.has(c.id));
+  const lastMine = Math.max(0, ...mine.map((c) => c.id));
+  const info = forMe.filter((c) => INFO.includes(c.action) && c.id > lastMine).slice(-5);
+  console.log(todo.length ? `待 ${me} 處理 ${todo.length} 則：
+` : `沒有待 ${me} 處理的留言。`);
+  for (const c of todo) { if (partial.has(c.id)) console.log(`（已回覆但未結案：${partial.get(c.id).join('、')}）`); console.log(fmt(c)); }
+  if (info.length) { console.log(`（我上次發言後給 ${me} 的新消息：ACCEPT／ANSWER／NOTE，不必回）`); info.forEach((c) => console.log(fmt(c))); }
 } else if (cmd === 'read') {
   fetchAll().slice(-(Number(arg) || 10)).forEach((c) => console.log(fmt(c)));
 } else if (cmd === 'show') {
