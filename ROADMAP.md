@@ -1,5 +1,8 @@
 # 女神傭兵團・長期開發路線圖 (ROADMAP)
 
+> **2026-12-06 方向調整（使用者決定「2D 戰場，照建議做」）**：戰場改走 2D／2.5D 精靈＋分格動畫，戰鬥模擬與渲染分離，3D 只留給之後的城池內政畫面；先做「戰鬥＋養成＋城池＋分封」的垂直切片，再擴到大地圖與 500v500。下表中 v0.7 之後的 3D 戰場路線暫停。
+> 詳見 [docs/design/2026-12-direction.md](docs/design/2026-12-direction.md)、分工與進度看 [COLLAB.md](COLLAB.md)、交接看 [docs/HANDOFF.md](docs/HANDOFF.md)。
+
 本專案採用 **HTML (React + TypeScript) ＋ PixiJS v8 (WebGPU 優先／WebGL2 自動降級)** 混合架構：
 - **React + CSS**：負責精緻 RPG／SLG 介面（2.5D 動態立繪、角色詳情雷達、官爵分封、戰略大地圖、領地內政）。
 - **PixiJS v8 WebGPU ＋ SpatialGrid $O(N)$ 模擬引擎**：負責 GPU 批次渲染與大規模千人軍團即時會戰（目標 **500 vs 500、我方 20+ 英雄同場＋獨立個性 AI**）。
