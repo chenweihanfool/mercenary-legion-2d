@@ -1,0 +1,98 @@
+# 美術需求單 001：戰場小人分格動畫（走路／攻擊／受擊）
+
+| 欄位 | 內容 |
+|---|---|
+| 編號 | 001 |
+| 開單 | Claude（2026-12-06） |
+| 負責 | Gemini |
+| 狀態 | 待美術 |
+| 用途 | 2D 戰場的小兵與英雄動作（原型：`public/prototypes/opus-legion/`） |
+| 交付路徑 | `public/assets/battle/<單位代號>/<動作>.png` |
+
+## 為什麼要做
+
+現有 `public/assets/sheets/sheet_chibi_*.png` 的 8 格幾乎是同一張圖（只有呼吸級差異），不是走路或攻擊動作。原型目前用程式把一張圖切成上下身硬做擺腿、前撲、後仰，使用者實玩回饋「行軍、攻擊、被攻擊都怪怪的，打擊感差」。要解決只能有真正的分格動作。
+
+## 統一規格（所有單位一律照這個，程式才能共用一套讀取）
+
+| 項目 | 規格 |
+|---|---|
+| 格子大小 | **256 × 256 px**，每個動作一張橫條圖，格子由左到右緊密排列，不留間隔 |
+| 背景 | 透明 PNG（32-bit RGBA），**不要畫地面、陰影、特效光圈**（遊戲自己畫影子與特效） |
+| 朝向 | 一律**面向右**（遊戲會自己水平翻轉） |
+| 腳底基準線 | 雙腳著地時腳底在 **y = 240**（距底邊 16 px），每一格都一樣；跳起、前撲的格子身體可以離開基準線，但**不要整隻往上下移位來做起伏**（起伏遊戲自己做） |
+| 水平置中 | 站立時身體重心在 **x = 128**；攻擊前撲可以往右偏，但同一單位各動作的待機站位必須重疊 |
+| 角色高度 | 小兵約 **170 px**、英雄約 **200 px**、魔將約 **236 px**（同一單位每一格大小一致，不可忽大忽小） |
+| 視角／光源 | 與現有 chibi 圖相同：3/4 側面、略俯視；光從左上；深色描邊 |
+| 畫風 | 延續 `public/assets/sprites/chibi_*.png` 的 Q 版厚塗，同一單位的服裝、配色、武器每格一致 |
+
+## 動作清單（每單位）
+
+| 動作 | 檔名 | 格數 | 循環 | 說明 |
+|---|---|---|---|---|
+| 待機 | `idle.png` | 4 | 是 | 呼吸、武器輕晃，幅度小 |
+| 走路 | `walk.png` | 6 | 是 | 一個完整步伐循環：右腳著地→交錯→左腳著地→交錯→回到起點；手臂與腳反向擺 |
+| 攻擊 | `attack.png` | 6 | 否 | 第 1–2 格蓄力（往後收）、**第 3–4 格出手（第 4 格＝命中瞬間，畫刀光／拖影）**、第 5–6 格收招回到待機姿勢 |
+| 受擊 | `hit.png` | 3 | 否 | 第 1 格被打中往後仰（表情吃痛）、第 2 格最大後仰、第 3 格回正 |
+| 倒地 | `death.png` | 5 | 否 | （P2，可晚交）向後倒下，最後一格躺平 |
+
+遠程單位（弓手、法師、冥弓、咒術師）的攻擊改成：1–2 拉弓／舉杖蓄力、**第 3 格放箭／放法術（命中瞬間格）**、4–6 收回。
+
+## 單位與優先順序
+
+| 優先 | 單位代號（資料夾名） | 說明 | 參考現有圖 |
+|---|---|---|---|
+| P1 | `soldier_shield` | 我方盾衛 | `sprites/chibi_soldier_shield.png` |
+| P1 | `soldier_spear` | 我方槍兵 | `sprites/chibi_soldier_spear.png` |
+| P1 | `soldier_archer` | 我方弓手 | `sprites/chibi_soldier_archer.png` |
+| P1 | `enemy_melee` | 敵方影卒 | `sprites/chibi_enemy_melee.png` |
+| P1 | `enemy_ranged` | 敵方冥弓 | `sprites/chibi_enemy_ranged.png` |
+| P2 | `hero_valkyrie` | 蕾娜（槍盾） | `heroes/hero_valkyrie.jpg`、`sprites/chibi_valkyrie.png` |
+| P2 | `hero_mage` | 瑟琳娜（火法） | `sprites/chibi_mage.png` |
+| P2 | `hero_archer` | 艾莉亞（弓） | `sprites/chibi_archer.png` |
+| P2 | `hero_priest` | 賽拉菲娜（祭司） | `sprites/chibi_priest.png` |
+| P2 | `hero_frost` | 艾絲蒂爾（冰劍） | `sprites/chibi_frost.png` |
+| P3 | `enemy_brute` | 裂斧鬼：比影卒高大一圈、雙手巨斧、暗紅鎧甲（**新角色**，目前原型用影卒換色頂替） | — |
+| P3 | `enemy_warlock` | 咒術師：兜帽長袍、紫色法球（**新角色**，目前用冥弓換色頂替） | — |
+| P3 | `enemy_boss` | 深淵魔將 | `sprites/chibi_enemy_boss.png` |
+
+一次交一個單位的全部動作也可以，**先交 P1 的任一單位讓 Claude 試整合**，確認規格沒問題再量產。
+
+## 生成提示詞（每個動作一次生成整條；換單位只換「角色描述」）
+
+共用前綴：
+
+```
+2D game sprite sheet, chibi fantasy soldier, thick-paint anime style matching the reference image,
+3/4 side view facing right, light from top-left, dark outline, transparent background, no ground, no shadow,
+{N} frames in a single horizontal row, each frame 256x256, identical character size and position baseline,
+feet on the same baseline in every frame, consistent costume and colors.
+```
+
+各動作接在前綴後：
+
+- idle：`idle breathing loop, 4 frames, subtle chest rise and weapon sway.`
+- walk：`walk cycle, 6 frames, contact-passing-contact for both legs, arms swing opposite to legs.`
+- attack（近戰）：`melee attack, 6 frames: 2 frames wind-up pulling weapon back, frame 3 lunge, frame 4 impact with motion smear arc, 2 frames recovery back to idle pose.`
+- attack（遠程）：`ranged attack, 6 frames: 2 frames draw, frame 3 release with flash, 3 frames recover.`
+- hit：`hurt reaction, 3 frames: recoil backward with pained face, max recoil, recover.`
+- death：`death, 5 frames: stagger, fall backward, lie on the ground.`
+
+角色描述範例（附上參考圖一起丟）：
+- soldier_spear：`human spearman in blue tabard and steel helmet with yellow plume, long spear`
+- enemy_melee：`dark horned goblin warrior in black-red spiked armor, axe and round shield`
+
+## 交付檢查（Gemini 交件前自查，Claude 整合時會再驗）
+
+- [ ] 尺寸正好是 `格數 × 256` 寬、256 高
+- [ ] 背景透明，沒有白邊、地面、影子
+- [ ] 每格腳底都在 y≈240，待機站位重疊，不會一格一格跳動
+- [ ] 同單位各動作角色大小一致
+- [ ] 攻擊第 4 格（遠程第 3 格）是命中瞬間
+- [ ] 放在 `public/assets/battle/<單位代號>/`，檔名照上表
+
+## 交付紀錄（Gemini 回填）
+
+| 日期 | 單位 | 動作 | 檔案 | 備註 |
+|---|---|---|---|---|
+| | | | | |

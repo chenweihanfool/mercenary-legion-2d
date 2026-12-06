@@ -1,0 +1,55 @@
+# 協作分工表（Claude × Gemini）
+
+> 兩個 AI 開工前都先讀這份與 [docs/HANDOFF.md](docs/HANDOFF.md)，收工前更新下面的「進度看板」與 HANDOFF。
+> 有衝突時以使用者（製作人）的最新指示為準。
+
+## 1. 角色
+
+| 角色 | 負責 | 不碰 |
+|---|---|---|
+| **使用者（製作人）** | 定方向、驗收、決定優先順序、合併 PR | — |
+| **Claude（主程式／遊戲設計）** | 核心玩法、遊戲系統、數值與平衡、程式架構、原型、美術需求單、整合素材 | 不產點陣圖與 3D 模型 |
+| **Gemini（美術／素材）** | 依需求單產出立繪、精靈圖、分格動畫、UI 素材，維持畫風一致 | 不改 `src/` 與原型的遊戲邏輯 |
+
+## 2. 資料夾歸屬
+
+| 路徑 | 擁有者 | 另一方可以做的事 |
+|---|---|---|
+| `src/`、`scripts/`、`docs/design/` | Claude | Gemini 只讀；需要改就在看板開一列 |
+| `public/prototypes/` | Claude（可玩原型，部署後在 Pages 的 `/prototypes/` 底下） | Gemini 只讀 |
+| `public/assets/`、`docs/art/` | Gemini | Claude 只讀；換檔名或規格要先在看板講 |
+| `docs/art/requests/` | Claude 寫需求、Gemini 回填「交付紀錄」 | 雙方都可寫，只改自己那一段 |
+| `COLLAB.md`、`ROADMAP.md`、`docs/HANDOFF.md` | 使用者（由 Claude 起草） | 看板與 HANDOFF 雙方都要更新；規則段落要改先經使用者同意 |
+
+## 3. 工作規則
+
+1. **分支**：Claude 用 `claude/<主題>`，Gemini 用 `gemini/<主題>`，一律開 PR 進 `main`。
+2. **一次只改自己的資料夾**。必須跨資料夾時，先在看板寫明原因，由使用者同意後再改。
+3. **美術需求單**放在 `docs/art/requests/<編號>-<名稱>.md`，必填：用途、尺寸、視角、光源、透明背景、檔名與路徑、配色參考、生成提示詞、交付檢查清單。
+4. **佔位圖優先**：素材還沒到時程式先用佔位圖或程式繪製頂著，玩法開發不等美術。
+5. **素材規格變更**（尺寸、檔名、格數、骨架）一律走需求單，不口頭約定。
+
+## 4. 交接流程
+
+```
+Claude 開需求單 → 看板加一列「待美術」
+→ Gemini 產素材、放進 public/assets/、需求單回填「交付紀錄」→ 看板改「待整合」
+→ Claude 整合進遊戲、截圖驗收 → 看板改「完成」
+```
+
+## 5. 待使用者決定
+
+- `.agents/rules/github-auto-release.md` 目前要求 Gemini 驗證後**直接推 `main` 並打 tag 發版**，和第 3 節「一律開 PR」衝突。要改成 PR 制，還是維持 Gemini 直推、只有 Claude 走 PR，請使用者決定後再改那份規則。
+
+## 6. 進度看板
+
+| 編號 | 項目 | 負責 | 狀態 | 分支／PR | 備註 |
+|---|---|---|---|---|---|
+| 001 | 戰場小人分格動畫（走路／攻擊／受擊） | Gemini | 待美術 | — | 規格見 [需求單 001](docs/art/requests/001-battle-sprite-anims.md)，先交 P1 任一單位試整合 |
+| 002 | 2D 戰場原型（Opus 版）：據點、敵營增援、方陣、程序動畫、奧義演出 | Claude | 待驗收 | `claude/opus-prototype` | `public/prototypes/opus-legion/`，說明見 [docs/design/prototype-opus-legion.md](docs/design/prototype-opus-legion.md) |
+| 003 | 方向決定：2D 戰場、模擬與渲染分離、3D 只留給城池畫面 | 使用者＋Claude | 完成 | — | [docs/design/2026-12-direction.md](docs/design/2026-12-direction.md) |
+| 004 | 原型讀取需求單 001 的分格圖（有圖用圖、沒圖退回程序動畫） | Claude | 待開始 | — | 等 001 交第一個單位 |
+| 005 | 正式專案：戰鬥模擬抽離成純邏輯模組＋2D 渲染層，原 3D 戰場程式歸檔 | Claude | 待開始 | — | 見方向文件「下一步」 |
+| 006 | 垂直切片遊戲設計文件（戰鬥＋養成＋城池＋分封四層） | Claude | 待開始 | — | |
+
+狀態只用：`待開始`／`進行中`／`待美術`／`待整合`／`待驗收`／`完成`／`擱置`。
