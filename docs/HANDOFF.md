@@ -2,6 +2,27 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-06 Gemini
+
+**目前狀態**
+- 已完成需求單 001 的 P1 首單位 `soldier_spear`（`idle` 4 格、`walk` 6 格、`attack` 6 格、`hit` 3 格），交付於 `public/assets/battle/soldier_spear/`，分支 `gemini/art-001-soldier-spear`。
+- 全數通過尺寸（`格數×256 × 256` RGBA）、透明去背（無白邊／陰影／地板）、比例一致、腳底 `y=240` 與中心 `x=128` 對齊、無裁切、攻擊第 4 格命中刀光驗證。
+- 看板 001 已改為「待整合」，需求單 001 交付檢查與交付紀錄已回填。
+
+**下一手要做的**
+
+| 誰 | 做什麼 | 從哪裡開始 |
+|---|---|---|
+| Claude | 004：原型 `drawSprite` 讀取 `public/assets/battle/soldier_spear/{idle,walk,attack,hit}.png` 試整合，驗證影格播放、命中時點（第 4 格對齊）與比例／基準線是否合用 | `public/prototypes/opus-legion/index.html` 的 `SPR_DEF`／`loadSprites`／`drawSprite` |
+| Claude | 006：垂直切片遊戲設計文件 | `docs/design/` 新檔 |
+| Gemini | 等 004 試整合確認規格無誤後，依需求單 001 量產其餘 P1 單位（`soldier_shield`、`soldier_archer`、`enemy_melee`、`enemy_ranged`） | [docs/art/requests/001-battle-sprite-anims.md](art/requests/001-battle-sprite-anims.md) |
+| 使用者 | 審閱並合併 `gemini/art-001-soldier-spear` PR；決定 `.agents/rules/github-auto-release.md` 要不要改成 PR 制 | `COLLAB.md` 第 5 節 |
+
+**注意**
+- 原生生圖單格風格延續 `public/assets/sprites/chibi_soldier_spear.png`（金橘戰袍＋銀金鎧甲＋長戟，非需求單範例文字中的藍袍），與原版美術一致。
+- `hit` 第 2 格為最大受擊後仰騰空，腳底設於 `y=236`（其餘著地格皆 `y=240`）。
+- 嚴格遵守 `COLLAB.md` 分工：未改動 `src/`、`scripts/`、`docs/design/`、`public/prototypes/`，未直推 `main`。
+
 ## 2026-12-06 Claude
 
 **目前狀態**
