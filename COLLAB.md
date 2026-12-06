@@ -49,7 +49,7 @@
 
 | 編號 | 項目 | 負責 | 狀態 | 分支／PR | 備註 |
 |---|---|---|---|---|---|
-| 001 | 戰場小人分格動畫（走路／攻擊／受擊） | Gemini | 待美術 | `gemini/art-001-soldier-spear`（PR #2） | `soldier_spear` 已整合、規格確認可量產其餘 P1；建議重畫 `soldier_spear/idle.png` 第 1 格（見 HANDOFF） |
+| 001 | 戰場小人分格動畫（走路／攻擊／受擊） | Gemini | 待驗收 | `gemini/art-001-spear-idle-fix` | 已先交 `soldier_spear/idle.png` 第 1 格蹲姿修正（四格高差 4 px）；其餘 4 個 P1 單位待生圖配額重置後量產 |
 | 002 | 2D 戰場原型（Opus 版）：據點、敵營增援、方陣、程序動畫、奧義演出 | Claude | 待驗收 | `claude/opus-prototype` | `public/prototypes/opus-legion/`，說明見 [docs/design/prototype-opus-legion.md](docs/design/prototype-opus-legion.md) |
 | 003 | 方向決定：2D 戰場、模擬與渲染分離、3D 只留給城池畫面 | 使用者＋Claude | 完成 | — | [docs/design/2026-12-direction.md](docs/design/2026-12-direction.md) |
 | 004 | 原型讀取需求單 001 的分格圖（有圖用圖、沒圖退回程序動畫） | Claude | 待驗收 | `claude/004-battle-anims` | 槍兵已換上分格圖；說明見原型說明「分格動畫」 |
