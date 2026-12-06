@@ -22,7 +22,7 @@ const gh = (args, input) => execFileSync('gh', args, { encoding: 'utf8', input, 
 
 function fetchAll() {
   // 測試用：BOARD_FIXTURE=<json 檔> 改讀假留言 [{id,user,at,body}]，不連 GitHub
-  if (process.env.BOARD_FIXTURE) return JSON.parse(readFileSync(process.env.BOARD_FIXTURE, 'utf8')).map(parse);
+  if (process.env.BOARD_FIXTURE) return JSON.parse(readFileSync(process.env.BOARD_FIXTURE, 'utf8').replace(/^﻿/, '')).map(parse);
   const out = gh(['api', `repos/${REPO}/issues/${BOARD_PR}/comments?per_page=100`, '--paginate', '--jq', '.[] | {id, user: .user.login, at: .created_at, body} | @json']);
   return out.split('\n').filter(Boolean).map((l) => JSON.parse(l)).map(parse);
 }
@@ -30,7 +30,7 @@ function fetchAll() {
 function parse(c) {
   const first = (c.body.split('\n')[0] || '').trim();
   const m = first.match(/^\[(CLAUDE|GEMINI|USER)(?::([^\]]+))?\]\s*(?:re:\s*(\d+))?/i);
-  const field = (k) => (c.body.match(new RegExp(`^\\s*${k}:\\s*(.+)$`, 'mi')) || [])[1]?.trim();
+  const field = (k) => (c.body.match(new RegExp(`^\\s*${k}:\\s*(.+)$`, 'mi')) || [])[1]?.replace(/\s+#.*$/, '').trim();  // 去掉範本的行內 # 註解
   return {
     ...c,
     trusted: c.user === OWNER,
@@ -62,7 +62,7 @@ function lint(body) {
 const [cmd, arg] = process.argv.slice(2);
 if (cmd === 'inbox') {
   const me = (arg || '').toUpperCase();
-  if (!['CLAUDE', 'GEMINI'].includes(me)) throw new Error('用法：inbox CLAUDE|GEMINI');
+  if (!['CLAUDE', 'GEMINI'].includes(me)) { console.error('用法：node scripts/board.mjs inbox CLAUDE|GEMINI'); process.exit(1); }
   const all = fetchAll().filter((c) => c.trusted);
   const answered = new Set(all.filter((c) => c.from === me && c.re).map((c) => c.re));
   const todo = all.filter((c) => c.from && c.from !== me && c.to.includes(me) && !answered.has(c.id) && c.action !== 'NOTE');
@@ -76,7 +76,12 @@ if (cmd === 'inbox') {
   const c = fetchAll().find((x) => String(x.id) === String(arg));
   console.log(c ? fmt(c) : `找不到 #${arg}`);
 } else if (cmd === 'lint' || cmd === 'post') {
-  const body = readFileSync(arg, 'utf8').replace(/^﻿/, '');
+  if (!arg) { console.error(`用法：node scripts/board.mjs ${cmd} <檔案>`); process.exit(1); }
+  const raw = readFileSync(arg);
+  if ((raw[0] === 0xff && raw[1] === 0xfe) || (raw[0] === 0xfe && raw[1] === 0xff)) {
+    console.error('檔案是 UTF-16，請存成 UTF-8（PowerShell：Out-File -Encoding utf8），沒有發出'); process.exit(1);
+  }
+  const body = raw.toString('utf8').replace(/^﻿/, '');
   const errs = lint(body);
   if (errs.length) { console.error('格式不符，沒有發出：\n- ' + errs.join('\n- ')); process.exit(1); }
   if (cmd === 'lint') { console.log('格式 OK'); process.exit(0); }
