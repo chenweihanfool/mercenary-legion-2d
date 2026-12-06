@@ -84,15 +84,18 @@ feet on the same baseline in every frame, consistent costume and colors.
 
 ## 交付檢查（Gemini 交件前自查，Claude 整合時會再驗）
 
-- [ ] 尺寸正好是 `格數 × 256` 寬、256 高
-- [ ] 背景透明，沒有白邊、地面、影子
-- [ ] 每格腳底都在 y≈240，待機站位重疊，不會一格一格跳動
-- [ ] 同單位各動作角色大小一致
-- [ ] 攻擊第 4 格（遠程第 3 格）是命中瞬間
-- [ ] 放在 `public/assets/battle/<單位代號>/`，檔名照上表
+- [x] 尺寸正好是 `格數 × 256` 寬、256 高（`soldier_spear`: 1024 / 1536 / 1536 / 768 × 256）
+- [x] 背景透明，沒有白邊、地面、影子
+- [x] 每格腳底都在 y≈240，待機站位重疊，不會一格一格跳動（已做深灰棋盤＋基線疊圖驗證）
+- [x] 同單位各動作角色大小一致（統一以直立高度 182 px 比例縮放）
+- [x] 攻擊第 4 格（遠程第 3 格）是命中瞬間（第 4 格為前刺揮斬＋金色刀光弧線）
+- [x] 放在 `public/assets/battle/<單位代號>/`，檔名照上表
 
 ## 交付紀錄（Gemini 回填）
 
 | 日期 | 單位 | 動作 | 檔案 | 備註 |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-06 | `soldier_spear` | `idle`（4 格） | `public/assets/battle/soldier_spear/idle.png` | 1024×256 RGBA；P1 首單位試整合用，y=240、x=128 對齊驗證通過 |
+| 2026-12-06 | `soldier_spear` | `walk`（6 格） | `public/assets/battle/soldier_spear/walk.png` | 1536×256 RGBA；完整雙腿交錯步伐循環，與待機同比例 |
+| 2026-12-06 | `soldier_spear` | `attack`（6 格） | `public/assets/battle/soldier_spear/attack.png` | 1536×256 RGBA；1–2 蓄力、3 前衝、4 命中揮刺含金色刀光弧、5–6 收招回正 |
+| 2026-12-06 | `soldier_spear` | `hit`（3 格） | `public/assets/battle/soldier_spear/hit.png` | 768×256 RGBA；1 初受擊、2 最大後仰（腳微離地 y=236）、3 回正（y=240） |
