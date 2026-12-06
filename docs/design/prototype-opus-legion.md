@@ -1,7 +1,7 @@
 # 原型說明：2D 戰場（Opus 版）
 
 位置：`public/prototypes/opus-legion/index.html`（單檔，無建置步驟）。
-本機試玩：在 repo 根目錄跑 `npx serve public` 或 `python -m http.server --directory public`，開 `/prototypes/opus-legion/`。合併進 `main` 後 Pages 會一起部署到 `/prototypes/opus-legion/`。
+本機試玩：在 repo 根目錄跑 `npx serve public` 或 `python -m http.server --directory public`，開 `/prototypes/opus-legion/`。合併進 `main` 後自動部署：**網站根目錄 https://chenweihanfool.github.io/mercenary-legion-2d/ 就是這個原型**（`/prototypes/opus-legion/` 也還能開），舊 3D 版移到 `/legacy-3d/`。做法見 `scripts/build-pages.mjs`（`npm run build:pages`，部署 workflow 用的就是它）：原型複製成根目錄 `index.html` 並加 `<base href="prototypes/opus-legion/">`，所以原型裡的路徑一律寫相對路徑。
 
 ## 素材來源
 
@@ -21,6 +21,7 @@
 - 大小：載入時量 idle 圖的角色高度與腳底，縮放成跟舊圖同樣身高、腳底貼地；所以各單位實際畫的高度差幾 px 不影響，但同一單位各動作要一致。
 - 資料夾對照在 `ANIM_DIRS`；裂斧鬼、咒術師先找 `enemy_brute`／`enemy_warlock`，沒有就借影卒、冥弓的分格圖套換色。
 - Console 輸入 `G.anim=false` 可切回舊程序動畫比較。
+- 部署版會有建置時產生的 `assets/battle/index.json`（有哪些單位、哪些動作），原型只讀清單上的圖，不會對沒交圖的單位一直 404；本機開發沒有清單就逐一試讀。
 - 目前到位：`soldier_spear`（2026-12-06）。
 
 ## 玩法

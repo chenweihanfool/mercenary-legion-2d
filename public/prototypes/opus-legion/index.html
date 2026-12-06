@@ -736,11 +736,14 @@ function measureIdle(cn,n){                                       // 量 idle �
  const d=cn.getContext('2d').getImageData(0,0,cn.width,cn.height).data,W=cn.width,H=cn.height,cw=W/n;let top=H,foot=0;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4+3]>32){if(y<top)top=y;if(y>foot)foot=y}
  return {charH:Math.max(1,foot-top+1),foot:foot+1}}
-function loadAnims(k,S){const dirs=ANIM_DIRS[k];if(!dirs)return;
+// 部署版由 scripts/build-pages.mjs 產生 assets/battle/index.json（{單位:[動作…]}），只讀清單上有的圖，免得沒交圖的單位一直 404；本機開發沒有清單就逐一試讀
+const ANIM_INDEX=fetch('../../assets/battle/index.json').then(r=>r.ok?r.json():null).catch(()=>null);
+function loadAnims(k,S){if(!ANIM_DIRS[k])return;ANIM_INDEX.then(ix=>loadAnimDirs(k,S,ix))}
+function loadAnimDirs(k,S,ix){const dirs=ix?ANIM_DIRS[k].filter(d=>ix[d]&&ix[d].includes('idle')):ANIM_DIRS[k],has=(d,a)=>!ix||ix[d].includes(a);
  const tryDir=i=>{if(i>=dirs.length)return;const base=`../../assets/battle/${dirs[i]}/`,im=new Image();
   im.onload=()=>{if(im.height!==ANIM_CELL||im.width%ANIM_CELL){console.warn('分格圖尺寸不符',base+'idle.png',im.width,im.height);return}
    const A=S.anim={dir:dirs[i]};const sh=prepSheet(im,S.filter);A.idle={...sh,n:im.width/ANIM_CELL};Object.assign(A,measureIdle(sh.img,A.idle.n));
-   for(const a of ['walk','attack','hit']){const m=new Image();m.onload=()=>{if(m.height===ANIM_CELL&&m.width===ANIM_N[a]*ANIM_CELL)A[a]={...prepSheet(m,S.filter),n:ANIM_N[a]};else console.warn('分格圖尺寸不符',base+a+'.png',m.width,m.height)};m.src=base+a+'.png'}};
+   for(const a of ['walk','attack','hit'].filter(a=>has(dirs[i],a))){const m=new Image();m.onload=()=>{if(m.height===ANIM_CELL&&m.width===ANIM_N[a]*ANIM_CELL)A[a]={...prepSheet(m,S.filter),n:ANIM_N[a]};else console.warn('分格圖尺寸不符',base+a+'.png',m.width,m.height)};m.src=base+a+'.png'}};
   im.onerror=()=>tryDir(i+1);im.src=base+'idle.png'};
  tryDir(0)}
 function animFrame(u,A){                                          // 回傳 [動作圖, 第幾格]；這個狀態沒有圖就回傳 null

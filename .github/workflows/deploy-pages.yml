@@ -32,7 +32,8 @@ jobs:
         run: npm ci
 
       - name: Build
-        run: npm run build
+        # 根目錄放 2D 原型，舊 3D 版在 /legacy-3d/（見 scripts/build-pages.mjs）
+        run: npm run build:pages
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
