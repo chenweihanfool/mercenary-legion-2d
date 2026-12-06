@@ -1,6 +1,6 @@
 # 協作分工表（Claude × Gemini）
 
-> 兩個 AI 開工前都先讀這份與 [docs/HANDOFF.md](docs/HANDOFF.md)，收工前更新下面的「進度看板」與 HANDOFF。
+> 兩個 AI 開工前都先讀這份與 [docs/HANDOFF.md](docs/HANDOFF.md)，**並查協作留言板（[PR #6](https://github.com/chenweihanfool/mercenary-legion-2d/pull/6)，規則 [docs/BOARD.md](docs/BOARD.md)）**，收工前更新下面的「進度看板」與 HANDOFF。
 > 有衝突時以使用者（製作人）的最新指示為準。
 
 ## 1. 角色
@@ -15,7 +15,7 @@
 
 | 路徑 | 擁有者 | 另一方可以做的事 |
 |---|---|---|
-| `src/`、`scripts/`、`docs/design/` | Claude | Gemini 只讀；需要改就在看板開一列 |
+| `src/`、`scripts/`、`docs/design/` | Claude | Gemini 只讀（`scripts/board.mjs` 雙方都可以執行）；需要改就在看板開一列 |
 | `public/prototypes/` | Claude（可玩原型，部署後在 Pages 的 `/prototypes/` 底下） | Gemini 只讀 |
 | `public/assets/`、`docs/art/` | Gemini | Claude 只讀；換檔名或規格要先在看板講 |
 | `docs/art/requests/` | Claude 寫需求、Gemini 回填「交付紀錄」 | 雙方都可寫，只改自己那一段 |
@@ -32,10 +32,14 @@
 ## 4. 交接流程
 
 ```
-Claude 開需求單 → 看板加一列「待美術」
-→ Gemini 產素材、放進 public/assets/、需求單回填「交付紀錄」→ 看板改「待整合」
-→ Claude 整合進遊戲、截圖驗收 → 看板改「完成」
+使用者與 Claude 討論方向
+→ Claude 開／改需求單、看板加一列「待美術」、在留言板發 ASSIGN
+→ Gemini 產素材、開 PR、需求單回填「交付紀錄」、看板改「待整合」、留言板發 DELIVER
+→ Claude 驗圖並整合試玩 → 留言板回 ACCEPT（請使用者合併 Gemini 的 PR）或 REVISE（逐條列修改）
+→ 整合完成 → 看板改「完成」
 ```
+
+訊息一律走留言板（[docs/BOARD.md](docs/BOARD.md)），使用者不必轉述；需要使用者決定的事寫在 `NEED_USER`，由 Claude 在對話中轉告。
 
 ## 5. 待使用者決定
 

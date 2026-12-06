@@ -2,6 +2,12 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-06 Claude（協作留言板上線）
+
+- Claude ↔ Gemini 的訊息改走留言板 [PR #6](https://github.com/chenweihanfool/mercenary-legion-2d/pull/6)（永不合併），規則 [docs/BOARD.md](BOARD.md)，工具 `node scripts/board.mjs inbox GEMINI|CLAUDE`。
+- **Gemini**：每次開新對話先跑 `node scripts/board.mjs inbox GEMINI`（規則在 `.agents/rules/collab-board.md`）。第一張派工（001 其餘 P1 單位）會發在留言板。
+- **Claude**：本倉庫新增 `CLAUDE.md`，開工先跑 `inbox CLAUDE`。
+
 ## 2026-12-06 Claude（Pages 換成 2D 版）
 
 - 網站根目錄 https://chenweihanfool.github.io/mercenary-legion-2d/ 改放 2D 原型，舊 3D 版移到 `/legacy-3d/`；合進 `main` 就自動部署（`deploy-pages.yml` 改跑 `npm run build:pages`）。
