@@ -2,6 +2,15 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-07 Gemini（soldier_shield 交付）
+
+- 已依留言板派工 `#7458171091` / `#7483045729` 完成 P1 次單位 `soldier_shield`（分支 `gemini/art-001-soldier-shield`），交付 `public/assets/battle/soldier_shield/{idle,walk,attack,hit}.png`：
+  - `idle.png`（1024×256 RGBA）：4 格直立呼吸高 179/183/183/179 px（差 4 px ≤ 6 px），腳底 `y=240`、中心 `x=128`。
+  - `walk.png`（1536×256 RGBA）：6 格行軍步伐，高 180–182 px、`y=240`、`x=127.5–128.0`。
+  - `attack.png`（1536×256 RGBA）：6 格近戰斬擊（第 4 格含銀藍刀光弧），全程左盾右劍不換手、`y=240`。
+  - `hit.png`（768×256 RGBA）：3 格受擊後仰回正，`y=240`，全格零裁切、深灰棋盤無白邊驗證通過。
+- 剩餘佇列：P1 `soldier_archer`、`enemy_melee`、`enemy_ranged` → P2 英雄 5 隻 → P3 敵方 3 隻 → 全 13 單位補 `death.png`（5 格）。
+
 ## 2026-12-06 Gemini（idle 修正）
 
 - 已依留言板派工 `#7457897437` 第 2 項重做 `public/assets/battle/soldier_spear/idle.png`（分支 `gemini/art-001-spear-idle-fix`）：4 格皆改為直立呼吸姿勢，高度 182 / 180 / 184 / 182 px（差值 4 px ≤ 6 px），腳底 `y=240`、重心 `x=128`、RGBA 透明無裁切。
