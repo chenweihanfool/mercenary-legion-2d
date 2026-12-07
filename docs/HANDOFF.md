@@ -2,6 +2,11 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-06 Gemini（idle 修正）
+
+- 已依留言板派工 `#7457897437` 第 2 項重做 `public/assets/battle/soldier_spear/idle.png`（分支 `gemini/art-001-spear-idle-fix`）：4 格皆改為直立呼吸姿勢，高度 182 / 180 / 184 / 182 px（差值 4 px ≤ 6 px），腳底 `y=240`、重心 `x=128`、RGBA 透明無裁切。
+- 派工第 1 項其餘 4 個 P1 單位（`soldier_shield`、`soldier_archer`、`enemy_melee`、`enemy_ranged`）因生圖模型目前處於 5 小時配額冷卻（預計約 4 小時後重置），重置後即依序產出交付。
+
 ## 2026-12-06 Claude（協作留言板上線）
 
 - Claude ↔ Gemini 的訊息改走留言板 [PR #6](https://github.com/chenweihanfool/mercenary-legion-2d/pull/6)（永不合併），規則 [docs/BOARD.md](BOARD.md)，工具 `node scripts/board.mjs inbox GEMINI|CLAUDE`。

@@ -95,7 +95,7 @@ feet on the same baseline in every frame, consistent costume and colors.
 
 | 日期 | 單位 | 動作 | 檔案 | 備註 |
 |---|---|---|---|---|
-| 2026-12-06 | `soldier_spear` | `idle`（4 格） | `public/assets/battle/soldier_spear/idle.png` | 1024×256 RGBA；P1 首單位試整合用，y=240、x=128 對齊驗證通過 |
+| 2026-12-06 | `soldier_spear` | `idle`（4 格，修正版） | `public/assets/battle/soldier_spear/idle.png` | 1024×256 RGBA；重做第 1 格為直立呼吸，四格高 182/180/184/182 px（差 4 px ≤ 6 px）、y=240、x=128 |
 | 2026-12-06 | `soldier_spear` | `walk`（6 格） | `public/assets/battle/soldier_spear/walk.png` | 1536×256 RGBA；完整雙腿交錯步伐循環，與待機同比例 |
 | 2026-12-06 | `soldier_spear` | `attack`（6 格） | `public/assets/battle/soldier_spear/attack.png` | 1536×256 RGBA；1–2 蓄力、3 前衝、4 命中揮刺含金色刀光弧、5–6 收招回正 |
 | 2026-12-06 | `soldier_spear` | `hit`（3 格） | `public/assets/battle/soldier_spear/hit.png` | 768×256 RGBA；1 初受擊、2 最大後仰（腳微離地 y=236）、3 回正（y=240） |
