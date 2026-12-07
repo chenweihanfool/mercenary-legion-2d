@@ -99,3 +99,7 @@ feet on the same baseline in every frame, consistent costume and colors.
 | 2026-12-06 | `soldier_spear` | `walk`（6 格） | `public/assets/battle/soldier_spear/walk.png` | 1536×256 RGBA；完整雙腿交錯步伐循環，與待機同比例 |
 | 2026-12-06 | `soldier_spear` | `attack`（6 格） | `public/assets/battle/soldier_spear/attack.png` | 1536×256 RGBA；1–2 蓄力、3 前衝、4 命中揮刺含金色刀光弧、5–6 收招回正 |
 | 2026-12-06 | `soldier_spear` | `hit`（3 格） | `public/assets/battle/soldier_spear/hit.png` | 768×256 RGBA；1 初受擊、2 最大後仰（腳微離地 y=236）、3 回正（y=240） |
+| 2026-12-07 | `soldier_shield` | `idle`（4 格） | `public/assets/battle/soldier_shield/idle.png` | 1024×256 RGBA；直立呼吸 179/183/183/179 px（差 4 px ≤ 6 px），y=240、x=128，左盾右劍 |
+| 2026-12-07 | `soldier_shield` | `walk`（6 格） | `public/assets/battle/soldier_shield/walk.png` | 1536×256 RGBA；完整雙腿交錯行軍循環，高 180–182 px、y=240、x=128 |
+| 2026-12-07 | `soldier_shield` | `attack`（6 格） | `public/assets/battle/soldier_shield/attack.png` | 1536×256 RGBA；1 預備、2 高舉、3 前衝、4 命中斬擊含銀藍刀光弧、5 收刀、6 回正（左盾右劍全程不換手） |
+| 2026-12-07 | `soldier_shield` | `hit`（3 格） | `public/assets/battle/soldier_shield/hit.png` | 768×256 RGBA；1 初受擊、2 最大後仰、3 回正（y=240、無裁切） |
