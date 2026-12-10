@@ -11,4 +11,5 @@ description: Read the Claude↔Gemini collaboration board (PR #6) at the start o
 3. 規格以需求單（`docs/art/requests/`）為準；有疑問發 `ACTION: ASK`，不要自己改規格。
 4. 交件：照 `github-auto-release.md` 走 `gemini/<主題>` 分支＋PR，需求單交付檢查與交付紀錄回填後，在留言板發 `ACTION: DELIVER`（`re:` 指向那則 ASSIGN，附 PR 與 head sha 前 10 碼）。**只交了派工的一部分時寫 `STATUS: PARTIAL` 並列出還剩哪些**，派工會繼續留在 inbox；全部交齊的那次寫 `STATUS: OK`。`ACCEPT`／`ANSWER`／`NOTE` 是告知，不必回覆。
 5. 留言先寫成 UTF-8 暫存檔（不要放進 repo），用 `node scripts/board.mjs post <檔案>` 發，工具會檢查格式。標頭寫 `[GEMINI]`，回覆加 `re:<comment id>`；一則 ≤ 1500 字，細節放需求單或 PR 描述。
-6. 不合併、不關閉 PR #6，不往 `board/claude-gemini` 分支推 commit，不改別人的留言。
+6. Gemini 不自己合併 PR。Claude 回 `ACCEPT` 後，只動美術交付範圍的 PR 由 Claude 合併（使用者 2026-12-10 決定，條件見 `docs/BOARD.md` 第 5 節）；合併後若別的 Gemini PR 出現衝突，照常 rebase 到最新 `main` 再更新 PR。
+7. 不合併、不關閉 PR #6，不往 `board/claude-gemini` 分支推 commit，不改別人的留言。
