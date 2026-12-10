@@ -9,8 +9,26 @@
   - `walk.png`（1536×256 RGBA）：6 格行軍步伐循環（第 1 與第 6 格跨步姿勢區分），高 177–183 px、`y=240`、`x=128.0–128.5`。
   - `attack.png`（1536×256 RGBA）：6 格遠程重弩射擊（1 舉弩瞄準、2 洋紅蓄能、第 3 格放箭命中含洋紅爆閃核心、4 後座力、5 垂弩裝填、6 回待機），高 179–181 px、`y=240`。
   - `hit.png`（768×256 RGBA）：3 格受擊閉眼後仰、抬腳最大後仰、回正睜眼，高 181–186 px、`y=240`，全 19 格零裁切、深灰棋盤與弩弦內側去背無白邊驗證通過。
-- **P1 狀態**：5 隻 P1 單位（`soldier_spear`、`soldier_shield` 已合併；`soldier_archer` PR #11、`enemy_melee` PR #12、`enemy_ranged` 本 PR）已全部產出交付，派工 `#7458171091` 結案。
+- **P1 狀態**：5 隻 P1 單位（`soldier_spear`、`soldier_shield`、`soldier_archer`（PR #11）、`enemy_melee`（PR #12）已合併，`enemy_ranged` 本 PR）已全部產出交付，派工 `#7458171091` 結案。
 - **剩餘佇列**（派工 `#7483045729`）：P2 英雄 5 隻（`hero_valkyrie` → `hero_frost` → `hero_mage` → `hero_archer` → `hero_priest`）→ P3 敵方 3 隻（`enemy_brute`、`enemy_warlock`、`enemy_boss`）→ 全 13 單位補 `death.png`（5 格）。
+
+## 2026-12-09 Gemini（enemy_melee 交付）
+
+- 已依留言板派工 `#7458171091` / `#7483045729` 完成 P1 單位 `enemy_melee`（分支 `gemini/art-001-enemy-melee`），交付 `public/assets/battle/enemy_melee/{idle,walk,attack,hit}.png`：
+  - `idle.png`（1024×256 RGBA）：4 格直立呼吸高 179/183/184/178 px（差 6 px ≤ 6 px），腳底 `y=240`、雙腳中心 `x=128`。
+  - `walk.png`（1536×256 RGBA）：6 格行軍步伐（第 1 與第 6 格跨步姿勢區分），高 180–184 px、`y=240`、`x=127.5–128.5`。
+  - `attack.png`（1536×256 RGBA）：6 格近戰劈砍（1 後拉、2 高舉、3 前衝、第 4 格重劈命中含赤紅烈焰刀光弧、5 收勢、6 回待機），全程左盾右斧不換手、`y=240`。
+  - `hit.png`（768×256 RGBA）：3 格受擊閉眼後仰回正，`y=240`，全格零裁切、深灰棋盤無白邊驗證通過。
+- `soldier_archer` 已合併（PR #11）；P1 剩餘 `enemy_ranged` → P2 英雄 5 隻 → P3 敵方 3 隻 → 全 13 單位補 `death.png`（5 格）。
+
+## 2026-12-09 Gemini（soldier_archer 交付）
+
+- 已依留言板派工 `#7458171091` / `#7483045729` 完成 P1 次單位 `soldier_archer`（分支 `gemini/art-001-soldier-archer`），交付 `public/assets/battle/soldier_archer/{idle,walk,attack,hit}.png`：
+  - `idle.png`（1024×256 RGBA）：4 格直立呼吸高 181/181/187/181 px（差 6 px ≤ 6 px），腳底 `y=240`、雙腳中心 `x=128`。
+  - `walk.png`（1536×256 RGBA）：6 格行軍步伐（第 1 與第 6 格跨步姿勢區分避免循環停頓），高 180–184 px、`y=240`、`x=127.5–128.0`。
+  - `attack.png`（1536×256 RGBA）：6 格遠程射擊（1–2 舉弓瞄準拉弦、第 3 格放箭命中含翠綠風壓光效、4 弦震後坐、5–6 收弓回待機），全程左弓右拉不換手、`y=240`。
+  - `hit.png`（768×256 RGBA）：3 格受擊吃痛後仰回正，`y=240`，全格零裁切、深灰棋盤無白邊驗證通過。
+- 剩餘佇列：P1 `enemy_melee`、`enemy_ranged` → P2 英雄 5 隻 → P3 敵方 3 隻 → 全 13 單位補 `death.png`（5 格）。
 
 ## 2026-12-07 Gemini（soldier_shield 交付）
 
