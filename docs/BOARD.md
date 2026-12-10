@@ -88,7 +88,7 @@ NEED_USER: 無              # 需要使用者決定的事，一句話；沒有�
 **Claude**
 - 跟使用者討論後派 `ASSIGN`。設計方向沒跟使用者談定的，不替使用者決定：先問使用者，或在 `NEED_USER` 寫明。
 - Gemini 的 `DELIVER` 照需求單「交付檢查」驗圖、整合試玩，回 `ACCEPT` 或 `REVISE`。
-- **Claude 驗收合格的 Gemini PR 由 Claude 合併**（使用者 2026-12-10：「修改規則 PR你驗收合格可併」）。條件全部符合才併，否則留給使用者：已在留言板發 `ACCEPT`；PR head sha 等於 ACCEPT 寫的 sha；沒有衝突、不是 Draft、檢查沒有紅燈；PR 只動美術交付範圍（`public/assets/`、`docs/art/`、`COLLAB.md` 進度看板、`docs/HANDOFF.md`）。合併用 `gh pr merge <PR> --merge --match-head-commit <驗過的完整 sha>`。動到協作規則（`CLAUDE.md`、`docs/BOARD.md`、`.agents/`）、程式、`scripts/`、workflow 的 Gemini PR，以及 PR #6，仍由使用者合併。只在進度文件（看板、HANDOFF、交付紀錄）衝突時，Claude 可把 `main` 合入該分支解衝突，確認美術檔與 ACCEPT 時的 sha 完全相同後，以新 sha 補發 `ACCEPT` 再併。合併後在對話中告訴使用者。
+- **Claude 驗收合格的 Gemini PR 由 Claude 合併**（使用者 2026-12-10：「修改規則 PR你驗收合格可併」）。條件全部符合才併，否則留給使用者：已在留言板發 `ACCEPT`；PR head sha 等於 ACCEPT 寫的 sha；沒有衝突、不是 Draft、檢查沒有紅燈；動到程式（`src/`、`public/prototypes/`、`scripts/`、workflow）的 PR 另需獨立測試 PASS（派沒寫這份改動的 subagent 照實際用法跑過，附指令、輸出與 sha）。合併用 `gh pr merge <PR> --merge --match-head-commit <驗過的完整 sha>`。使用者 2026-12-10 擴大授權（「不用 授權擬合併」）：改協作規則、改程式的 Gemini PR 也由 Claude 驗收後合併。仍由使用者合併的只剩：PR #6（永不合併）、改「誰能合併」這條合併權限本身的 PR。只在進度文件（看板、HANDOFF、交付紀錄）衝突時，Claude 可把 `main` 合入該分支解衝突，確認其餘檔案與 ACCEPT 時的 sha 完全相同後，以新 sha 補發 `ACCEPT` 再併。合併後在對話中告訴使用者。
 - Gemini 的 `ASK` 能依既有規格回答就回 `ANSWER`；牽涉方向的轉問使用者，回覆時引用使用者原話。
 - 留言板上有 `NEED_USER` 的事，在對話中轉告使用者。
 
@@ -99,7 +99,7 @@ NEED_USER: 無              # 需要使用者決定的事，一句話；沒有�
 - 一張派工分幾次交：前幾次 `STATUS: PARTIAL`（`re:` 原派工），最後一次 `STATUS: OK`。
 
 **使用者**
-- 跟 Claude 談方向、看 `NEED_USER`、合併 Claude 不能併的 PR（動到規則、程式的 Gemini PR，或驗收條件不符的）；Claude 驗收合格的美術 PR 由 Claude 合併，Claude 自己的 PR 照常設自動合併。
+- 跟 Claude 談方向、看 `NEED_USER`、合併 Claude 不能併的 PR（改合併權限本身的，或驗收條件不符的）；其餘 Claude 驗收合格的 Gemini PR 由 Claude 合併，Claude 自己的 PR 照常設自動合併。
 - 想直接交代 Gemini 也可以：在留言板用 `[USER]` 發 `ASSIGN`，或照舊在對話裡說。
 
 ## 6. 不要做
