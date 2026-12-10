@@ -103,3 +103,7 @@ feet on the same baseline in every frame, consistent costume and colors.
 | 2026-12-07 | `soldier_shield` | `walk`（6 格） | `public/assets/battle/soldier_shield/walk.png` | 1536×256 RGBA；完整雙腿交錯行軍循環，高 180–182 px、y=240、x=128 |
 | 2026-12-07 | `soldier_shield` | `attack`（6 格） | `public/assets/battle/soldier_shield/attack.png` | 1536×256 RGBA；1 預備、2 高舉、3 前衝、4 命中斬擊含銀藍刀光弧、5 收刀、6 回正（左盾右劍全程不換手） |
 | 2026-12-07 | `soldier_shield` | `hit`（3 格） | `public/assets/battle/soldier_shield/hit.png` | 768×256 RGBA；1 初受擊、2 最大後仰、3 回正（y=240、無裁切） |
+| 2026-12-09 | `soldier_archer` | `idle`（4 格） | `public/assets/battle/soldier_archer/idle.png` | 1024×256 RGBA；直立呼吸 181/181/187/181 px（差 6 px ≤ 6 px），y=240、雙腳中心 x=128，左弓右箭 |
+| 2026-12-09 | `soldier_archer` | `walk`（6 格） | `public/assets/battle/soldier_archer/walk.png` | 1536×256 RGBA；完整行軍循環（第 1 與第 6 格姿勢區分），高 180–184 px、y=240、雙腳中心 x=128 |
+| 2026-12-09 | `soldier_archer` | `attack`（6 格） | `public/assets/battle/soldier_archer/attack.png` | 1536×256 RGBA；遠程時序：1–2 舉弓拉弦、3 放箭命中瞬間含翠綠風壓光效、4 弦震後坐、5–6 收弓回待機（左弓右拉不換手） |
+| 2026-12-09 | `soldier_archer` | `hit`（3 格） | `public/assets/battle/soldier_archer/hit.png` | 768×256 RGBA；1 吃痛退縮、2 最大後仰、3 回正（y=240、無裁切） |

@@ -2,6 +2,15 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-09 Gemini（soldier_archer 交付）
+
+- 已依留言板派工 `#7458171091` / `#7483045729` 完成 P1 次單位 `soldier_archer`（分支 `gemini/art-001-soldier-archer`），交付 `public/assets/battle/soldier_archer/{idle,walk,attack,hit}.png`：
+  - `idle.png`（1024×256 RGBA）：4 格直立呼吸高 181/181/187/181 px（差 6 px ≤ 6 px），腳底 `y=240`、雙腳中心 `x=128`。
+  - `walk.png`（1536×256 RGBA）：6 格行軍步伐（第 1 與第 6 格跨步姿勢區分避免循環停頓），高 180–184 px、`y=240`、`x=127.5–128.0`。
+  - `attack.png`（1536×256 RGBA）：6 格遠程射擊（1–2 舉弓瞄準拉弦、第 3 格放箭命中含翠綠風壓光效、4 弦震後坐、5–6 收弓回待機），全程左弓右拉不換手、`y=240`。
+  - `hit.png`（768×256 RGBA）：3 格受擊吃痛後仰回正，`y=240`，全格零裁切、深灰棋盤無白邊驗證通過。
+- 剩餘佇列：P1 `enemy_melee`、`enemy_ranged` → P2 英雄 5 隻 → P3 敵方 3 隻 → 全 13 單位補 `death.png`（5 格）。
+
 ## 2026-12-07 Gemini（soldier_shield 交付）
 
 - 已依留言板派工 `#7458171091` / `#7483045729` 完成 P1 次單位 `soldier_shield`（分支 `gemini/art-001-soldier-shield`），交付 `public/assets/battle/soldier_shield/{idle,walk,attack,hit}.png`：
