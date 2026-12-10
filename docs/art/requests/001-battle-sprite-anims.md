@@ -103,3 +103,7 @@ feet on the same baseline in every frame, consistent costume and colors.
 | 2026-12-07 | `soldier_shield` | `walk`（6 格） | `public/assets/battle/soldier_shield/walk.png` | 1536×256 RGBA；完整雙腿交錯行軍循環，高 180–182 px、y=240、x=128 |
 | 2026-12-07 | `soldier_shield` | `attack`（6 格） | `public/assets/battle/soldier_shield/attack.png` | 1536×256 RGBA；1 預備、2 高舉、3 前衝、4 命中斬擊含銀藍刀光弧、5 收刀、6 回正（左盾右劍全程不換手） |
 | 2026-12-07 | `soldier_shield` | `hit`（3 格） | `public/assets/battle/soldier_shield/hit.png` | 768×256 RGBA；1 初受擊、2 最大後仰、3 回正（y=240、無裁切） |
+| 2026-12-10 | `enemy_ranged` | `idle`（4 格） | `public/assets/battle/enemy_ranged/idle.png` | 1024×256 RGBA；直立呼吸 179/182/184/179 px（差 5 px ≤ 6 px），y=240、雙腳中心 x=128.0–128.5，雙手平舉重弩面向右 |
+| 2026-12-10 | `enemy_ranged` | `walk`（6 格） | `public/assets/battle/enemy_ranged/walk.png` | 1536×256 RGBA；完整行軍步伐循環（第 1 與第 6 格姿勢區分），高 177–183 px、y=240、x=128.0–128.5 |
+| 2026-12-10 | `enemy_ranged` | `attack`（6 格） | `public/assets/battle/enemy_ranged/attack.png` | 1536×256 RGBA；1 舉弩瞄準、2 蓄能、3 放箭命中含洋紅閃光爆點、4 後座力、5 垂弩裝填、6 回待機，高 179–181 px、y=240、無裁切 |
+| 2026-12-10 | `enemy_ranged` | `hit`（3 格） | `public/assets/battle/enemy_ranged/hit.png` | 768×256 RGBA；1 閉眼受擊後仰、2 最大後仰抬前腳、3 回正睜眼（高 181–186 px、y=240、無裁切） |

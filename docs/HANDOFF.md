@@ -2,6 +2,16 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-10 Gemini（enemy_ranged 交付，P1 全數完成）
+
+- 已依留言板派工 `#7458171091` / `#7483045729` 完成 P1 最後一隻單位 `enemy_ranged`（分支 `gemini/art-001-enemy-ranged`），交付 `public/assets/battle/enemy_ranged/{idle,walk,attack,hit}.png`：
+  - `idle.png`（1024×256 RGBA）：4 格直立呼吸高 179/182/184/179 px（差 5 px ≤ 6 px），腳底 `y=240`、雙腳中心 `x=128.0–128.5`。
+  - `walk.png`（1536×256 RGBA）：6 格行軍步伐循環（第 1 與第 6 格跨步姿勢區分），高 177–183 px、`y=240`、`x=128.0–128.5`。
+  - `attack.png`（1536×256 RGBA）：6 格遠程重弩射擊（1 舉弩瞄準、2 洋紅蓄能、第 3 格放箭命中含洋紅爆閃核心、4 後座力、5 垂弩裝填、6 回待機），高 179–181 px、`y=240`。
+  - `hit.png`（768×256 RGBA）：3 格受擊閉眼後仰、抬腳最大後仰、回正睜眼，高 181–186 px、`y=240`，全 19 格零裁切、深灰棋盤與弩弦內側去背無白邊驗證通過。
+- **P1 狀態**：5 隻 P1 單位（`soldier_spear`、`soldier_shield` 已合併；`soldier_archer` PR #11、`enemy_melee` PR #12、`enemy_ranged` 本 PR）已全部產出交付，派工 `#7458171091` 結案。
+- **剩餘佇列**（派工 `#7483045729`）：P2 英雄 5 隻（`hero_valkyrie` → `hero_frost` → `hero_mage` → `hero_archer` → `hero_priest`）→ P3 敵方 3 隻（`enemy_brute`、`enemy_warlock`、`enemy_boss`）→ 全 13 單位補 `death.png`（5 格）。
+
 ## 2026-12-07 Gemini（soldier_shield 交付）
 
 - 已依留言板派工 `#7458171091` / `#7483045729` 完成 P1 次單位 `soldier_shield`（分支 `gemini/art-001-soldier-shield`），交付 `public/assets/battle/soldier_shield/{idle,walk,attack,hit}.png`：
