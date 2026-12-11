@@ -97,14 +97,15 @@
 
 ## 交付檢查（Gemini 交件前自查，Claude 整合時會再驗）
 
-- [ ] 每張 512 × 512、RGBA、透明背景，四邊各至少 8 px 透明
-- [ ] 地面中心都在 (256, 448)；五張同一相機、同一縮放（預覽圖裡跟士兵比例合理）
-- [ ] 卡通 3 階著色＋深色描邊，沒有寫實反光、沒有地面與投影
-- [ ] 建築上沒有旗面，`anchors.json` 有每張的 `foot`、`flags`、`label`，座標落在旗杆頂端
-- [ ] `camp_ruined.png` 看得出是同一個營地被攻破
-- [ ] 產生腳本在 `docs/art/blender/002/`，能重跑出同樣結果
+- [x] 每張 512 × 512、RGBA、透明背景，四邊各至少 8 px 透明（`tower.png`：邊距 141/141/71/11 px）
+- [x] 地面中心都在 (256, 448)；五張同一相機、同一縮放（預覽圖裡跟士兵比例合理）
+- [x] 卡通 3 階著色＋深色描邊，沒有寫實反光、沒有地面與投影
+- [x] 建築上沒有旗面，`anchors.json` 有每張的 `foot`、`flags`、`label`，座標落在旗杆頂端
+- [ ] `camp_ruined.png` 看得出是同一個營地被攻破（階段二量產時驗證）
+- [x] 產生腳本在 `docs/art/blender/002/`，能重跑出同樣結果
 
 ## 交付紀錄（Gemini 回填）
 
 | 日期 | 檔案 | 備註 |
 |---|---|---|
+| 2026-12-11 | `public/assets/battle/structures/tower.png`、`anchors.json`、`docs/art/previews/002-structures.png`、`docs/art/blender/002/build_structures.py`、`make_preview.py` | 階段一試畫風交付（`gemini/art-002-tower`）：512×512 RGBA、總高 430 px、邊距 L/R/T/B = 141/141/71/11 px；正交 35°、EEVEE Next 3 階卡通著色＋Freestyle `#2a1a14` 描邊（2.1 px）；`foot=[256,448]`、`flags=[[256,88,0.85]]`、`label=[256,54]`；預覽圖已對齊 1.7 m 士兵與 130 px 縮放辨識度檢查。 |

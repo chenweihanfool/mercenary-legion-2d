@@ -2,6 +2,16 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-11 Gemini（需求單 002 箭樓試畫風交付）
+
+- 已依留言板派工 `#7606769118` 與 [需求單 002](art/requests/002-stronghold-structures.md) 完成階段一試畫風交付（分支 `gemini/art-002-tower`）：
+  - Blender 4.5.17 LTS headless 腳本：`docs/art/blender/002/build_structures.py`（可重跑 `-- --only tower`）與驗證／預覽腳本 `docs/art/blender/002/make_preview.py`。
+  - `public/assets/battle/structures/tower.png`（512×512 RGBA 透明）：總高 430 px（w=230 px）、四邊透明邊距 L/R/T/B = 141/141/71/11 px（均 ≥ 8 px）、地面中心 `(256, 448)`、正交相機俯角 35°（`ortho_scale = 9.2`）、建築旋轉 `-18°` 露右側面、EEVEE Next 3 階卡通著色＋Freestyle `#2a1a14` 描邊（2.1 px），無旗面／地面／投影。
+  - `public/assets/battle/structures/anchors.json`：`tower` 含 `foot: [256, 448]`、`flags: [[256, 88, 0.85]]`、`label: [256, 54]`。
+  - 比例預覽圖 `docs/art/previews/002-structures.png`：深灰棋盤底、`y=448` 紅線、對照 1.7 m 士兵縮放比例與 130 px 戰場小尺寸辨識度檢查通過。
+- **待使用者確認**：請使用者審閱箭樓畫風與比例預覽圖，確認後即以同套相機／材質／描邊管線量產其餘 5 張（`banner`、`supply`、`keep`、`camp`、`camp_ruined`）。
+- **另註（001 生圖配額佇列）**：`hero_valkyrie/walk.png`（PR #16 退件 `#7606434955`）與 P2/P3 剩餘角色持續待生圖配額冷卻重置後接續處理。
+
 ## 2026-12-11 Claude（需求單 002 據點建築開單）
 
 - 使用者決定 Blender 先做據點建築（省 Gemini 生圖配額，配額留給角色動作）。開 [需求單 002](art/requests/002-stronghold-structures.md)：`banner`／`tower`／`supply`／`keep`／`camp`／`camp_ruined` 六張 512×512＋`anchors.json`，正交相機俯角 35°、卡通 3 階著色＋深色描邊，旗子由程式畫。先交箭樓試畫風，使用者點頭再量產。看板 007。
