@@ -974,7 +974,29 @@ function drawCPGround(c){
 }
 function flag(x,y,s,col,h){ctx.strokeStyle='#4a3a2a';ctx.lineWidth=1.6*s;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-h);ctx.stroke();
  const w=Math.sin(G.time*5+x)*2*s;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y-h);ctx.quadraticCurveTo(x+9*s,y-h-2*s+w,x+18*s,y-h+2*s+w);ctx.lineTo(x+16*s,y-h+9*s+w);ctx.quadraticCurveTo(x+8*s,y-h+6*s-w,x,y-h+9*s);ctx.closePath();ctx.fill()}
+/* 據點建築圖（美術需求單 002：public/assets/battle/structures/<種類>.png＋anchors.json）。512 畫布、地面中心 (256,448)；沒圖或讀失敗就退回下面的程式畫法 */
+const STRUCT={img:{},anc:null,on:true},STRUCT_K=.19;   // 畫布 1 px = .19*US 螢幕 px（箭樓約 82*US 高）
+function loadStructures(){const base='../../assets/battle/structures/';
+ fetch(base+'anchors.json').then(r=>r.ok?r.json():null).then(a=>{if(!a)return;STRUCT.anc=a;
+  for(const k of ['banner','tower','supply','keep','camp','camp_ruined'])if(a[k]){const im=new Image();im.onload=()=>{if(im.width===512&&im.height===512)STRUCT.img[k]=im;else console.warn('據點圖尺寸不符 512×512，略過',k)};im.src=base+k+'.png'}
+ }).catch(()=>{})}
+const structKey=c=>c.type==='camp'&&c.owner!=='e'?'camp_ruined':c.type;
+const structOK=c=>{const k=structKey(c);return STRUCT.on&&STRUCT.img[k]&&STRUCT.anc&&STRUCT.anc[k]?k:null};
+function drawCPImage(c,k){
+ const x=SX(c.x,c.y),y=SY(c.y),s=US(c.y),col=cpCol(c),k2=STRUCT_K*s,A=STRUCT.anc[k],[fx,fy]=A.foot||[256,448];
+ const P=([px,py])=>[x+(px-fx)*k2,y+(py-fy)*k2];
+ ctx.fillStyle='rgba(10,8,14,.32)';ctx.beginPath();ctx.ellipse(x+3*s,y+2,(k==='camp'||k==='camp_ruined'?40:30)*s,9*s,0,0,TAU);ctx.fill();
+ ctx.drawImage(STRUCT.img[k],x-fx*k2,y-fy*k2,512*k2,512*k2);
+ for(const f of A.flags||[]){const [px,py]=P(f);flag(px,py,s*(f[2]||1),col,0)}
+ if(k==='camp')for(const f of A.fire||[]){const [px,py]=P(f),fl=.7+.3*Math.sin(G.time*13+px)*Math.sin(G.time*7.3);
+  ctx.globalCompositeOperation='lighter';dglow(px,py,14*s*fl,'#ff8a2a',.85);dglow(px,py-2*s,5*s,'#ffe0a0',.9);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+ if(k==='camp_ruined')for(let i=0;i<5;i++){const t=(G.time*.35+i/5)%1,px=x+(i-2)*12*s+Math.sin(G.time+i)*4*s,py=y-10*s-t*55*s;
+  ctx.globalAlpha=.32*(1-t);ctx.fillStyle='#5a5560';ctx.beginPath();ctx.arc(px,py,(6+t*14)*s,0,TAU);ctx.fill()}
+ ctx.globalAlpha=1;
+ if(c.owner!=='n'){const [gx,gy]=P([256,(A.label||[256,200])[1]+120]);ctx.globalCompositeOperation='lighter';dglow(gx,gy,44*s,col,.12+.05*Math.sin(G.time*3));ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+}
 function drawCPStruct(c){
+ {const k=structOK(c);if(k)return drawCPImage(c,k)}
  const x=SX(c.x,c.y),y=SY(c.y)-4*GY,s=US(c.y),col=cpCol(c);
  ctx.fillStyle='rgba(10,8,14,.3)';ctx.beginPath();ctx.ellipse(x+3*s,y+2,26*s,7*s,0,0,TAU);ctx.fill();
  if(c.type==='banner'){ctx.fillStyle='#7a7064';for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(x+(i-2)*5*s,y,4*s,2.4*s,0,0,TAU);ctx.fill()}flag(x,y,s*1.5,col,62*s)}
@@ -1003,7 +1025,7 @@ function drawCPStruct(c){
  if(c.owner!=='n'){ctx.globalCompositeOperation='lighter';dglow(x,y-30*s,40*s,col,.12+.05*Math.sin(G.time*3));ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
 }
 function drawCPLabel(c){
- const x=SX(c.x,c.y),y=SY(c.y)-(c.type==='tower'?80:c.type==='banner'?70:c.type==='camp'?62:48)*US(c.y);
+ const k=structOK(c),x=SX(c.x,c.y),y=k?SY(c.y)+((STRUCT.anc[k].label||[256,200])[1]-(STRUCT.anc[k].foot||[256,448])[1])*STRUCT_K*US(c.y):SY(c.y)-(c.type==='tower'?80:c.type==='banner'?70:c.type==='camp'?62:48)*US(c.y);
  ctx.textAlign='center';ctx.font=`700 ${Math.max(11,12*US(c.y))}px "Noto Sans TC","Microsoft JhengHei",sans-serif`;
  const t=CPT[c.type].name,col=c.owner==='a'?'#9fd0ff':c.owner==='e'?'#ff8a7a':'#f3e6c8';
  ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText(t,x,y);ctx.fillStyle=col;ctx.fillText(t,x,y);
@@ -1386,7 +1408,7 @@ function frame(now){
  requestAnimationFrame(frame);
 }
 addEventListener('resize',()=>{layout()});
-layout();buildPortraits();loadSprites();startDemo();requestAnimationFrame(frame);
+layout();buildPortraits();loadSprites();loadStructures();startDemo();requestAnimationFrame(frame);
 window.__G=G;window.__cps=()=>cps;window.__units=()=>units;
 </script>
 </body>

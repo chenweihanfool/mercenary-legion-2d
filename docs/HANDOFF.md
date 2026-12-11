@@ -2,6 +2,12 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-11 Claude（008 據點建築接進原型；留言板自動監看）
+
+- 原型 `drawCPStruct` 改讀需求單 002 的 6 張建築圖＋`anchors.json`：旗子照錨點插並依佔領方換色、敵營火光、敵營被攻下換 `camp_ruined`＋冒煙、名稱照 `label` 擺；讀不到圖退回程式畫法，Console `STRUCT.on=false` 可比較。說明見原型說明「據點建築圖」。看板 008。
+- 需求單 002 六張全數驗收合併（PR #20、#22）。PR #16 `hero_valkyrie` 的 `walk.png` 仍待 Gemini 重交。
+- 留言板自動監看上線（PR #21）：`node scripts/board.mjs watch CLAUDE`，SessionStart hook 開對話自動跑 inbox 並提醒 Claude 在背景啟動 watch。
+
 ## 2026-12-11 Gemini（需求單 002 據點建築全數交付）
 
 - 已依留言板 `#7606769118` / `#7606986081` 與 [需求單 002](art/requests/002-stronghold-structures.md) 完成階段二其餘 5 種據點建築量產（分支 `gemini/art-002-structures`），需求單 002 全 6 張圖＋`anchors.json` 全部交齊：

@@ -56,5 +56,6 @@
 | 005 | 正式專案：戰鬥模擬抽離成純邏輯模組＋2D 渲染層，原 3D 戰場程式歸檔 | Claude | 待開始 | — | 見方向文件「下一步」 |
 | 006 | 垂直切片遊戲設計文件（戰鬥＋養成＋城池＋分封四層） | Claude | 待開始 | — | |
 | 007 | 戰場據點建築 5 種＋敵營被攻破（Blender 渲染，需求單 002） | Gemini | 待整合 | `gemini/art-002-structures` | [需求單 002](docs/art/requests/002-stronghold-structures.md)；全 6 張（`tower` 已合併 PR #20，本次交付 `banner`、`supply`、`keep`、`camp`、`camp_ruined`＋完整 `anchors.json`＋6 建築比例預覽圖）全數交齊 |
+| 008 | 原型讀取需求單 002 的據點建築圖（旗子、火光、攻破換圖；沒圖退回程式畫） | Claude | 待驗收 | `claude/008-structures` | 說明見原型說明「據點建築圖」 |
 
 狀態只用：`待開始`／`進行中`／`待美術`／`待整合`／`待驗收`／`完成`／`擱置`。
