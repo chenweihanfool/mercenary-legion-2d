@@ -2,6 +2,16 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-11 Gemini（hero_valkyrie 交付）
+
+- 已依留言板派工 `#7483045729` 完成 P2 首隻英雄 `hero_valkyrie`（蕾娜／槍盾，分支 `gemini/art-001-hero-valkyrie`），交付 `public/assets/battle/hero_valkyrie/{idle,walk,attack,hit}.png`：
+  - `idle.png`（1024×256 RGBA）：4 格直立呼吸高 199/200/201/199 px（差 2 px ≤ 6 px），腳底 `y=240`、雙腳中心 `x=127.5–128.5`。
+  - `walk.png`（1536×256 RGBA）：6 格行軍步伐循環，高 199–201 px、`y=240`、`x=127.5–128.0`。
+  - `attack.png`（1536×256 RGBA）：6 格近戰長槍突刺（1–2 蓄力、3 前衝、第 4 格命中含金粉斬擊弧光、5–6 收招回待機），高 190–200 px、`y=240`。
+  - `hit.png`（768×256 RGBA）：3 格閉眼舉盾後仰、抬前腳最大後仰、回正睜眼，高 192–200 px、`y=240`。
+  - 全 19 格皆為 32-bit RGBA 透明去背（白色蕾絲保留完整）、左盾右槍全程不換手、零裁切、深灰棋盤無白邊驗證通過。
+- **剩餘佇列**（派工 `#7483045729`）：P2 剩餘英雄 4 隻（`hero_frost` → `hero_mage` → `hero_archer` → `hero_priest`）→ P3 敵方 3 隻（`enemy_brute`、`enemy_warlock`、`enemy_boss`）→ 全 13 單位補 `death.png`（5 格）。
+
 ## 2026-12-10 Gemini（enemy_ranged 交付，P1 全數完成）
 
 - 已依留言板派工 `#7458171091` / `#7483045729` 完成 P1 最後一隻單位 `enemy_ranged`（分支 `gemini/art-001-enemy-ranged`），交付 `public/assets/battle/enemy_ranged/{idle,walk,attack,hit}.png`：
