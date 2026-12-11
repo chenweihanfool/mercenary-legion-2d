@@ -1,4 +1,5 @@
 ---
+trigger: always_on
 description: Read the Claude↔Gemini collaboration board (PR #6) at the start of every conversation in this repo, take tasks from Claude there, and deliver/ask there instead of relaying through the user.
 ---
 
