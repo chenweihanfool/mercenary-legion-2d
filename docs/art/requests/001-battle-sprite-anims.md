@@ -115,3 +115,7 @@ feet on the same baseline in every frame, consistent costume and colors.
 | 2026-12-10 | `enemy_ranged` | `walk`（6 格） | `public/assets/battle/enemy_ranged/walk.png` | 1536×256 RGBA；完整行軍步伐循環（第 1 與第 6 格姿勢區分），高 177–183 px、y=240、x=128.0–128.5 |
 | 2026-12-10 | `enemy_ranged` | `attack`（6 格） | `public/assets/battle/enemy_ranged/attack.png` | 1536×256 RGBA；1 舉弩瞄準、2 蓄能、3 放箭命中含洋紅閃光爆點、4 後座力、5 垂弩裝填、6 回待機，高 179–181 px、y=240、無裁切 |
 | 2026-12-10 | `enemy_ranged` | `hit`（3 格） | `public/assets/battle/enemy_ranged/hit.png` | 768×256 RGBA；1 閉眼受擊後仰、2 最大後仰抬前腳、3 回正睜眼（高 181–186 px、y=240、無裁切） |
+| 2026-12-11 | `hero_valkyrie` | `idle`（4 格） | `public/assets/battle/hero_valkyrie/idle.png` | 1024×256 RGBA；直立呼吸 199/200/201/199 px（差 2 px ≤ 6 px），y=240、雙腳中心 x=127.5–128.5，左盾右槍 |
+| 2026-12-11 | `hero_valkyrie` | `walk`（6 格） | `public/assets/battle/hero_valkyrie/walk.png` | 1536×256 RGBA；完整行軍步伐循環，高 199–201 px、y=240、x=127.5–128.0，左盾右槍 |
+| 2026-12-11 | `hero_valkyrie` | `attack`（6 格） | `public/assets/battle/hero_valkyrie/attack.png` | 1536×256 RGBA；1–2 蓄力、3 前衝、4 命中長槍突刺含金粉斬擊弧光、5–6 收招回正，高 190–200 px、y=240，左盾右槍不換手 |
+| 2026-12-11 | `hero_valkyrie` | `hit`（3 格） | `public/assets/battle/hero_valkyrie/hit.png` | 768×256 RGBA；1 閉眼受擊舉盾後仰、2 最大後仰抬前腳、3 回正睜眼（高 192–200 px、y=240、無裁切） |
