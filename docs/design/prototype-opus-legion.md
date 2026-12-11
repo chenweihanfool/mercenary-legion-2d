@@ -24,6 +24,12 @@
 - 部署版會有建置時產生的 `assets/battle/index.json`（有哪些單位、哪些動作），原型只讀清單上的圖，不會對沒交圖的單位一直 404；本機開發沒有清單就逐一試讀。
 - 目前到位：`soldier_spear`（2026-12-06）。
 
+### 據點建築圖（需求單 002）
+
+- 讀 `public/assets/battle/structures/anchors.json` 與 `banner／tower／supply／keep／camp／camp_ruined.png`（512 畫布、地面中心 (256,448)），畫布 1 px ＝ `STRUCT_K`（.19）× `US(y)` 螢幕 px。讀不到或尺寸不符就退回程式畫的據點。
+- 旗子照 `anchors.json` 的 `flags` 插、依佔領方換色（中立米白／我方藍／敵方紅）；敵營 `fire` 點畫火光閃爍；敵營被我方攻下（`owner!=='e'`）換 `camp_ruined` 並加冒煙；據點名稱照 `label` 擺。
+- Console 輸入 `STRUCT.on=false` 可切回程式畫法比較。
+
 ## 玩法
 
 - 選 3 位英雄，各帶一軍（盾／槍／弓），Q／W／E 選軍、點據點或地面下令，右鍵取消；1／2／3 放奧義。
