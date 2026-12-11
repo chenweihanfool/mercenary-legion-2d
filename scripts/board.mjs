@@ -6,6 +6,7 @@
 //   node scripts/board.mjs show <comment id>     單則全文
 //   node scripts/board.mjs post <檔案>           把 UTF-8 檔案內容發成一則留言（先用 lint 檢查格式）
 //   node scripts/board.mjs lint <檔案>           只檢查格式，不發
+//   node scripts/board.mjs watch CLAUDE|GEMINI [秒]  每隔幾秒（預設 120）查一次，有新的、給我的留言就印出並結束
 //
 // 只採信作者帳號為 OWNER 的留言；其他帳號的留言會標「外部」且不列入 inbox（本倉庫是公開的）。
 import { execFileSync } from 'node:child_process';
@@ -100,6 +101,26 @@ if (cmd === 'inbox') {
   if (process.env.BOARD_FIXTURE) { console.log('（BOARD_FIXTURE 模式，不實際發出）格式 OK'); process.exit(0); }
   const res = JSON.parse(gh(['api', `repos/${REPO}/issues/${BOARD_PR}/comments`, '--input', '-'], JSON.stringify({ body })));
   console.log(`已發出 #${res.id}  ${res.html_url}`);
+} else if (cmd === 'watch') {
+  // 給 Claude 在背景跑：開始時記下現有留言，之後有對方新發、TO 我的留言就印出來並以 0 結束（呼叫端被叫醒後處理，再重啟 watch）。
+  // 查詢失敗只警告、繼續等；BOARD_WATCH_MAX=<秒> 可設上限，逾時以 2 結束。
+  const me = (arg || '').toUpperCase();
+  if (!['CLAUDE', 'GEMINI'].includes(me)) { console.error('用法：node scripts/board.mjs watch CLAUDE|GEMINI [秒]'); process.exit(1); }
+  const every = Math.max(1, Number(process.argv[4]) || 120) * 1000;
+  const max = Number(process.env.BOARD_WATCH_MAX || 0) * 1000;
+  const forMe = (c) => c.trusted && c.from && c.from !== me && c.to.includes(me);
+  const seen = new Set(fetchAll().map((c) => c.id));
+  const t0 = Date.now();
+  console.log(`監看留言板中（給 ${me}，每 ${every / 1000} 秒，現有 ${seen.size} 則）…`);
+  for (;;) {
+    await new Promise((r) => setTimeout(r, every));
+    let all;
+    try { all = fetchAll(); } catch (e) { console.error(`查詢失敗，稍後再試：${String(e.message || e).split('\n')[0]}`); continue; }
+    const fresh = all.filter((c) => !seen.has(c.id) && forMe(c));
+    all.forEach((c) => seen.add(c.id));
+    if (fresh.length) { console.log(`有 ${fresh.length} 則新留言給 ${me}：\n`); fresh.forEach((c) => console.log(fmt(c))); process.exit(0); }
+    if (max && Date.now() - t0 >= max) { console.log(`${max / 1000} 秒內沒有新留言給 ${me}。`); process.exit(2); }
+  }
 } else {
-  console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(0, 8).join('\n'));
+  console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(0, 9).join('\n'));
 }
