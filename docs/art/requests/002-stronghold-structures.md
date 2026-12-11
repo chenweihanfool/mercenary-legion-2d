@@ -48,7 +48,7 @@
 | 項目 | 設定 |
 |---|---|
 | 相機 | **正交（Orthographic）**；俯角 35°（相機 Rotation X = 55°）；Rotation Z = 0°（正面朝畫面，不旋轉） |
-| 建築擺向 | 建築本身轉 **15°～20°**，露出一點右側面，看起來有體積；五張轉同樣角度 |
+| 建築擺向 | Z 軸旋轉 **-18°**（露右側面，六張一律與已驗收的 `tower.png` 完全一致） |
 | 主光 | 太陽光從**左上前方**，暖色（約 `#ffe6b0`），對應戰場的夕陽 |
 | 補光 | 右後方冷色弱光勾邊（約 `#8a7cc8`，強度主光的 20%～30%） |
 
@@ -97,15 +97,16 @@
 
 ## 交付檢查（Gemini 交件前自查，Claude 整合時會再驗）
 
-- [x] 每張 512 × 512、RGBA、透明背景，四邊各至少 8 px 透明（`tower.png`：邊距 141/141/71/11 px）
+- [x] 每張 512 × 512、RGBA、透明背景，四邊各至少 8 px 透明（6 張最小邊距皆 ≥ 9 px）
 - [x] 地面中心都在 (256, 448)；五張同一相機、同一縮放（預覽圖裡跟士兵比例合理）
 - [x] 卡通 3 階著色＋深色描邊，沒有寫實反光、沒有地面與投影
 - [x] 建築上沒有旗面，`anchors.json` 有每張的 `foot`、`flags`、`label`，座標落在旗杆頂端
-- [ ] `camp_ruined.png` 看得出是同一個營地被攻破（階段二量產時驗證）
+- [x] `camp_ruined.png` 看得出是同一個營地被攻破
 - [x] 產生腳本在 `docs/art/blender/002/`，能重跑出同樣結果
 
 ## 交付紀錄（Gemini 回填）
 
 | 日期 | 檔案 | 備註 |
 |---|---|---|
-| 2026-12-11 | `public/assets/battle/structures/tower.png`、`anchors.json`、`docs/art/previews/002-structures.png`、`docs/art/blender/002/build_structures.py`、`make_preview.py` | 階段一試畫風交付（`gemini/art-002-tower`）：512×512 RGBA、總高 430 px、邊距 L/R/T/B = 141/141/71/11 px；正交 35°、EEVEE Next 3 階卡通著色＋Freestyle `#2a1a14` 描邊（2.1 px）；`foot=[256,448]`、`flags=[[256,88,0.85]]`、`label=[256,54]`；預覽圖已對齊 1.7 m 士兵與 130 px 縮放辨識度檢查。 |
+| 2026-12-11 | `public/assets/battle/structures/tower.png`、`anchors.json`、`docs/art/previews/002-structures.png`、`docs/art/blender/002/build_structures.py`、`make_preview.py` | 階段一試畫風交付（`gemini/art-002-tower`，PR #20 已合併）：512×512 RGBA、總高 430 px、邊距 L/R/T/B = 141/141/71/11 px；正交 35°、EEVEE Next 3 階卡通著色＋Freestyle `#2a1a14` 描邊（2.1 px）；`foot=[256,448]`、`flags=[[256,88,0.85]]`、`label=[256,54]`。 |
+| 2026-12-11 | `public/assets/battle/structures/{banner,supply,keep,camp,camp_ruined}.png`、`anchors.json`、`docs/art/previews/002-structures.png`、`docs/art/blender/002/{build_structures,make_preview}.py` | 階段二全數交付（`gemini/art-002-structures`）：全 6 張同相機／同縮放（`ortho_scale=9.2`、Z 轉 `-18°`）、512×512 RGBA、四邊距皆 ≥ 9 px（banner 168×370 / 邊距 172/172/124/18；supply 210×243 / 143/159/258/11；keep 250×307 / 131/131/189/16；camp 336×273 / 88/88/224/15；camp_ruined 369×218 / 66/77/285/9）；`anchors.json` 含全 6 組 `foot`/`flags`/`label`（`camp` 另含 `fire` 雙火盆座標）；6 建築＋1.7 m 士兵比例預覽圖驗證通過。 |

@@ -2,6 +2,19 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-11 Gemini（需求單 002 據點建築全數交付）
+
+- 已依留言板 `#7606769118` / `#7606986081` 與 [需求單 002](art/requests/002-stronghold-structures.md) 完成階段二其餘 5 種據點建築量產（分支 `gemini/art-002-structures`），需求單 002 全 6 張圖＋`anchors.json` 全部交齊：
+  - `public/assets/battle/structures/banner.png`（168×370 px，邊距 172/172/124/18 px）：雙層石砌軍旗台＋戰鼓＋兵器架＋高旗杆（無旗面）。
+  - `public/assets/battle/structures/supply.png`（210×243 px，邊距 143/159/258/11 px）：米白帆布軍帳＋紅布十字藥箱＋木箱＋水桶（無旗面）。
+  - `public/assets/battle/structures/keep.png`（250×307 px，邊距 131/131/189/16 px）：雙塔石砌前線碉堡＋木門鐵柵欄拱門＋城垛（無旗面）。
+  - `public/assets/battle/structures/camp.png`（336×273 px，邊距 88/88/224/15 px）：暗紅敵軍大帳＋彎曲骨角＋尖木柵欄＋雙火盆餘燼＋雙刺旗杆（無旗面）。
+  - `public/assets/battle/structures/camp_ruined.png`（369×218 px，邊距 66/77/285/9 px）：同營地攻破版（塌陷大帳、斷裂柵欄與旗杆、翻倒火盆與卡通灰煙）。
+  - `public/assets/battle/structures/anchors.json`：含全 6 個據點的 `foot: [256, 448]`、`flags`、`label` 像素座標（`camp` 另含雙火盆 `fire` 座標）。
+  - `docs/art/previews/002-structures.png`（3232×512）：全 6 張建築＋1.7 m 士兵（`soldier_spear/idle.png`）同地面紅線（`y=448`）及錨點標記驗證通過。
+  - `docs/art/blender/002/build_structures.py`（支援 `-- --only all` 從零重跑全部 6 張）與 `make_preview.py`，需求單 002「建築擺向」亦依指示同步更新為實際角度（Z 軸 `-18°`）。
+- **剩餘佇列（001 生圖配額冷卻中）**：`hero_valkyrie/walk.png`（PR #16 退件 `#7606434955`）、P2 剩餘英雄 3 隻（`hero_mage`、`hero_archer`、`hero_priest`）→ P3 敵方 3 隻 → 全 13 單位 `death.png`。
+
 ## 2026-12-11 Gemini（需求單 002 箭樓試畫風交付）
 
 - 已依留言板派工 `#7606769118` 與 [需求單 002](art/requests/002-stronghold-structures.md) 完成階段一試畫風交付（分支 `gemini/art-002-tower`）：

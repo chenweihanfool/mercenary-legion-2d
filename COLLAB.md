@@ -55,6 +55,6 @@
 | 004 | 原型讀取需求單 001 的分格圖（有圖用圖、沒圖退回程序動畫） | Claude | 待驗收 | `claude/004-battle-anims` | 槍兵已換上分格圖；說明見原型說明「分格動畫」 |
 | 005 | 正式專案：戰鬥模擬抽離成純邏輯模組＋2D 渲染層，原 3D 戰場程式歸檔 | Claude | 待開始 | — | 見方向文件「下一步」 |
 | 006 | 垂直切片遊戲設計文件（戰鬥＋養成＋城池＋分封四層） | Claude | 待開始 | — | |
-| 007 | 戰場據點建築 5 種＋敵營被攻破（Blender 渲染，需求單 002） | Gemini | 待驗收 | `gemini/art-002-tower` | [需求單 002](docs/art/requests/002-stronghold-structures.md)；階段一已交付 `tower.png`＋`anchors.json`＋比例預覽圖（`docs/art/previews/002-structures.png`），請使用者確認箭樓畫風後量產其餘 5 張 |
+| 007 | 戰場據點建築 5 種＋敵營被攻破（Blender 渲染，需求單 002） | Gemini | 待整合 | `gemini/art-002-structures` | [需求單 002](docs/art/requests/002-stronghold-structures.md)；全 6 張（`tower` 已合併 PR #20，本次交付 `banner`、`supply`、`keep`、`camp`、`camp_ruined`＋完整 `anchors.json`＋6 建築比例預覽圖）全數交齊 |
 
 狀態只用：`待開始`／`進行中`／`待美術`／`待整合`／`待驗收`／`完成`／`擱置`。
