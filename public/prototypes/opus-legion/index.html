@@ -236,8 +236,21 @@ const US=y=>K*sAt(y)*1.7;
 const bg=document.createElement('canvas'),fg=document.createElement('canvas'),decal=document.createElement('canvas');
 let dctx=null;
 function mk(cn){cn.width=Math.round(W*DPR);cn.height=Math.round(H*DPR);const c=cn.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);return c}
+// 自動畫質：繪圖耗時跟畫布像素數成正比（Linux Firefox 等沒有 Canvas 硬體加速時尤其明顯），
+// 持續掉到約 40 FPS 以下就逐級降低內部繪製解析度。介面文字是 DOM，不受影響。網址加 ?hq 關閉自動降級。
+const QL=(()=>{const b=Math.min(2,window.devicePixelRatio||1);return [...new Set([b,Math.min(b,1),.75,.6].filter(v=>v<=b))]})();
+let QI=0;const AQ={on:!new URLSearchParams(location.search).has('hq'),ema:16,slow:0,warm:2};
+function qualityTick(dt,ms){
+ if(!AQ.on||QI>=QL.length-1||document.hidden||cutin)return;
+ if(AQ.warm>0){AQ.warm-=dt;return}
+ AQ.ema+=(ms-AQ.ema)*.08;
+ if(AQ.ema>25){AQ.slow+=dt;if(AQ.slow>1.5){QI++;const keep=document.createElement('canvas');keep.width=decal.width;keep.height=decal.height;keep.getContext('2d').drawImage(decal,0,0);
+  layout();dctx.save();dctx.setTransform(1,0,0,1,0,0);dctx.drawImage(keep,0,0,decal.width,decal.height);dctx.restore();AQ.ema=16;AQ.slow=0;AQ.warm=1.5}}
+ else AQ.slow=0;
+}
+document.addEventListener('visibilitychange',()=>{AQ.warm=1.5;AQ.slow=0});
 function layout(){
- DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
+ DPR=QL[QI];W=innerWidth;H=innerHeight;
  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
  horizon=H*.36;gTop=H*.47;gBot=H*.93;cxs=W/2;
  K=Math.min(W/(FW*.95),(gBot-gTop)/FD*2.4);
@@ -1402,18 +1415,19 @@ $('#bRetry').onclick=()=>{$('#result').classList.remove('on');$('#select').class
 /* ============ 主迴圈 ============ */
 let last=performance.now();
 function frame(now){
- let dt=Math.min(.05,(now-last)/1000);last=now;
+ const rawMs=now-last;let dt=Math.min(.05,rawMs/1000);last=now;
  if(cutin){cutin.t+=dt;if(cutin.t>=cutin.dur&&!cutin.done){cutin.done=true;const h=cutin.h;cutin=null;G.flash=.35;G.flashCol=h.hd.accent;if(!h.dead)ULT[h.hd.id](h,cluster(h.team))}}
  if(!G.paused&&G.hitstop>0)G.hitstop-=dt;
  else if(!G.paused){const ts=(cutin?(cutin.mini?.3:.06):1)*(G.phase==='demo'?1:G.speed);let rem=dt*ts;while(rem>0){const s=Math.min(rem,1/60);update(s);rem-=s}}
  render(dt);updHud();
  if(FPS)FPS.tick(now);
+ qualityTick(Math.min(.5,rawMs/1000),rawMs);
  requestAnimationFrame(frame);
 }
 // 除錯：網址加 ?fps 在左上角顯示每秒幀數、每幀耗時與畫布大小（給玩家回報效能用）
 const FPS=new URLSearchParams(location.search).has('fps')?(()=>{const el=document.createElement('div');el.style.cssText='position:fixed;left:6px;top:6px;z-index:99;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.65);padding:3px 6px;border-radius:3px;pointer-events:none;white-space:pre';document.body.appendChild(el);
  let n=0,t0=performance.now(),worst=0,prev=t0;
- return {tick(t){const d=t-prev;prev=t;n++;if(d>worst)worst=d;if(t-t0>=1000){const c=document.querySelector('canvas');el.textContent=`FPS ${(n*1000/(t-t0)).toFixed(0)}  平均 ${((t-t0)/n).toFixed(1)}ms  最慢 ${worst.toFixed(0)}ms\n畫布 ${c.width}×${c.height}  DPR ${DPR}  單位 ${units.length}`;n=0;t0=t;worst=0}}}})():null;
+ return {tick(t){const d=t-prev;prev=t;n++;if(d>worst)worst=d;if(t-t0>=1000){const c=document.querySelector('canvas');el.textContent=`FPS ${(n*1000/(t-t0)).toFixed(0)}  平均 ${((t-t0)/n).toFixed(1)}ms  最慢 ${worst.toFixed(0)}ms\n畫布 ${c.width}×${c.height}  DPR ${DPR}  畫質 ${QI+1}/${QL.length}${AQ.on?'':'（固定）'}  單位 ${units.length}`;n=0;t0=t;worst=0}}}})():null;
 addEventListener('resize',()=>{layout()});
 layout();buildPortraits();loadSprites();loadStructures();startDemo();requestAnimationFrame(frame);
 window.__G=G;window.__cps=()=>cps;window.__units=()=>units;
