@@ -36,7 +36,7 @@ button{font-family:inherit;cursor:pointer}
 .card.sel{outline:2px solid #fff;outline-offset:2px}
 .card .ub{margin-top:5px;width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(243,211,138,.25);color:#9c8f80;border-radius:3px;font-size:12px;padding:3px 4px;letter-spacing:.08em;text-align:left}
 .card.ready .ub{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#000),transparent);color:#fff;border-color:var(--c);text-shadow:0 0 8px var(--c);font-weight:700}
-.card .sqi{font-size:11px;color:#b9a07a;letter-spacing:.05em}
+.card .sqi{font-size:11px;line-height:1.35;margin-top:1px;color:#b9a07a;letter-spacing:.05em}
 #hSel{font-size:13px}
 #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:rgba(12,8,18,.88);border:1px solid rgba(243,211,138,.5);padding:8px 18px;border-radius:3px;font-size:14px;letter-spacing:.1em;z-index:16;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
@@ -70,7 +70,8 @@ button{font-family:inherit;cursor:pointer}
 .cmds{position:absolute;left:16px;bottom:18px;display:flex;flex-direction:column;gap:8px}
 .cmds .sbtn{padding:10px 16px;font-size:15px}
 .cards{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:12px}
-.card{width:230px;height:84px;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;background:linear-gradient(180deg,rgba(26,18,32,.92),rgba(10,7,14,.92));border:1px solid rgba(243,211,138,.3);border-radius:4px;position:relative;cursor:pointer;overflow:hidden}
+body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 689px))}
+.card{width:230px;min-height:84px;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;background:linear-gradient(180deg,rgba(26,18,32,.92),rgba(10,7,14,.92));border:1px solid rgba(243,211,138,.3);border-radius:4px;position:relative;cursor:pointer;overflow:hidden}
 .card img{width:70px;height:70px;object-fit:cover;object-position:50% 16%;border-radius:3px;border:1px solid rgba(255,255,255,.15)}
 .card .ci{flex:1;min-width:0}
 .card .cn{font-size:15px;font-weight:700;letter-spacing:.1em;display:flex;justify-content:space-between}
@@ -115,6 +116,7 @@ button{font-family:inherit;cursor:pointer}
 #result p{margin:16px 0 28px;color:#d8c7a8;letter-spacing:.2em;font-size:18px;text-align:center;line-height:1.9}
 #pause{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:48px;letter-spacing:.5em;z-index:14;pointer-events:none;text-shadow:0 0 20px #000;background:rgba(0,0,0,.35)}
 @media (max-width:1100px){.card{width:178px;height:auto}.card .sqi,.card kbd{display:none}.card img{width:54px;height:62px}.plaque{top:58px}}
+@media (max-width:1100px){body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 611px))}}
 @media (max-width:760px){#prep{width:250px}.cmds{bottom:120px}.tl .chip:nth-child(n+3){display:none}}
 </style>
 </head>
@@ -1405,8 +1407,13 @@ function frame(now){
  if(!G.paused&&G.hitstop>0)G.hitstop-=dt;
  else if(!G.paused){const ts=(cutin?(cutin.mini?.3:.06):1)*(G.phase==='demo'?1:G.speed);let rem=dt*ts;while(rem>0){const s=Math.min(rem,1/60);update(s);rem-=s}}
  render(dt);updHud();
+ if(FPS)FPS.tick(now);
  requestAnimationFrame(frame);
 }
+// 除錯：網址加 ?fps 在左上角顯示每秒幀數、每幀耗時與畫布大小（給玩家回報效能用）
+const FPS=new URLSearchParams(location.search).has('fps')?(()=>{const el=document.createElement('div');el.style.cssText='position:fixed;left:6px;top:6px;z-index:99;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.65);padding:3px 6px;border-radius:3px;pointer-events:none;white-space:pre';document.body.appendChild(el);
+ let n=0,t0=performance.now(),worst=0,prev=t0;
+ return {tick(t){const d=t-prev;prev=t;n++;if(d>worst)worst=d;if(t-t0>=1000){const c=document.querySelector('canvas');el.textContent=`FPS ${(n*1000/(t-t0)).toFixed(0)}  平均 ${((t-t0)/n).toFixed(1)}ms  最慢 ${worst.toFixed(0)}ms\n畫布 ${c.width}×${c.height}  DPR ${DPR}  單位 ${units.length}`;n=0;t0=t;worst=0}}}})():null;
 addEventListener('resize',()=>{layout()});
 layout();buildPortraits();loadSprites();loadStructures();startDemo();requestAnimationFrame(frame);
 window.__G=G;window.__cps=()=>cps;window.__units=()=>units;
