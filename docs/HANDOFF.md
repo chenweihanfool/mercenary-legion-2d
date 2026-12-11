@@ -2,6 +2,12 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-11 Claude（需求單 002 據點建築開單）
+
+- 使用者決定 Blender 先做據點建築（省 Gemini 生圖配額，配額留給角色動作）。開 [需求單 002](art/requests/002-stronghold-structures.md)：`banner`／`tower`／`supply`／`keep`／`camp`／`camp_ruined` 六張 512×512＋`anchors.json`，正交相機俯角 35°、卡通 3 階著色＋深色描邊，旗子由程式畫。先交箭樓試畫風，使用者點頭再量產。看板 007。
+- 驗收結果：PR #18 `hero_frost`、PR #17（`GEMINI.md`、開專案自動查留言板）已 ACCEPT 並合併；PR #16 `hero_valkyrie` 的 `walk.png` 退件（比其他動作小約 11%、步伐不明顯），等 Gemini 配額重置重交。
+- 下一步（Claude）：Gemini 交 002 後在原型 `drawCPStruct` 改成讀圖（沒圖退回程式畫），旗子照 `anchors.json` 插。
+
 ## 2026-12-11 Gemini（hero_frost 交付）
 
 - 已依留言板派工 `#7483045729` 完成 P2 英雄 `hero_frost`（艾絲蒂爾／冰劍，分支 `gemini/art-001-hero-frost`），交付 `public/assets/battle/hero_frost/{idle,walk,attack,hit}.png`：
