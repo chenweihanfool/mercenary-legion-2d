@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/board.mjs\" inbox CLAUDE; echo '（本倉庫規則：先處理上面的待辦，然後用背景 Bash 執行 node scripts/board.mjs watch CLAUDE 開始監看留言板，見 CLAUDE.md）'",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
