@@ -74,7 +74,7 @@ body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 689px))}
 .card{width:230px;min-height:84px;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;background:linear-gradient(180deg,rgba(26,18,32,.92),rgba(10,7,14,.92));border:1px solid rgba(243,211,138,.3);border-radius:4px;position:relative;cursor:pointer;overflow:hidden}
 .card img{width:70px;height:70px;object-fit:cover;object-position:50% 16%;border-radius:3px;border:1px solid rgba(255,255,255,.15)}
 .card .ci{flex:1;min-width:0}
-.card .cn{font-size:15px;font-weight:700;letter-spacing:.1em;display:flex;justify-content:space-between}
+.card .cn{font-size:15px;font-weight:700;letter-spacing:.1em;display:flex;justify-content:space-between;padding-right:16px}
 .card .cn small{color:#d9c08a;font-weight:400;font-size:12px}
 .bar{height:7px;background:rgba(255,255,255,.08);border-radius:4px;margin-top:5px;overflow:hidden}
 .bar i{display:block;height:100%;width:50%;border-radius:4px;transition:width .12s}
@@ -115,7 +115,7 @@ body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 689px))}
 #result h2{font-size:clamp(44px,6vw,72px);letter-spacing:.3em;color:#ffdcc0;text-shadow:0 0 30px #c03030}
 #result p{margin:16px 0 28px;color:#d8c7a8;letter-spacing:.2em;font-size:18px;text-align:center;line-height:1.9}
 #pause{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:48px;letter-spacing:.5em;z-index:14;pointer-events:none;text-shadow:0 0 20px #000;background:rgba(0,0,0,.35)}
-@media (max-width:1100px){.card{width:178px;height:auto}.card .sqi,.card kbd{display:none}.card img{width:54px;height:62px}.plaque{top:58px}}
+@media (max-width:1100px){.card{width:178px;height:auto}.card .sqi,.card kbd{display:none}.card .cn{padding-right:0}.card img{width:54px;height:62px}.plaque{top:58px}}
 @media (max-width:1100px){body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 611px))}}
 @media (max-width:760px){#prep{width:250px}.cmds{bottom:120px}.tl .chip:nth-child(n+3){display:none}}
 </style>
@@ -184,6 +184,11 @@ body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 689px))}
 'use strict';
 const $=s=>document.querySelector(s);
 const cv=$('#c'),ctx=cv.getContext('2d');
+// Firefox（Canvas 沒有硬體加速時）每次從「普通畫布」貼圖都要先複製整張來源畫布，精靈圖表一幀貼幾十次就吃掉大半時間；
+// ImageBitmap 不會變，不必複製。freeze(畫布) 登記之後不再改動的畫布，主畫布的 drawImage 自動改貼它的 ImageBitmap（還沒轉好就照舊貼畫布）。
+const BMP=new WeakMap();
+function freeze(cn){const v=cn.__fz=(cn.__fz||0)+1;BMP.delete(cn);if(self.createImageBitmap)createImageBitmap(cn).then(b=>{if(cn.__fz===v)BMP.set(cn,b);else b.close()}).catch(()=>{});return cn}
+{const di=ctx.drawImage;ctx.drawImage=function(s,...a){return di.call(this,BMP.get(s)||s,...a)}}
 const TAU=Math.PI*2;
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -233,19 +238,23 @@ const sAt=y=>.74+.26*(y/FD);
 const SX=(x,y)=>cxs+(x-FW/2)*K*sAt(y);
 const SY=(y,z=0)=>gTop+(y/FD)*(gBot-gTop)-z*K*sAt(y);
 const US=y=>K*sAt(y)*1.7;
-const bg=document.createElement('canvas'),fg=document.createElement('canvas'),decal=document.createElement('canvas');
-let dctx=null;
+const bg=document.createElement('canvas'),fg=document.createElement('canvas'),decal=document.createElement('canvas'),ground=document.createElement('canvas');
+let dctx=null,gctx=null;
+// 地面圖＝背景＋焦痕，每幀只貼一張（原本背景、焦痕各貼一張全螢幕）。比畫面四邊各多 20px，留給震動。
+// 焦痕同時印在 decal（換解析度時保留用）與地面圖；清掉焦痕或換解析度後要 rebuildGround()。
+function rebuildGround(){ground.width=Math.round((W+40)*DPR);ground.height=Math.round((H+40)*DPR);gctx=ground.getContext('2d');
+ gctx.setTransform(DPR,0,0,DPR,20*DPR,20*DPR);gctx.drawImage(bg,-20,-20,W+40,H+40);gctx.drawImage(decal,0,0,W,H)}
 function mk(cn){cn.width=Math.round(W*DPR);cn.height=Math.round(H*DPR);const c=cn.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);return c}
 // 自動畫質：繪圖耗時跟畫布像素數成正比（Linux Firefox 等沒有 Canvas 硬體加速時尤其明顯），
-// 持續掉到約 40 FPS 以下就逐級降低內部繪製解析度。介面文字是 DOM，不受影響。網址加 ?hq 關閉自動降級。
-const QL=(()=>{const b=Math.min(2,window.devicePixelRatio||1);return [...new Set([b,Math.min(b,1),.75,.6].filter(v=>v<=b))]})();
+// 持續掉到約 40 FPS 以下就把內部繪製解析度降到 CSS 原生（DPR 1）為止；再低畫面太糊（使用者 2026-12-12 不接受 0.6）。介面文字是 DOM，不受影響。網址加 ?hq 關閉自動降級。
+const QL=(()=>{const b=Math.min(2,window.devicePixelRatio||1);return [...new Set([b,Math.min(b,1)])]})();
 let QI=0;const AQ={on:!new URLSearchParams(location.search).has('hq'),ema:16,slow:0,warm:2};
 function qualityTick(dt,ms){
  if(!AQ.on||QI>=QL.length-1||document.hidden||cutin)return;
  if(AQ.warm>0){AQ.warm-=dt;return}
  AQ.ema+=(ms-AQ.ema)*.08;
  if(AQ.ema>25){AQ.slow+=dt;if(AQ.slow>1.5){QI++;const keep=document.createElement('canvas');keep.width=decal.width;keep.height=decal.height;keep.getContext('2d').drawImage(decal,0,0);
-  layout();dctx.save();dctx.setTransform(1,0,0,1,0,0);dctx.drawImage(keep,0,0,decal.width,decal.height);dctx.restore();AQ.ema=16;AQ.slow=0;AQ.warm=1.5}}
+  layout();dctx.save();dctx.setTransform(1,0,0,1,0,0);dctx.drawImage(keep,0,0,decal.width,decal.height);dctx.restore();rebuildGround();AQ.ema=16;AQ.slow=0;AQ.warm=1.5}}
  else AQ.slow=0;
 }
 document.addEventListener('visibilitychange',()=>{AQ.warm=1.5;AQ.slow=0});
@@ -255,7 +264,7 @@ function layout(){
  horizon=H*.36;gTop=H*.47;gBot=H*.93;cxs=W/2;
  K=Math.min(W/(FW*.95),(gBot-gTop)/FD*2.4);
  GY=(gBot-gTop)/FD;
- buildBG();buildFG();dctx=mk(decal);
+ buildBG();buildFG();freeze(fg);dctx=mk(decal);rebuildGround();
 }
 
 /* ============ 背景繪製 ============ */
@@ -380,7 +389,7 @@ function glow(col){
  const s=document.createElement('canvas');s.width=s.height=64;const c=s.getContext('2d');
  const g=c.createRadialGradient(32,32,0,32,32,32);
  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.16,rgba(col,.95));g.addColorStop(.45,rgba(col,.32));g.addColorStop(1,rgba(col,0));
- c.fillStyle=g;c.fillRect(0,0,64,64);glowCache[col]=s;return s;
+ c.fillStyle=g;c.fillRect(0,0,64,64);glowCache[col]=freeze(s);return s;
 }
 function dglow(x,y,r,col,a){if(r<=0||a<=0)return;ctx.globalAlpha=Math.min(1,a);ctx.drawImage(glow(col),x-r,y-r,r*2,r*2)}
 
@@ -418,11 +427,13 @@ function ring(x,y,R,col,max=.5,w=4){P({x,y,k:'ring',r:R,col,max,w,ground:true})}
 function txt(x,y,s,col,size){if(texts.length>120)texts.shift();texts.push({x,y,z:44,s:String(s),col,size,life:0,max:.95,vz:70,vx:rand(-20,20)})}
 function scorch(x,y,R){
  const sx=SX(x,y),sy=SY(y),rx=R*K*sAt(y),ry=R*GY;
- dctx.save();dctx.translate(sx,sy);dctx.scale(1,ry/rx);
- const g=dctx.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,'rgba(20,10,8,.6)');g.addColorStop(.55,'rgba(40,22,14,.35)');g.addColorStop(1,'rgba(40,22,14,0)');
- dctx.fillStyle=g;dctx.beginPath();dctx.arc(0,0,rx,0,TAU);dctx.fill();
- const g2=dctx.createRadialGradient(0,0,0,0,0,rx*.5);g2.addColorStop(0,'rgba(255,120,40,.35)');g2.addColorStop(1,'rgba(255,80,20,0)');
- dctx.fillStyle=g2;dctx.beginPath();dctx.arc(0,0,rx*.5,0,TAU);dctx.fill();dctx.restore();
+ for(const c of [dctx,gctx]){
+  c.save();c.translate(sx,sy);c.scale(1,ry/rx);
+  const g=c.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,'rgba(20,10,8,.6)');g.addColorStop(.55,'rgba(40,22,14,.35)');g.addColorStop(1,'rgba(40,22,14,0)');
+  c.fillStyle=g;c.beginPath();c.arc(0,0,rx,0,TAU);c.fill();
+  const g2=c.createRadialGradient(0,0,0,0,0,rx*.5);g2.addColorStop(0,'rgba(255,120,40,.35)');g2.addColorStop(1,'rgba(255,80,20,0)');
+  c.fillStyle=g2;c.beginPath();c.arc(0,0,rx*.5,0,TAU);c.fill();c.restore();
+ }
 }
 
 /* ============ 音效 ============ */
@@ -732,7 +743,7 @@ const SPR={};
 function loadSprites(){for(const [k,d] of Object.entries(SPR_DEF)){const S=SPR[k]={...d,ok:false};const im=new Image();
  im.onload=()=>{const cn=document.createElement('canvas');cn.width=im.width;cn.height=im.height;const c=cn.getContext('2d');if(d.filter)c.filter=d.filter;c.drawImage(im,0,0);c.filter='none';
   const wn=document.createElement('canvas');wn.width=im.width;wn.height=im.height;const w=wn.getContext('2d');w.drawImage(cn,0,0);w.globalCompositeOperation='source-in';w.fillStyle='#ffffff';w.fillRect(0,0,wn.width,wn.height);
-  S.img=cn;S.white=wn;S.cw=im.width/S.n;S.ch=im.height;S.ok=true};
+  S.img=freeze(cn);S.white=freeze(wn);S.cw=im.width/S.n;S.ch=im.height;S.ok=true};
  im.src=`units/${d.src||k}.png`;loadAnims(k,S)}}
 
 /* ============ 分格動畫（美術需求單 001：public/assets/battle/<單位>/<動作>.png） ============
@@ -746,7 +757,7 @@ const ANIM_N={idle:4,walk:6,attack:6,hit:3};
 const ANIM_CELL=256,ANIM_FPS_IDLE=6,OLD_CHAR=.9;                 // OLD_CHAR：舊 units/*.png 角色約佔格高 90%，新圖縮放到同樣身高
 function prepSheet(im,filter){const cn=document.createElement('canvas');cn.width=im.width;cn.height=im.height;const c=cn.getContext('2d');if(filter)c.filter=filter;c.drawImage(im,0,0);c.filter='none';
  const wn=document.createElement('canvas');wn.width=im.width;wn.height=im.height;const w=wn.getContext('2d');w.drawImage(cn,0,0);w.globalCompositeOperation='source-in';w.fillStyle='#ffffff';w.fillRect(0,0,wn.width,wn.height);
- return {img:cn,white:wn}}
+ return {img:freeze(cn),white:freeze(wn)}}
 function measureIdle(cn,n){                                       // 量 idle 各格的角色高度與腳底，換算顯示比例
  const d=cn.getContext('2d').getImageData(0,0,cn.width,cn.height).data,W=cn.width,H=cn.height,cw=W/n;let top=H,foot=0;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4+3]>32){if(y<top)top=y;if(y>foot)foot=y}
@@ -1150,8 +1161,7 @@ function render(rdt){
  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
  G.shake*=Math.pow(.02,rdt);const sh=G.shake>.3?G.shake:0;
  ctx.save();if(sh)ctx.translate(rand(-sh,sh)*.6,rand(-sh,sh)*.6);
- ctx.drawImage(bg,-20,-20,W+40,H+40);
- ctx.drawImage(decal,0,0,W,H);
+ ctx.drawImage(ground,-20,-20,W+40,H+40);
  ensureClouds();
  for(const c of cshadows){c.x+=c.v*rdt;if(c.x>FW+500)c.x=-500;const x=SX(c.x,c.y),y=SY(c.y),rx=c.r*K*sAt(c.y);ctx.globalAlpha=.16;ctx.save();ctx.translate(x,y);ctx.scale(1,GY/(K*sAt(c.y))*.9);ctx.drawImage(glow('#000000'),-rx,-rx,rx*2,rx*2);ctx.restore()}
  ctx.globalAlpha=1;
@@ -1262,7 +1272,7 @@ function cutBand(h,p){
 /* ============ 流程與介面 ============ */
 let bannerT=0;
 function banner(main,sub,col){const b=$('#banner');b.querySelector('.bmain').textContent=main;b.querySelector('.bsub').textContent=sub;b.style.setProperty('--bc',col||'#ff8a4a');b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
-function clearWorld(){units=[];projs=[];parts=[];timers=[];texts=[];cutin=null;if(dctx)dctx.clearRect(0,0,W,H)}
+function clearWorld(){units=[];projs=[];parts=[];timers=[];texts=[];cutin=null;if(dctx){dctx.clearRect(0,0,W,H);rebuildGround()}}
 function startDemo(){
  clearWorld();G.reinf=null;G.phase='demo';G.demoEnd=0;G.stage=2;G.wave=2;G.sel=-1;
  makeCPs();G.sq=[0,1,2].map(()=>({order:null,stance:'hold'}));
@@ -1318,7 +1328,7 @@ function startWave(){
 function afterWave(){
  const bonus=30+G.stage*12+(G.wave===3?120:0)+cps.filter(c=>c.owner==='a').length*15+(campCP()?.owner==='a'?30:0);G.gold+=bonus;AU.play('coin');
  const held=cps.filter(c=>c.owner==='a').length;
- if(G.wave===3){G.stage++;G.wave=1;dctx.clearRect(0,0,W,H)}else G.wave++;
+ if(G.wave===3){G.stage++;G.wave=1;dctx.clearRect(0,0,W,H);rebuildGround()}else G.wave++;
  units=units.filter(u=>u.team===0&&(!u.dead||u.hero));
  for(const u of units){if(u.dead){u.dead=false;u.deadT=0;u.hp=u.maxHp*.5}else u.hp=Math.min(u.maxHp,u.hp+u.maxHp*.35);u.frozen=0;u.kx=u.ky=0;u.target=null;u.dash=null;u.channel=0}
  projs=[];timers=[];makeCPs();formation();defaultOrders();G.phase='prep';showPrep(`獲得軍資 ${bonus}${held?`（含據點 ${held} 座加成）`:''}`);
