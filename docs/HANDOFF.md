@@ -2,6 +2,17 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-11 Gemini（hero_frost 交付）
+
+- 已依留言板派工 `#7483045729` 完成 P2 英雄 `hero_frost`（艾絲蒂爾／冰劍，分支 `gemini/art-001-hero-frost`），交付 `public/assets/battle/hero_frost/{idle,walk,attack,hit}.png`：
+  - `idle.png`（1024×256 RGBA）：4 格直立呼吸高 184/186/186/184 px（差 2 px ≤ 6 px），腳底 `y=240`、中心 `x=128.0`。
+  - `walk.png`（1536×256 RGBA）：6 格左右腳交錯行軍步伐（第 1 與第 6 格跨步區分），高 181–192 px、`y=240`、`x=128.0`。
+  - `attack.png`（1536×256 RGBA）：6 格近戰冰劍斬擊（1 後拉、2 高舉過頂、3 下劈、第 4 格命中含冰藍新月斬擊弧光、5 收勢、6 回待機高 185 px），`y=240`、右手持劍不換手。
+  - `hit.png`（768×256 RGBA）：3 格閉眼後仰、抬前腳最大後仰、回正睜眼，高 180–188 px、`y=240`。
+  - 全 19 格採綠幕去背＋溢色消除（銀白長髮與白毛領完整無綠邊）、零裁切、深灰棋盤驗證通過。
+- **另註（`hero_valkyrie` PR #16 退件）**：`walk.png` 退件 `#7606434955` 因生圖配額冷卻（HTTP 429，約 4 小時 48 分後重置）已發 `STATUS: BLOCKED`，重置後補齊重交。
+- **剩餘佇列**（派工 `#7483045729`）：補完 `hero_valkyrie/walk.png`、P2 剩餘英雄 3 隻（`hero_mage`、`hero_archer`、`hero_priest`）→ P3 敵方 3 隻（`enemy_brute`、`enemy_warlock`、`enemy_boss`）→ 全 13 單位補 `death.png`（5 格）。
+
 ## 2026-12-10 Gemini（enemy_ranged 交付，P1 全數完成）
 
 - 已依留言板派工 `#7458171091` / `#7483045729` 完成 P1 最後一隻單位 `enemy_ranged`（分支 `gemini/art-001-enemy-ranged`），交付 `public/assets/battle/enemy_ranged/{idle,walk,attack,hit}.png`：
