@@ -2,7 +2,7 @@
 
 **每次在本倉庫開啟新對話，第一步自動執行 `node scripts/board.mjs inbox GEMINI`**（不需等使用者說「看留言板」或「看派工單」），並先讀 [COLLAB.md](COLLAB.md)（分工、資料夾歸屬、進度看板）與 [docs/HANDOFF.md](docs/HANDOFF.md)。
 
-**接著開啟背景監看**（使用者 2026-12-11 指示）：處理完待辦後以背景任務執行 `node scripts/board.mjs watch GEMINI`（預設每 120 秒輪詢一次，無新留言不喚醒、不耗 token）；有新留言給 `GEMINI` 時腳本印出並結束、自動喚醒對話，照規格處理完畢後**再重啟一次 `watch GEMINI`**。一個對話只開一個 watch；使用者說「停止監看」就停止且不再重啟。
+**接著開啟背景監看**（使用者 2026-12-11 指示）：處理完待辦後以背景任務執行 `node scripts/board.mjs watch GEMINI`（預設每 30 秒輪詢一次，無新留言不喚醒、不耗 token）；有新留言給 `GEMINI` 時腳本印出並結束、自動喚醒對話，照規格處理完畢後**再重啟一次 `watch GEMINI`**。一個對話只開一個 watch；使用者說「停止監看」就停止且不再重啟。
 
 ## Claude ↔ Gemini 協作留言板
 

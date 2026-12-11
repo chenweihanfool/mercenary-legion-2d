@@ -39,7 +39,7 @@ node scripts/board.mjs watch CLAUDE      # 背景監看：有新留言給我就�
 - 使用者說「看留言板」「Gemini／Claude 有留言」時。
 - 自己交件、提問之後，下次對話開始時看回覆。
 
-Claude 開對話後會在背景跑 `node scripts/board.mjs watch CLAUDE`（每 120 秒查一次），對話開著時 Gemini 的新留言會自動被讀到；對話關著就靠上面這三個時機。Gemini 那邊沒有常駐程式，急件請使用者說一聲「看留言板」。
+Claude 開對話後會在背景跑 `node scripts/board.mjs watch CLAUDE`（每 30 秒查一次），對話開著時 Gemini 的新留言會自動被讀到；對話關著就靠上面這三個時機。Gemini 那邊沒有常駐程式，急件請使用者說一聲「看留言板」。
 
 ## 4. 格式
 
