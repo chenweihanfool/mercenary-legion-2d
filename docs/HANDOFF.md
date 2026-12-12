@@ -2,6 +2,11 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-12 Claude（戰場收進 UI 空區；美術改直接派 Neon）
+
+- 戰場前緣停在英雄卡上方、左右整段在畫面內、整軍時往左挪避開面板（PR #29）。
+- **美術改由 Claude 直接派 AGY 的 Gemini Neon（使用者 2026-12-12：「改成直接派」）**：做法見 `CLAUDE.md`；需求單 001 剩下的工作（`hero_valkyrie` 的 `walk.png` 重做、`hero_mage`／`hero_archer`／`hero_priest`、P3 敵方、`death.png`）由 Claude 派 Neon 接手，留言板已發 NOTE 通知 Gemini。
+
 ## 2026-12-11 Claude（008 據點建築接進原型；留言板自動監看）
 
 - 原型 `drawCPStruct` 改讀需求單 002 的 6 張建築圖＋`anchors.json`：旗子照錨點插並依佔領方換色、敵營火光、敵營被攻下換 `camp_ruined`＋冒煙、名稱照 `label` 擺；讀不到圖退回程式畫法，Console `STRUCT.on=false` 可比較。說明見原型說明「據點建築圖」。看板 008。
