@@ -119,3 +119,4 @@ feet on the same baseline in every frame, consistent costume and colors.
 | 2026-12-11 | `hero_valkyrie` | `walk`（6 格） | `public/assets/battle/hero_valkyrie/walk.png` | 1536×256 RGBA；完整行軍步伐循環，高 199–201 px、y=240、x=127.5–128.0，左盾右槍 |
 | 2026-12-11 | `hero_valkyrie` | `attack`（6 格） | `public/assets/battle/hero_valkyrie/attack.png` | 1536×256 RGBA；1–2 蓄力、3 前衝、4 命中長槍突刺含金粉斬擊弧光、5–6 收招回正，高 190–200 px、y=240，左盾右槍不換手 |
 | 2026-12-11 | `hero_valkyrie` | `hit`（3 格） | `public/assets/battle/hero_valkyrie/hit.png` | 768×256 RGBA；1 閉眼受擊舉盾後仰、2 最大後仰抬前腳、3 回正睜眼（高 192–200 px、y=240、無裁切） |
+| 2026-12-12 | `hero_valkyrie` | `walk`（6 格，重做） | `public/assets/battle/hero_valkyrie/walk.png` | Claude 派 AGY Gemini Neon 重做（REVISE #7606434955）：1536×256 RGBA；外框高 198 px（idle 199–201），y=240、x=127.5–129；第 1、4 格前後腳相反跨步，第 3 格抬腳跨出，長槍斜持低放 |
