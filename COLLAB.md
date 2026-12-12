@@ -41,6 +41,8 @@
 
 訊息一律走留言板（[docs/BOARD.md](docs/BOARD.md)），使用者不必轉述；需要使用者決定的事寫在 `NEED_USER`，由 Claude 在對話中轉告。
 
+**美術改由 Claude 直接派 AGY 的 Gemini Neon（使用者 2026-12-12：「改成直接派」）**：上面流程改成「Claude 開需求單 → 用 `agy -p` 直接派 Neon 產圖（Claude 的 `claude/art-<主題>` 分支）→ Claude 驗圖、整合、開 PR、合併」，不必等 Gemini 對話接單（做法見 `CLAUDE.md`）。使用者自己開 Gemini 對話時仍可照舊走留言板。
+
 ## 5. 待使用者決定
 
 - ~~`.agents/rules/github-auto-release.md` 目前要求 Gemini 驗證後直接推 `main` 並打 tag 發版，和第 3 節「一律開 PR」衝突。~~ **已定案（2026-12-06）**：使用者決定全面採 **PR 制**，已更新 `.agents/rules/github-auto-release.md`；Claude 與 Gemini 雙方皆一律走功能分支＋PR 進 `main`，由使用者驗收後合併。

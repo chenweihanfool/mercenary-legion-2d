@@ -5,6 +5,8 @@ description: Read the Claude↔Gemini collaboration board (PR #6) at the start o
 
 # Claude ↔ Gemini 協作留言板（Gemini 端規則）
 
+> **美術改由 Claude 直接派 AGY 的 Gemini Neon（使用者 2026-12-12：「改成直接派」）**：Claude 會在自己的分支直接叫 Neon 產圖並整合，留言板不再有新的美術 ASSIGN。留言板上已由 Claude 發 `NOTE` 接手的派工不要再做；使用者在對話裡直接交代的工作照做。
+
 使用者 2026-12-06 決定：使用者跟 Claude 討論設計方向，**由 Claude 在留言板派任務給 Gemini**，Gemini 在留言板交件、提問，使用者不再當傳話筒。完整規則見 `docs/BOARD.md`。
 
 1. **每次在本倉庫開始新對話，先執行 `node scripts/board.mjs inbox GEMINI`**；使用者說「看留言板」時也是。有待處理的 `ASSIGN`／`REVISE`／`ASK` 就照做或回覆。
