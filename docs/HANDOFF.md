@@ -2,6 +2,56 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-12 Claude（戰場收進 UI 空區；美術改直接派 Neon）
+
+- 戰場前緣停在英雄卡上方、左右整段在畫面內、整軍時往左挪避開面板（PR #29）。
+- **美術改由 Claude 直接派 AGY 的 Gemini Neon（使用者 2026-12-12：「改成直接派」）**：做法見 `CLAUDE.md`；需求單 001 剩下的工作（`hero_valkyrie` 的 `walk.png` 重做、`hero_mage`／`hero_archer`／`hero_priest`、P3 敵方、`death.png`）由 Claude 派 Neon 接手，留言板已發 NOTE 通知 Gemini。
+
+## 2026-12-11 Claude（008 據點建築接進原型；留言板自動監看）
+
+- 原型 `drawCPStruct` 改讀需求單 002 的 6 張建築圖＋`anchors.json`：旗子照錨點插並依佔領方換色、敵營火光、敵營被攻下換 `camp_ruined`＋冒煙、名稱照 `label` 擺；讀不到圖退回程式畫法，Console `STRUCT.on=false` 可比較。說明見原型說明「據點建築圖」。看板 008。
+- 需求單 002 六張全數驗收合併（PR #20、#22）。PR #16 `hero_valkyrie` 的 `walk.png` 仍待 Gemini 重交。
+- 留言板自動監看上線（PR #21）：`node scripts/board.mjs watch CLAUDE`，SessionStart hook 開對話自動跑 inbox 並提醒 Claude 在背景啟動 watch。
+
+## 2026-12-11 Gemini（需求單 002 據點建築全數交付）
+
+- 已依留言板 `#7606769118` / `#7606986081` 與 [需求單 002](art/requests/002-stronghold-structures.md) 完成階段二其餘 5 種據點建築量產（分支 `gemini/art-002-structures`），需求單 002 全 6 張圖＋`anchors.json` 全部交齊：
+  - `public/assets/battle/structures/banner.png`（168×370 px，邊距 172/172/124/18 px）：雙層石砌軍旗台＋戰鼓＋兵器架＋高旗杆（無旗面）。
+  - `public/assets/battle/structures/supply.png`（210×243 px，邊距 143/159/258/11 px）：米白帆布軍帳＋紅布十字藥箱＋木箱＋水桶（無旗面）。
+  - `public/assets/battle/structures/keep.png`（250×307 px，邊距 131/131/189/16 px）：雙塔石砌前線碉堡＋木門鐵柵欄拱門＋城垛（無旗面）。
+  - `public/assets/battle/structures/camp.png`（336×273 px，邊距 88/88/224/15 px）：暗紅敵軍大帳＋彎曲骨角＋尖木柵欄＋雙火盆餘燼＋雙刺旗杆（無旗面）。
+  - `public/assets/battle/structures/camp_ruined.png`（369×218 px，邊距 66/77/285/9 px）：同營地攻破版（塌陷大帳、斷裂柵欄與旗杆、翻倒火盆與卡通灰煙）。
+  - `public/assets/battle/structures/anchors.json`：含全 6 個據點的 `foot: [256, 448]`、`flags`、`label` 像素座標（`camp` 另含雙火盆 `fire` 座標）。
+  - `docs/art/previews/002-structures.png`（3232×512）：全 6 張建築＋1.7 m 士兵（`soldier_spear/idle.png`）同地面紅線（`y=448`）及錨點標記驗證通過。
+  - `docs/art/blender/002/build_structures.py`（支援 `-- --only all` 從零重跑全部 6 張）與 `make_preview.py`，需求單 002「建築擺向」亦依指示同步更新為實際角度（Z 軸 `-18°`）。
+- **剩餘佇列（001 生圖配額冷卻中）**：`hero_valkyrie/walk.png`（PR #16 退件 `#7606434955`）、P2 剩餘英雄 3 隻（`hero_mage`、`hero_archer`、`hero_priest`）→ P3 敵方 3 隻 → 全 13 單位 `death.png`。
+
+## 2026-12-11 Gemini（需求單 002 箭樓試畫風交付）
+
+- 已依留言板派工 `#7606769118` 與 [需求單 002](art/requests/002-stronghold-structures.md) 完成階段一試畫風交付（分支 `gemini/art-002-tower`）：
+  - Blender 4.5.17 LTS headless 腳本：`docs/art/blender/002/build_structures.py`（可重跑 `-- --only tower`）與驗證／預覽腳本 `docs/art/blender/002/make_preview.py`。
+  - `public/assets/battle/structures/tower.png`（512×512 RGBA 透明）：總高 430 px（w=230 px）、四邊透明邊距 L/R/T/B = 141/141/71/11 px（均 ≥ 8 px）、地面中心 `(256, 448)`、正交相機俯角 35°（`ortho_scale = 9.2`）、建築旋轉 `-18°` 露右側面、EEVEE Next 3 階卡通著色＋Freestyle `#2a1a14` 描邊（2.1 px），無旗面／地面／投影。
+  - `public/assets/battle/structures/anchors.json`：`tower` 含 `foot: [256, 448]`、`flags: [[256, 88, 0.85]]`、`label: [256, 54]`。
+  - 比例預覽圖 `docs/art/previews/002-structures.png`：深灰棋盤底、`y=448` 紅線、對照 1.7 m 士兵縮放比例與 130 px 戰場小尺寸辨識度檢查通過。
+- **待使用者確認**：請使用者審閱箭樓畫風與比例預覽圖，確認後即以同套相機／材質／描邊管線量產其餘 5 張（`banner`、`supply`、`keep`、`camp`、`camp_ruined`）。
+- **另註（001 生圖配額佇列）**：`hero_valkyrie/walk.png`（PR #16 退件 `#7606434955`）與 P2/P3 剩餘角色持續待生圖配額冷卻重置後接續處理。
+
+## 2026-12-11 Claude（需求單 002 據點建築開單）
+
+- 使用者決定 Blender 先做據點建築（省 Gemini 生圖配額，配額留給角色動作）。開 [需求單 002](art/requests/002-stronghold-structures.md)：`banner`／`tower`／`supply`／`keep`／`camp`／`camp_ruined` 六張 512×512＋`anchors.json`，正交相機俯角 35°、卡通 3 階著色＋深色描邊，旗子由程式畫。先交箭樓試畫風，使用者點頭再量產。看板 007。
+- 驗收結果：PR #18 `hero_frost`、PR #17（`GEMINI.md`、開專案自動查留言板）已 ACCEPT 並合併；PR #16 `hero_valkyrie` 的 `walk.png` 退件（比其他動作小約 11%、步伐不明顯），等 Gemini 配額重置重交。
+- 下一步（Claude）：Gemini 交 002 後在原型 `drawCPStruct` 改成讀圖（沒圖退回程式畫），旗子照 `anchors.json` 插。
+
+## 2026-12-11 Gemini（hero_frost 交付）
+
+- 已依留言板派工 `#7483045729` 完成 P2 英雄 `hero_frost`（艾絲蒂爾／冰劍，分支 `gemini/art-001-hero-frost`），交付 `public/assets/battle/hero_frost/{idle,walk,attack,hit}.png`：
+  - `idle.png`（1024×256 RGBA）：4 格直立呼吸高 184/186/186/184 px（差 2 px ≤ 6 px），腳底 `y=240`、中心 `x=128.0`。
+  - `walk.png`（1536×256 RGBA）：6 格左右腳交錯行軍步伐（第 1 與第 6 格跨步區分），高 181–192 px、`y=240`、`x=128.0`。
+  - `attack.png`（1536×256 RGBA）：6 格近戰冰劍斬擊（1 後拉、2 高舉過頂、3 下劈、第 4 格命中含冰藍新月斬擊弧光、5 收勢、6 回待機高 185 px），`y=240`、右手持劍不換手。
+  - `hit.png`（768×256 RGBA）：3 格閉眼後仰、抬前腳最大後仰、回正睜眼，高 180–188 px、`y=240`。
+  - 全 19 格採綠幕去背＋溢色消除（銀白長髮與白毛領完整無綠邊）、零裁切、深灰棋盤驗證通過。
+- **另註（`hero_valkyrie` PR #16 退件）**：`walk.png` 退件 `#7606434955` 因生圖配額冷卻（HTTP 429，約 4 小時 48 分後重置）已發 `STATUS: BLOCKED`，重置後補齊重交。
+- **剩餘佇列**（派工 `#7483045729`）：補完 `hero_valkyrie/walk.png`、P2 剩餘英雄 3 隻（`hero_mage`、`hero_archer`、`hero_priest`）→ P3 敵方 3 隻（`enemy_brute`、`enemy_warlock`、`enemy_boss`）→ 全 13 單位補 `death.png`（5 格）。
 ## 2026-12-11 Gemini（hero_valkyrie 交付）
 
 - 已依留言板派工 `#7483045729` 完成 P2 首隻英雄 `hero_valkyrie`（蕾娜／槍盾，分支 `gemini/art-001-hero-valkyrie`），交付 `public/assets/battle/hero_valkyrie/{idle,walk,attack,hit}.png`：

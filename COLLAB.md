@@ -41,6 +41,8 @@
 
 訊息一律走留言板（[docs/BOARD.md](docs/BOARD.md)），使用者不必轉述；需要使用者決定的事寫在 `NEED_USER`，由 Claude 在對話中轉告。
 
+**美術改由 Claude 直接派 AGY 的 Gemini Neon（使用者 2026-12-12：「改成直接派」）**：上面流程改成「Claude 開需求單 → 用 `agy -p` 直接派 Neon 產圖（Claude 的 `claude/art-<主題>` 分支）→ Claude 驗圖、整合、開 PR、合併」，不必等 Gemini 對話接單（做法見 `CLAUDE.md`）。使用者自己開 Gemini 對話時仍可照舊走留言板。
+
 ## 5. 待使用者決定
 
 - ~~`.agents/rules/github-auto-release.md` 目前要求 Gemini 驗證後直接推 `main` 並打 tag 發版，和第 3 節「一律開 PR」衝突。~~ **已定案（2026-12-06）**：使用者決定全面採 **PR 制**，已更新 `.agents/rules/github-auto-release.md`；Claude 與 Gemini 雙方皆一律走功能分支＋PR 進 `main`，由使用者驗收後合併。
@@ -49,11 +51,13 @@
 
 | 編號 | 項目 | 負責 | 狀態 | 分支／PR | 備註 |
 |---|---|---|---|---|---|
-| 001 | 戰場小人分格動畫（走路／攻擊／受擊） | Gemini | 待整合 | `gemini/art-001-hero-valkyrie` | P1 全 5 單位已合併；本次交付 P2 首隻英雄 `hero_valkyrie`（idle/walk/attack/hit），待接續 P2 剩餘（`hero_frost`、`hero_mage`、`hero_archer`、`hero_priest`）→ P3 敵方 3 隻 → `death.png` |
+| 001 | 戰場小人分格動畫（走路／攻擊／受擊） | Claude（派 AGY Neon） | 待整合 | `claude/valkyrie-walk` | P1 全 5 單位、`hero_frost` 已合併；`hero_valkyrie` walk 重做完成（含 Gemini 原交的 idle/attack/hit，PR #16 併入）；2026-12-12 起改由 Claude 直接派 Neon，接續 `hero_mage`、`hero_archer`、`hero_priest` → P3 敵方 3 隻 → `death.png` |
 | 002 | 2D 戰場原型（Opus 版）：據點、敵營增援、方陣、程序動畫、奧義演出 | Claude | 待驗收 | `claude/opus-prototype` | `public/prototypes/opus-legion/`，說明見 [docs/design/prototype-opus-legion.md](docs/design/prototype-opus-legion.md) |
 | 003 | 方向決定：2D 戰場、模擬與渲染分離、3D 只留給城池畫面 | 使用者＋Claude | 完成 | — | [docs/design/2026-12-direction.md](docs/design/2026-12-direction.md) |
 | 004 | 原型讀取需求單 001 的分格圖（有圖用圖、沒圖退回程序動畫） | Claude | 待驗收 | `claude/004-battle-anims` | 槍兵已換上分格圖；說明見原型說明「分格動畫」 |
 | 005 | 正式專案：戰鬥模擬抽離成純邏輯模組＋2D 渲染層，原 3D 戰場程式歸檔 | Claude | 待開始 | — | 見方向文件「下一步」 |
 | 006 | 垂直切片遊戲設計文件（戰鬥＋養成＋城池＋分封四層） | Claude | 待開始 | — | |
+| 007 | 戰場據點建築 5 種＋敵營被攻破（Blender 渲染，需求單 002） | Gemini | 待整合 | `gemini/art-002-structures` | [需求單 002](docs/art/requests/002-stronghold-structures.md)；全 6 張（`tower` 已合併 PR #20，本次交付 `banner`、`supply`、`keep`、`camp`、`camp_ruined`＋完整 `anchors.json`＋6 建築比例預覽圖）全數交齊 |
+| 008 | 原型讀取需求單 002 的據點建築圖（旗子、火光、攻破換圖；沒圖退回程式畫） | Claude | 待驗收 | `claude/008-structures` | 說明見原型說明「據點建築圖」 |
 
 狀態只用：`待開始`／`進行中`／`待美術`／`待整合`／`待驗收`／`完成`／`擱置`。

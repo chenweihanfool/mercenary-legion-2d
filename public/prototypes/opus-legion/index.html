@@ -36,7 +36,7 @@ button{font-family:inherit;cursor:pointer}
 .card.sel{outline:2px solid #fff;outline-offset:2px}
 .card .ub{margin-top:5px;width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(243,211,138,.25);color:#9c8f80;border-radius:3px;font-size:12px;padding:3px 4px;letter-spacing:.08em;text-align:left}
 .card.ready .ub{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#000),transparent);color:#fff;border-color:var(--c);text-shadow:0 0 8px var(--c);font-weight:700}
-.card .sqi{font-size:11px;color:#b9a07a;letter-spacing:.05em}
+.card .sqi{font-size:11px;line-height:1.35;margin-top:1px;color:#b9a07a;letter-spacing:.05em}
 #hSel{font-size:13px}
 #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:rgba(12,8,18,.88);border:1px solid rgba(243,211,138,.5);padding:8px 18px;border-radius:3px;font-size:14px;letter-spacing:.1em;z-index:16;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
@@ -70,10 +70,11 @@ button{font-family:inherit;cursor:pointer}
 .cmds{position:absolute;left:16px;bottom:18px;display:flex;flex-direction:column;gap:8px}
 .cmds .sbtn{padding:10px 16px;font-size:15px}
 .cards{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:12px}
-.card{width:230px;height:84px;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;background:linear-gradient(180deg,rgba(26,18,32,.92),rgba(10,7,14,.92));border:1px solid rgba(243,211,138,.3);border-radius:4px;position:relative;cursor:pointer;overflow:hidden}
+body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 689px))}
+.card{width:230px;min-height:84px;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;background:linear-gradient(180deg,rgba(26,18,32,.92),rgba(10,7,14,.92));border:1px solid rgba(243,211,138,.3);border-radius:4px;position:relative;cursor:pointer;overflow:hidden}
 .card img{width:70px;height:70px;object-fit:cover;object-position:50% 16%;border-radius:3px;border:1px solid rgba(255,255,255,.15)}
 .card .ci{flex:1;min-width:0}
-.card .cn{font-size:15px;font-weight:700;letter-spacing:.1em;display:flex;justify-content:space-between}
+.card .cn{font-size:15px;font-weight:700;letter-spacing:.1em;display:flex;justify-content:space-between;padding-right:16px}
 .card .cn small{color:#d9c08a;font-weight:400;font-size:12px}
 .bar{height:7px;background:rgba(255,255,255,.08);border-radius:4px;margin-top:5px;overflow:hidden}
 .bar i{display:block;height:100%;width:50%;border-radius:4px;transition:width .12s}
@@ -114,7 +115,8 @@ button{font-family:inherit;cursor:pointer}
 #result h2{font-size:clamp(44px,6vw,72px);letter-spacing:.3em;color:#ffdcc0;text-shadow:0 0 30px #c03030}
 #result p{margin:16px 0 28px;color:#d8c7a8;letter-spacing:.2em;font-size:18px;text-align:center;line-height:1.9}
 #pause{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:48px;letter-spacing:.5em;z-index:14;pointer-events:none;text-shadow:0 0 20px #000;background:rgba(0,0,0,.35)}
-@media (max-width:1100px){.card{width:178px;height:auto}.card .sqi,.card kbd{display:none}.card img{width:54px;height:62px}.plaque{top:58px}}
+@media (max-width:1100px){.card{width:178px;height:auto}.card .sqi,.card kbd{display:none}.card .cn{padding-right:0}.card img{width:54px;height:62px}.plaque{top:58px}}
+@media (max-width:1100px){body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 611px))}}
 @media (max-width:760px){#prep{width:250px}.cmds{bottom:120px}.tl .chip:nth-child(n+3){display:none}}
 </style>
 </head>
@@ -182,6 +184,11 @@ button{font-family:inherit;cursor:pointer}
 'use strict';
 const $=s=>document.querySelector(s);
 const cv=$('#c'),ctx=cv.getContext('2d');
+// Firefox（Canvas 沒有硬體加速時）每次從「普通畫布」貼圖都要先複製整張來源畫布，精靈圖表一幀貼幾十次就吃掉大半時間；
+// ImageBitmap 不會變，不必複製。freeze(畫布) 登記之後不再改動的畫布，主畫布的 drawImage 自動改貼它的 ImageBitmap（還沒轉好就照舊貼畫布）。
+const BMP=new WeakMap();
+function freeze(cn){const v=cn.__fz=(cn.__fz||0)+1;BMP.delete(cn);if(self.createImageBitmap)createImageBitmap(cn).then(b=>{if(cn.__fz===v)BMP.set(cn,b);else b.close()}).catch(()=>{});return cn}
+{const di=ctx.drawImage;ctx.drawImage=function(s,...a){return di.call(this,BMP.get(s)||s,...a)}}
 const TAU=Math.PI*2;
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -231,16 +238,43 @@ const sAt=y=>.74+.26*(y/FD);
 const SX=(x,y)=>cxs+(x-FW/2)*K*sAt(y);
 const SY=(y,z=0)=>gTop+(y/FD)*(gBot-gTop)-z*K*sAt(y);
 const US=y=>K*sAt(y)*1.7;
-const bg=document.createElement('canvas'),fg=document.createElement('canvas'),decal=document.createElement('canvas');
-let dctx=null;
+const bg=document.createElement('canvas'),fg=document.createElement('canvas'),decal=document.createElement('canvas'),ground=document.createElement('canvas');
+let dctx=null,gctx=null;
+// 地面圖＝背景＋焦痕，每幀只貼一張（原本背景、焦痕各貼一張全螢幕）。比畫面四邊各多 20px，留給震動。
+// 焦痕同時印在 decal（換解析度時保留用）與地面圖；清掉焦痕或換解析度後要 rebuildGround()。
+function rebuildGround(){ground.width=Math.round((W+40)*DPR);ground.height=Math.round((H+40)*DPR);gctx=ground.getContext('2d');
+ gctx.setTransform(DPR,0,0,DPR,20*DPR,20*DPR);gctx.drawImage(bg,-20,-20,W+40,H+40);gctx.drawImage(decal,0,0,W,H)}
 function mk(cn){cn.width=Math.round(W*DPR);cn.height=Math.round(H*DPR);const c=cn.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);return c}
+// 自動畫質：繪圖耗時跟畫布像素數成正比（Linux Firefox 等沒有 Canvas 硬體加速時尤其明顯），
+// 持續掉到約 40 FPS 以下就把內部繪製解析度降到 CSS 原生（DPR 1）為止；再低畫面太糊（使用者 2026-12-12 不接受 0.6）。介面文字是 DOM，不受影響。網址加 ?hq 關閉自動降級。
+const QL=(()=>{const b=Math.min(2,window.devicePixelRatio||1);return [...new Set([b,Math.min(b,1)])]})();
+let QI=0;const AQ={on:!new URLSearchParams(location.search).has('hq'),ema:16,slow:0,warm:2};
+function qualityTick(dt,ms){
+ if(!AQ.on||QI>=QL.length-1||document.hidden||cutin)return;
+ if(AQ.warm>0){AQ.warm-=dt;return}
+ AQ.ema+=(ms-AQ.ema)*.08;
+ if(AQ.ema>25){AQ.slow+=dt;if(AQ.slow>1.5){QI++;const keep=document.createElement('canvas');keep.width=decal.width;keep.height=decal.height;keep.getContext('2d').drawImage(decal,0,0);
+  layout();dctx.save();dctx.setTransform(1,0,0,1,0,0);dctx.drawImage(keep,0,0,decal.width,decal.height);dctx.restore();rebuildGround();AQ.ema=16;AQ.slow=0;AQ.warm=1.5}}
+ else AQ.slow=0;
+}
+document.addEventListener('visibilitychange',()=>{AQ.warm=1.5;AQ.slow=0});
+// 整軍面板開著時戰場往左挪，讓敵軍營地（世界 x≈1420 以內）不被面板蓋住；最多挪畫面寬 15%。
+// 用 offsetLeft（不含滑入動畫的 transform）。面板開關時 syncPan() 重算，焦痕跟著平移。
+function prepPan(){const p=document.getElementById('prep');if(!p||p.classList.contains('hidden'))return 0;
+ const pl=p.offsetLeft;return pl>0?Math.min(W*.15,Math.max(0,W/2+620*K-(pl-20))):0}
+function syncPan(){if(!W)return;const nx=W/2-prepPan();if(Math.abs(nx-cxs)<.5)return;const dx=(nx-cxs)*DPR;
+ const keep=document.createElement('canvas');keep.width=decal.width;keep.height=decal.height;keep.getContext('2d').drawImage(decal,0,0);
+ layout();dctx.save();dctx.setTransform(1,0,0,1,0,0);dctx.drawImage(keep,dx,0);dctx.restore();rebuildGround()}
 function layout(){
- DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
+ DPR=QL[QI];W=innerWidth;H=innerHeight;
  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
- horizon=H*.36;gTop=H*.47;gBot=H*.93;cxs=W/2;
- K=Math.min(W/(FW*.95),(gBot-gTop)/FD*2.4);
+ // 戰場前緣停在下方英雄卡之上、左右兩端整段留在畫面內（原本 gBot=.93H、寬度 FW*1.05 倍，前排被英雄卡蓋住、右側超出畫面）
+ const cr=document.getElementById('cards').getBoundingClientRect(),reserve=Math.max(W<=1100?102:133,cr.height>0?H-cr.top:0);   // 卡片內容還沒填滿時量到的偏矮，取實測值（1536 寬 133、≤1100 寬 102）為下限
+ horizon=H*.36;gTop=H*.47;gBot=Math.max(gTop+H*.25,Math.min(H*.93,H-reserve-10));
+ K=Math.min((W-40)/FW,(gBot-gTop)/FD*2.4);
+ cxs=W/2-prepPan();
  GY=(gBot-gTop)/FD;
- buildBG();buildFG();dctx=mk(decal);
+ buildBG();buildFG();freeze(fg);dctx=mk(decal);rebuildGround();
 }
 
 /* ============ 背景繪製 ============ */
@@ -365,7 +399,7 @@ function glow(col){
  const s=document.createElement('canvas');s.width=s.height=64;const c=s.getContext('2d');
  const g=c.createRadialGradient(32,32,0,32,32,32);
  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.16,rgba(col,.95));g.addColorStop(.45,rgba(col,.32));g.addColorStop(1,rgba(col,0));
- c.fillStyle=g;c.fillRect(0,0,64,64);glowCache[col]=s;return s;
+ c.fillStyle=g;c.fillRect(0,0,64,64);glowCache[col]=freeze(s);return s;
 }
 function dglow(x,y,r,col,a){if(r<=0||a<=0)return;ctx.globalAlpha=Math.min(1,a);ctx.drawImage(glow(col),x-r,y-r,r*2,r*2)}
 
@@ -403,11 +437,13 @@ function ring(x,y,R,col,max=.5,w=4){P({x,y,k:'ring',r:R,col,max,w,ground:true})}
 function txt(x,y,s,col,size){if(texts.length>120)texts.shift();texts.push({x,y,z:44,s:String(s),col,size,life:0,max:.95,vz:70,vx:rand(-20,20)})}
 function scorch(x,y,R){
  const sx=SX(x,y),sy=SY(y),rx=R*K*sAt(y),ry=R*GY;
- dctx.save();dctx.translate(sx,sy);dctx.scale(1,ry/rx);
- const g=dctx.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,'rgba(20,10,8,.6)');g.addColorStop(.55,'rgba(40,22,14,.35)');g.addColorStop(1,'rgba(40,22,14,0)');
- dctx.fillStyle=g;dctx.beginPath();dctx.arc(0,0,rx,0,TAU);dctx.fill();
- const g2=dctx.createRadialGradient(0,0,0,0,0,rx*.5);g2.addColorStop(0,'rgba(255,120,40,.35)');g2.addColorStop(1,'rgba(255,80,20,0)');
- dctx.fillStyle=g2;dctx.beginPath();dctx.arc(0,0,rx*.5,0,TAU);dctx.fill();dctx.restore();
+ for(const c of [dctx,gctx]){
+  c.save();c.translate(sx,sy);c.scale(1,ry/rx);
+  const g=c.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,'rgba(20,10,8,.6)');g.addColorStop(.55,'rgba(40,22,14,.35)');g.addColorStop(1,'rgba(40,22,14,0)');
+  c.fillStyle=g;c.beginPath();c.arc(0,0,rx,0,TAU);c.fill();
+  const g2=c.createRadialGradient(0,0,0,0,0,rx*.5);g2.addColorStop(0,'rgba(255,120,40,.35)');g2.addColorStop(1,'rgba(255,80,20,0)');
+  c.fillStyle=g2;c.beginPath();c.arc(0,0,rx*.5,0,TAU);c.fill();c.restore();
+ }
 }
 
 /* ============ 音效 ============ */
@@ -717,7 +753,7 @@ const SPR={};
 function loadSprites(){for(const [k,d] of Object.entries(SPR_DEF)){const S=SPR[k]={...d,ok:false};const im=new Image();
  im.onload=()=>{const cn=document.createElement('canvas');cn.width=im.width;cn.height=im.height;const c=cn.getContext('2d');if(d.filter)c.filter=d.filter;c.drawImage(im,0,0);c.filter='none';
   const wn=document.createElement('canvas');wn.width=im.width;wn.height=im.height;const w=wn.getContext('2d');w.drawImage(cn,0,0);w.globalCompositeOperation='source-in';w.fillStyle='#ffffff';w.fillRect(0,0,wn.width,wn.height);
-  S.img=cn;S.white=wn;S.cw=im.width/S.n;S.ch=im.height;S.ok=true};
+  S.img=freeze(cn);S.white=freeze(wn);S.cw=im.width/S.n;S.ch=im.height;S.ok=true};
  im.src=`units/${d.src||k}.png`;loadAnims(k,S)}}
 
 /* ============ 分格動畫（美術需求單 001：public/assets/battle/<單位>/<動作>.png） ============
@@ -731,7 +767,7 @@ const ANIM_N={idle:4,walk:6,attack:6,hit:3};
 const ANIM_CELL=256,ANIM_FPS_IDLE=6,OLD_CHAR=.9;                 // OLD_CHAR：舊 units/*.png 角色約佔格高 90%，新圖縮放到同樣身高
 function prepSheet(im,filter){const cn=document.createElement('canvas');cn.width=im.width;cn.height=im.height;const c=cn.getContext('2d');if(filter)c.filter=filter;c.drawImage(im,0,0);c.filter='none';
  const wn=document.createElement('canvas');wn.width=im.width;wn.height=im.height;const w=wn.getContext('2d');w.drawImage(cn,0,0);w.globalCompositeOperation='source-in';w.fillStyle='#ffffff';w.fillRect(0,0,wn.width,wn.height);
- return {img:cn,white:wn}}
+ return {img:freeze(cn),white:freeze(wn)}}
 function measureIdle(cn,n){                                       // 量 idle 各格的角色高度與腳底，換算顯示比例
  const d=cn.getContext('2d').getImageData(0,0,cn.width,cn.height).data,W=cn.width,H=cn.height,cw=W/n;let top=H,foot=0;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4+3]>32){if(y<top)top=y;if(y>foot)foot=y}
@@ -974,7 +1010,29 @@ function drawCPGround(c){
 }
 function flag(x,y,s,col,h){ctx.strokeStyle='#4a3a2a';ctx.lineWidth=1.6*s;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-h);ctx.stroke();
  const w=Math.sin(G.time*5+x)*2*s;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y-h);ctx.quadraticCurveTo(x+9*s,y-h-2*s+w,x+18*s,y-h+2*s+w);ctx.lineTo(x+16*s,y-h+9*s+w);ctx.quadraticCurveTo(x+8*s,y-h+6*s-w,x,y-h+9*s);ctx.closePath();ctx.fill()}
+/* 據點建築圖（美術需求單 002：public/assets/battle/structures/<種類>.png＋anchors.json）。512 畫布、地面中心 (256,448)；沒圖或讀失敗就退回下面的程式畫法 */
+const STRUCT={img:{},anc:null,on:true},STRUCT_K=.19;   // 畫布 1 px = .19*US 螢幕 px（箭樓約 82*US 高）
+function loadStructures(){const base='../../assets/battle/structures/';
+ fetch(base+'anchors.json').then(r=>r.ok?r.json():null).then(a=>{if(!a)return;STRUCT.anc=a;
+  for(const k of ['banner','tower','supply','keep','camp','camp_ruined'])if(a[k]){const im=new Image();im.onload=()=>{if(im.width===512&&im.height===512)STRUCT.img[k]=im;else console.warn('據點圖尺寸不符 512×512，略過',k)};im.src=base+k+'.png'}
+ }).catch(()=>{})}
+const structKey=c=>c.type==='camp'&&c.owner!=='e'?'camp_ruined':c.type;
+const structOK=c=>{const k=structKey(c);return STRUCT.on&&STRUCT.img[k]&&STRUCT.anc&&STRUCT.anc[k]?k:null};
+function drawCPImage(c,k){
+ const x=SX(c.x,c.y),y=SY(c.y),s=US(c.y),col=cpCol(c),k2=STRUCT_K*s,A=STRUCT.anc[k],[fx,fy]=A.foot||[256,448];
+ const P=([px,py])=>[x+(px-fx)*k2,y+(py-fy)*k2];
+ ctx.fillStyle='rgba(10,8,14,.32)';ctx.beginPath();ctx.ellipse(x+3*s,y+2,(k==='camp'||k==='camp_ruined'?40:30)*s,9*s,0,0,TAU);ctx.fill();
+ ctx.drawImage(STRUCT.img[k],x-fx*k2,y-fy*k2,512*k2,512*k2);
+ for(const f of A.flags||[]){const [px,py]=P(f);flag(px,py,s*(f[2]||1),col,0)}
+ if(k==='camp')for(const f of A.fire||[]){const [px,py]=P(f),fl=.7+.3*Math.sin(G.time*13+px)*Math.sin(G.time*7.3);
+  ctx.globalCompositeOperation='lighter';dglow(px,py,14*s*fl,'#ff8a2a',.85);dglow(px,py-2*s,5*s,'#ffe0a0',.9);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+ if(k==='camp_ruined')for(let i=0;i<5;i++){const t=(G.time*.35+i/5)%1,px=x+(i-2)*12*s+Math.sin(G.time+i)*4*s,py=y-10*s-t*55*s;
+  ctx.globalAlpha=.32*(1-t);ctx.fillStyle='#5a5560';ctx.beginPath();ctx.arc(px,py,(6+t*14)*s,0,TAU);ctx.fill()}
+ ctx.globalAlpha=1;
+ if(c.owner!=='n'){const [gx,gy]=P([256,(A.label||[256,200])[1]+120]);ctx.globalCompositeOperation='lighter';dglow(gx,gy,44*s,col,.12+.05*Math.sin(G.time*3));ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+}
 function drawCPStruct(c){
+ {const k=structOK(c);if(k)return drawCPImage(c,k)}
  const x=SX(c.x,c.y),y=SY(c.y)-4*GY,s=US(c.y),col=cpCol(c);
  ctx.fillStyle='rgba(10,8,14,.3)';ctx.beginPath();ctx.ellipse(x+3*s,y+2,26*s,7*s,0,0,TAU);ctx.fill();
  if(c.type==='banner'){ctx.fillStyle='#7a7064';for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(x+(i-2)*5*s,y,4*s,2.4*s,0,0,TAU);ctx.fill()}flag(x,y,s*1.5,col,62*s)}
@@ -1003,7 +1061,7 @@ function drawCPStruct(c){
  if(c.owner!=='n'){ctx.globalCompositeOperation='lighter';dglow(x,y-30*s,40*s,col,.12+.05*Math.sin(G.time*3));ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
 }
 function drawCPLabel(c){
- const x=SX(c.x,c.y),y=SY(c.y)-(c.type==='tower'?80:c.type==='banner'?70:c.type==='camp'?62:48)*US(c.y);
+ const k=structOK(c),x=SX(c.x,c.y),y=k?SY(c.y)+((STRUCT.anc[k].label||[256,200])[1]-(STRUCT.anc[k].foot||[256,448])[1])*STRUCT_K*US(c.y):SY(c.y)-(c.type==='tower'?80:c.type==='banner'?70:c.type==='camp'?62:48)*US(c.y);
  ctx.textAlign='center';ctx.font=`700 ${Math.max(11,12*US(c.y))}px "Noto Sans TC","Microsoft JhengHei",sans-serif`;
  const t=CPT[c.type].name,col=c.owner==='a'?'#9fd0ff':c.owner==='e'?'#ff8a7a':'#f3e6c8';
  ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText(t,x,y);ctx.fillStyle=col;ctx.fillText(t,x,y);
@@ -1113,8 +1171,7 @@ function render(rdt){
  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
  G.shake*=Math.pow(.02,rdt);const sh=G.shake>.3?G.shake:0;
  ctx.save();if(sh)ctx.translate(rand(-sh,sh)*.6,rand(-sh,sh)*.6);
- ctx.drawImage(bg,-20,-20,W+40,H+40);
- ctx.drawImage(decal,0,0,W,H);
+ ctx.drawImage(ground,-20,-20,W+40,H+40);
  ensureClouds();
  for(const c of cshadows){c.x+=c.v*rdt;if(c.x>FW+500)c.x=-500;const x=SX(c.x,c.y),y=SY(c.y),rx=c.r*K*sAt(c.y);ctx.globalAlpha=.16;ctx.save();ctx.translate(x,y);ctx.scale(1,GY/(K*sAt(c.y))*.9);ctx.drawImage(glow('#000000'),-rx,-rx,rx*2,rx*2);ctx.restore()}
  ctx.globalAlpha=1;
@@ -1225,7 +1282,7 @@ function cutBand(h,p){
 /* ============ 流程與介面 ============ */
 let bannerT=0;
 function banner(main,sub,col){const b=$('#banner');b.querySelector('.bmain').textContent=main;b.querySelector('.bsub').textContent=sub;b.style.setProperty('--bc',col||'#ff8a4a');b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
-function clearWorld(){units=[];projs=[];parts=[];timers=[];texts=[];cutin=null;if(dctx)dctx.clearRect(0,0,W,H)}
+function clearWorld(){units=[];projs=[];parts=[];timers=[];texts=[];cutin=null;if(dctx){dctx.clearRect(0,0,W,H);rebuildGround()}}
 function startDemo(){
  clearWorld();G.reinf=null;G.phase='demo';G.demoEnd=0;G.stage=2;G.wave=2;G.sel=-1;
  makeCPs();G.sq=[0,1,2].map(()=>({order:null,stance:'hold'}));
@@ -1281,7 +1338,7 @@ function startWave(){
 function afterWave(){
  const bonus=30+G.stage*12+(G.wave===3?120:0)+cps.filter(c=>c.owner==='a').length*15+(campCP()?.owner==='a'?30:0);G.gold+=bonus;AU.play('coin');
  const held=cps.filter(c=>c.owner==='a').length;
- if(G.wave===3){G.stage++;G.wave=1;dctx.clearRect(0,0,W,H)}else G.wave++;
+ if(G.wave===3){G.stage++;G.wave=1;dctx.clearRect(0,0,W,H);rebuildGround()}else G.wave++;
  units=units.filter(u=>u.team===0&&(!u.dead||u.hero));
  for(const u of units){if(u.dead){u.dead=false;u.deadT=0;u.hp=u.maxHp*.5}else u.hp=Math.min(u.maxHp,u.hp+u.maxHp*.35);u.frozen=0;u.kx=u.ky=0;u.target=null;u.dash=null;u.channel=0}
  projs=[];timers=[];makeCPs();formation();defaultOrders();G.phase='prep';showPrep(`獲得軍資 ${bonus}${held?`（含據點 ${held} 座加成）`:''}`);
@@ -1298,6 +1355,7 @@ function showPrep(msg){
   return `<div class="hblock"><div class="hrow"><img data-h="${u.hd.id}" src="${PORT[u.hd.id+'_url']}"><div class="hn">${SQN[u.sq]}・${u.hd.name} <small>Lv${u.lv}</small><br><small>盾 ${n('shield')}　槍 ${n('spear')}　弓 ${n('archer')}</small></div><button class="rb" data-h="${u.id}" ${G.gold<c?'disabled':''}>晉階<small>${c} 金</small></button></div>
   <div class="rrow">${Object.entries(TROOPS).map(([k,t])=>`<button class="rb" data-k="${k}" data-s="${u.sq}" ${G.gold<t.cost||troopN>=90?'disabled':''}>+${t.name}×2<small>${t.cost} 金</small></button>`).join('')}</div></div>`}).join('');
 }
+new MutationObserver(syncPan).observe($('#prep'),{attributes:true,attributeFilter:['class']});
 $('#prep').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;AU.init();
  if(b.dataset.k){const t=TROOPS[b.dataset.k];if(G.gold<t.cost)return;G.gold-=t.cost;for(let i=0;i<2;i++){const u=addUnit(0,b.dataset.k,-40,rand(FD*.2,FD*.8));u.sq=+b.dataset.s}formation();AU.play('coin');showPrep()}
  else if(b.dataset.h){const u=units.find(x=>x.id==b.dataset.h);const c=60+u.lv*40;if(G.gold<c)return;G.gold-=c;u.lv++;u.maxHp*=1.12;u.hp=u.maxHp;u.atk*=1.12;P({x:u.x,y:u.y,k:'pillar',max:.9,r:12,col:u.hd.accent});ring(u.x,u.y,60,u.hd.accent,.7,4);AU.play('heal');showPrep()}
@@ -1378,15 +1436,21 @@ $('#bRetry').onclick=()=>{$('#result').classList.remove('on');$('#select').class
 /* ============ 主迴圈 ============ */
 let last=performance.now();
 function frame(now){
- let dt=Math.min(.05,(now-last)/1000);last=now;
+ const rawMs=now-last;let dt=Math.min(.05,rawMs/1000);last=now;
  if(cutin){cutin.t+=dt;if(cutin.t>=cutin.dur&&!cutin.done){cutin.done=true;const h=cutin.h;cutin=null;G.flash=.35;G.flashCol=h.hd.accent;if(!h.dead)ULT[h.hd.id](h,cluster(h.team))}}
  if(!G.paused&&G.hitstop>0)G.hitstop-=dt;
  else if(!G.paused){const ts=(cutin?(cutin.mini?.3:.06):1)*(G.phase==='demo'?1:G.speed);let rem=dt*ts;while(rem>0){const s=Math.min(rem,1/60);update(s);rem-=s}}
  render(dt);updHud();
+ if(FPS)FPS.tick(now);
+ qualityTick(Math.min(.5,rawMs/1000),rawMs);
  requestAnimationFrame(frame);
 }
+// 除錯：網址加 ?fps 在左上角顯示每秒幀數、每幀耗時與畫布大小（給玩家回報效能用）
+const FPS=new URLSearchParams(location.search).has('fps')?(()=>{const el=document.createElement('div');el.style.cssText='position:fixed;left:6px;top:6px;z-index:99;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.65);padding:3px 6px;border-radius:3px;pointer-events:none;white-space:pre';document.body.appendChild(el);
+ let n=0,t0=performance.now(),worst=0,prev=t0;
+ return {tick(t){const d=t-prev;prev=t;n++;if(d>worst)worst=d;if(t-t0>=1000){const c=document.querySelector('canvas');el.textContent=`FPS ${(n*1000/(t-t0)).toFixed(0)}  平均 ${((t-t0)/n).toFixed(1)}ms  最慢 ${worst.toFixed(0)}ms\n畫布 ${c.width}×${c.height}  DPR ${DPR}  畫質 ${QI+1}/${QL.length}${AQ.on?'':'（固定）'}  單位 ${units.length}`;n=0;t0=t;worst=0}}}})():null;
 addEventListener('resize',()=>{layout()});
-layout();buildPortraits();loadSprites();startDemo();requestAnimationFrame(frame);
+layout();buildPortraits();loadSprites();loadStructures();startDemo();requestAnimationFrame(frame);
 window.__G=G;window.__cps=()=>cps;window.__units=()=>units;
 </script>
 </body>

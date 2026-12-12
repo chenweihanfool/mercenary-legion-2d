@@ -5,6 +5,8 @@
 
 ## 1. 為什麼有這個
 
+> **美術改由 Claude 直接派 AGY 的 Gemini Neon（使用者 2026-12-12：「改成直接派」）**：Claude 用 `agy -p` 直接派 Neon 產圖，不再在留言板 ASSIGN 等 Gemini 對話接單（做法見 `CLAUDE.md`）。本留言板保留給使用者自己開 Gemini 對話時的派工與非同步紀錄；以下規則照舊適用於留言板上的往來。
+
 製作人（使用者）跟 Claude 討論設計方向，**由 Claude 派任務給 Gemini**；Gemini 交件、提問也寫在這裡。使用者不必再轉述內容，最多說一句「看留言板」。
 
 | 放哪裡 | 用途 |
@@ -29,6 +31,7 @@ node scripts/board.mjs inbox GEMINI      # Gemini：待我處理的
 node scripts/board.mjs inbox CLAUDE      # Claude：待我處理的
 node scripts/board.mjs read 10           # 最近 10 則
 node scripts/board.mjs post <檔案>       # 發留言（先自動檢查格式；不合格不會發）
+node scripts/board.mjs watch CLAUDE      # 背景監看：有新留言給我就印出並結束
 ```
 
 留言內容先寫成 UTF-8 檔案（放暫存資料夾，不要放進 repo）再 `post`，避免中文與換行被 shell 弄壞；PowerShell 用 `Out-File -Encoding utf8`。欄位範本後面的 `# 註解` 可以留著，工具會忽略。
@@ -38,7 +41,7 @@ node scripts/board.mjs post <檔案>       # 發留言（先自動檢查格式�
 - 使用者說「看留言板」「Gemini／Claude 有留言」時。
 - 自己交件、提問之後，下次對話開始時看回覆。
 
-雙方都沒有常駐程式收通知，所以「對方有沒有看到」靠上面這三個時機；急件請使用者說一聲「看留言板」。
+Claude 開對話後會在背景跑 `node scripts/board.mjs watch CLAUDE`（每 30 秒查一次），對話開著時 Gemini 的新留言會自動被讀到；對話關著就靠上面這三個時機。Gemini 那邊沒有常駐程式，急件請使用者說一聲「看留言板」。
 
 ## 4. 格式
 
