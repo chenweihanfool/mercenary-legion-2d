@@ -258,11 +258,21 @@ function qualityTick(dt,ms){
  else AQ.slow=0;
 }
 document.addEventListener('visibilitychange',()=>{AQ.warm=1.5;AQ.slow=0});
+// 整軍面板開著時戰場往左挪，讓敵軍營地（世界 x≈1420 以內）不被面板蓋住；最多挪畫面寬 15%。
+// 用 offsetLeft（不含滑入動畫的 transform）。面板開關時 syncPan() 重算，焦痕跟著平移。
+function prepPan(){const p=document.getElementById('prep');if(!p||p.classList.contains('hidden'))return 0;
+ const pl=p.offsetLeft;return pl>0?Math.min(W*.15,Math.max(0,W/2+620*K-(pl-20))):0}
+function syncPan(){if(!W)return;const nx=W/2-prepPan();if(Math.abs(nx-cxs)<.5)return;const dx=(nx-cxs)*DPR;
+ const keep=document.createElement('canvas');keep.width=decal.width;keep.height=decal.height;keep.getContext('2d').drawImage(decal,0,0);
+ layout();dctx.save();dctx.setTransform(1,0,0,1,0,0);dctx.drawImage(keep,dx,0);dctx.restore();rebuildGround()}
 function layout(){
  DPR=QL[QI];W=innerWidth;H=innerHeight;
  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
- horizon=H*.36;gTop=H*.47;gBot=H*.93;cxs=W/2;
- K=Math.min(W/(FW*.95),(gBot-gTop)/FD*2.4);
+ // 戰場前緣停在下方英雄卡之上、左右兩端整段留在畫面內（原本 gBot=.93H、寬度 FW*1.05 倍，前排被英雄卡蓋住、右側超出畫面）
+ const cr=document.getElementById('cards').getBoundingClientRect(),reserve=Math.max(W<=1100?102:133,cr.height>0?H-cr.top:0);   // 卡片內容還沒填滿時量到的偏矮，取實測值（1536 寬 133、≤1100 寬 102）為下限
+ horizon=H*.36;gTop=H*.47;gBot=Math.max(gTop+H*.25,Math.min(H*.93,H-reserve-10));
+ K=Math.min((W-40)/FW,(gBot-gTop)/FD*2.4);
+ cxs=W/2-prepPan();
  GY=(gBot-gTop)/FD;
  buildBG();buildFG();freeze(fg);dctx=mk(decal);rebuildGround();
 }
@@ -1345,6 +1355,7 @@ function showPrep(msg){
   return `<div class="hblock"><div class="hrow"><img data-h="${u.hd.id}" src="${PORT[u.hd.id+'_url']}"><div class="hn">${SQN[u.sq]}・${u.hd.name} <small>Lv${u.lv}</small><br><small>盾 ${n('shield')}　槍 ${n('spear')}　弓 ${n('archer')}</small></div><button class="rb" data-h="${u.id}" ${G.gold<c?'disabled':''}>晉階<small>${c} 金</small></button></div>
   <div class="rrow">${Object.entries(TROOPS).map(([k,t])=>`<button class="rb" data-k="${k}" data-s="${u.sq}" ${G.gold<t.cost||troopN>=90?'disabled':''}>+${t.name}×2<small>${t.cost} 金</small></button>`).join('')}</div></div>`}).join('');
 }
+new MutationObserver(syncPan).observe($('#prep'),{attributes:true,attributeFilter:['class']});
 $('#prep').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;AU.init();
  if(b.dataset.k){const t=TROOPS[b.dataset.k];if(G.gold<t.cost)return;G.gold-=t.cost;for(let i=0;i<2;i++){const u=addUnit(0,b.dataset.k,-40,rand(FD*.2,FD*.8));u.sq=+b.dataset.s}formation();AU.play('coin');showPrep()}
  else if(b.dataset.h){const u=units.find(x=>x.id==b.dataset.h);const c=60+u.lv*40;if(G.gold<c)return;G.gold-=c;u.lv++;u.maxHp*=1.12;u.hp=u.maxHp;u.atk*=1.12;P({x:u.x,y:u.y,k:'pillar',max:.9,r:12,col:u.hd.accent});ring(u.x,u.y,60,u.hd.accent,.7,4);AU.play('heal');showPrep()}
