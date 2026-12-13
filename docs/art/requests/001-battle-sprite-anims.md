@@ -119,3 +119,9 @@ feet on the same baseline in every frame, consistent costume and colors.
 | 2026-12-11 | `hero_frost` | `walk`（6 格） | `public/assets/battle/hero_frost/walk.png` | 1536×256 RGBA；左右腳交錯行軍步伐循環（第 1 與第 6 格姿勢區分），高 181–192 px、y=240、x=128.0 |
 | 2026-12-11 | `hero_frost` | `attack`（6 格） | `public/assets/battle/hero_frost/attack.png` | 1536×256 RGBA；1 後拉、2 高舉過頂（top_y=4 無裁切）、3 前衝下劈、4 命中冰藍新月斬擊弧光、5 收勢、6 回待機（高 185 px），y=240、右手持劍不換手 |
 | 2026-12-11 | `hero_frost` | `hit`（3 格） | `public/assets/battle/hero_frost/hit.png` | 768×256 RGBA；1 閉眼受擊後仰、2 最大後仰抬前腳、3 回正睜眼（高 180–188 px、y=240、無裁切） |
+| 2026-12-11 | `hero_valkyrie` | `idle`（4 格） | `public/assets/battle/hero_valkyrie/idle.png` | 1024×256 RGBA；直立呼吸 199/200/201/199 px（差 2 px ≤ 6 px），y=240、雙腳中心 x=127.5–128.5，左盾右槍 |
+| 2026-12-11 | `hero_valkyrie` | `walk`（6 格） | `public/assets/battle/hero_valkyrie/walk.png` | 1536×256 RGBA；完整行軍步伐循環，高 199–201 px、y=240、x=127.5–128.0，左盾右槍 |
+| 2026-12-11 | `hero_valkyrie` | `attack`（6 格） | `public/assets/battle/hero_valkyrie/attack.png` | 1536×256 RGBA；1–2 蓄力、3 前衝、4 命中長槍突刺含金粉斬擊弧光、5–6 收招回正，高 190–200 px、y=240，左盾右槍不換手 |
+| 2026-12-11 | `hero_valkyrie` | `hit`（3 格） | `public/assets/battle/hero_valkyrie/hit.png` | 768×256 RGBA；1 閉眼受擊舉盾後仰、2 最大後仰抬前腳、3 回正睜眼（高 192–200 px、y=240、無裁切） |
+| 2026-12-12 | `hero_valkyrie` | `walk`（6 格，重做） | `public/assets/battle/hero_valkyrie/walk.png` | Claude 派 AGY Gemini Neon 重做（REVISE #7606434955）：1536×256 RGBA；外框高 198 px（idle 199–201），y=240、x=127.5–129；第 1、4 格前後腳相反跨步，第 3 格抬腳跨出，長槍斜持低放 |
+| 2026-12-13 | `hero_valkyrie` | `walk`（6 格，第三輪） | `public/assets/battle/hero_valkyrie/walk.png` | 第二輪獨立驗收 FAIL（第 1 格正面 A 字站姿、視角跳動、第 2／6 格相同）後 Claude 再派 AGY Gemini Neon 重畫：1536×256 RGBA；6 格統一 3/4 側面、高 200 px、y=240、x=127–128；contact→passing→up 雙腿交錯，第 1、4 格前後腳相反；AGY・Opus 5.5 獨立驗收 PASS |

@@ -51,7 +51,7 @@
 
 | 編號 | 項目 | 負責 | 狀態 | 分支／PR | 備註 |
 |---|---|---|---|---|---|
-| 001 | 戰場小人分格動畫（走路／攻擊／受擊） | Gemini | 待整合 | `gemini/art-001-hero-frost` | P1 全 5 單位已合併；P2 `hero_valkyrie`（PR #16，`walk.png` 退件待配額重置重做）；本次交付 `hero_frost`（idle/walk/attack/hit），待接續 P2 剩餘（`hero_mage`、`hero_archer`、`hero_priest`）→ P3 敵方 3 隻 → `death.png` |
+| 001 | 戰場小人分格動畫（走路／攻擊／受擊） | Claude（派 AGY Neon） | 待整合 | `claude/valkyrie-walk` | P1 全 5 單位、`hero_frost` 已合併；`hero_valkyrie` walk 重做完成（含 Gemini 原交的 idle/attack/hit，PR #16 併入）；2026-12-12 起改由 Claude 直接派 Neon，接續 `hero_mage`、`hero_archer`、`hero_priest` → P3 敵方 3 隻 → `death.png` |
 | 002 | 2D 戰場原型（Opus 版）：據點、敵營增援、方陣、程序動畫、奧義演出 | Claude | 待驗收 | `claude/opus-prototype` | `public/prototypes/opus-legion/`，說明見 [docs/design/prototype-opus-legion.md](docs/design/prototype-opus-legion.md) |
 | 003 | 方向決定：2D 戰場、模擬與渲染分離、3D 只留給城池畫面 | 使用者＋Claude | 完成 | — | [docs/design/2026-12-direction.md](docs/design/2026-12-direction.md) |
 | 004 | 原型讀取需求單 001 的分格圖（有圖用圖、沒圖退回程序動畫） | Claude | 待驗收 | `claude/004-battle-anims` | 槍兵已換上分格圖；說明見原型說明「分格動畫」 |
