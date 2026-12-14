@@ -146,7 +146,8 @@ const heroesAt=(cid,fid)=>Object.values(S.heroes).filter(x=>x.loc===cid&&(fid===
 const ruler=fid=>H(fac(fid).ruler);
 const facCities=fid=>S.cities.filter(c=>c.owner===fid);
 function heroPow(h){const s=h.stats;return s.lea*1.2+Math.max(s.str,s.int)+Math.min(s.str,s.int)*.3}
-function armyPow(hs,troops,defCity){let p=troops*(1+(hs.length?hs.reduce((a,h)=>a+h.stats.lea,0)/hs.length:30)/160)+hs.reduce((a,h)=>a+heroPow(h)*22,0);if(defCity)p*=1.12+defCity.def/420;return p}
+// 與戰場一致：兵力乘帶隊英雄平均統率（50＝×1.0，100＝×1.2）；一位英雄約抵 20～30 隊（2026-12-14 戰場模擬量測）
+function armyPow(hs,troops,defCity){let p=troops*(1+((hs.length?hs.reduce((a,h)=>a+h.stats.lea,0)/hs.length:50)-50)/250)+hs.reduce((a,h)=>a+heroPow(h)*14,0);if(defCity)p*=1.12+defCity.def/420;return p}
 function governor(c){const hs=heroesAt(c.id,c.owner);return hs.sort((a,b)=>b.stats.pol-a.stats.pol)[0]||null}
 function log(t){S.log.push(`<b>${dateStr()}</b>　${t}`);if(S.log.length>200)S.log.shift();drawLog()}
 function dateStr(){const y=1+((S.turn-1)/12|0),m=(S.turn-1)%12+1;return `蝕光 ${y} 年 ${m} 月`}
@@ -229,7 +230,7 @@ function finishTurn(){S.midTurn=false;
 function goBattle(B){const P=B.att.faction===S.player?'att':'def';
  const side=s=>({faction:s.faction,name:s.faction?fac(s.faction).name:'無主守軍',color:s.faction?fac(s.faction).color:'#aaaaaa',heroes:s.heroes.map(H),troops:s.troops});
  S.pending=B;save();
- localStorage.setItem(BATTLE,JSON.stringify({id:B.id,player:P,city:city(B.city).name,att:side(B.att),def:side(B.def)}));
+ localStorage.setItem(BATTLE,JSON.stringify({id:B.id,player:P,city:city(B.city).name,cityDef:city(B.city).def,att:side(B.att),def:side(B.def)}));
  location.href='index.html?campaign'}
 function takeResult(){const r=localStorage.getItem(RESULT);if(!r||!S.pending)return;let res;try{res=JSON.parse(r)}catch(e){return}
  if(res.id!==S.pending.id)return;localStorage.removeItem(RESULT);localStorage.removeItem(BATTLE);
