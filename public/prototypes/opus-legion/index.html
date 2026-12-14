@@ -140,7 +140,10 @@ body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 689px))}
 #result p{margin:16px 0 28px;color:#d8c7a8;letter-spacing:.2em;font-size:18px;text-align:center;line-height:1.9}
 #pause{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:48px;letter-spacing:.5em;z-index:14;pointer-events:none;text-shadow:0 0 20px #000;background:rgba(0,0,0,.35)}
 @media (max-width:1100px){.card{width:178px;height:auto}.card .sqi,.card kbd{display:none}.card .cn{padding-right:0}.card img{width:54px;height:62px}.plaque{top:58px}}
-@media (max-width:1100px){body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 611px))}}
+@media (max-width:1100px){body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 611px))}
+ #mini{top:124px;width:260px;height:65px}.camtip{top:192px}
+ .cards.many .card{width:132px}.cards.many .card img{display:none}
+ body:has(#prep:not(.hidden)) .cards.many{left:calc(50% - 150px)}}
 @media (max-width:760px){#prep{width:250px}.cmds{bottom:120px}.tl .chip:nth-child(n+3){display:none}}
 </style>
 </head>
@@ -1591,7 +1594,7 @@ function showPrep(msg){
  const troopN=units.filter(u=>u.team===0&&!u.hero).length;
  $('#pHeroes').innerHTML=units.filter(u=>u.hero&&u.team===0).sort((a,b)=>a.sq-b.sq).map(u=>{const c=60+u.lv*40,M=units.filter(m=>m.team===0&&!m.hero&&m.sq===u.sq),n=k=>M.filter(m=>m.kind===k).length;
   return `<div class="hblock"><div class="hrow"><img data-h="${u.hd.id}" src="${PORT[u.hd.id+'_url']}"><div class="hn">${SQN[u.sq]}・${u.hd.name} <small>Lv${u.lv}</small><br><small>盾 ${n('shield')}　槍 ${n('spear')}　弓 ${n('archer')}</small></div>${G.ctl==='auto'?'':`<button class="rb" data-h="${u.id}" ${G.gold<c?'disabled':''}>晉階<small>${c} 金</small></button>`}</div>
-  ${G.ctl==='auto'?slotUI(u):''}<div class="rrow" ${G.ctl==='auto'?'hidden':''}>${Object.entries(TROOPS).map(([k,t])=>`<button class="rb" data-k="${k}" data-s="${u.sq}" ${G.gold<t.cost||troopN>=(LEG()?300:90)?'disabled':''}>+${t.name}×2<small>${t.cost} 金</small></button>`).join('')}</div></div>`}).join('')+(G.ctl==='auto'&&G.growLog&&G.growLog.length?`<div class="sec">軍需官（自動補兵・晉階）</div><div class="plog">${G.growLog.join('<br>')}<br><small style="color:#bfae92">剩餘軍資 ${G.gold}</small></div>`:'')+intelHTML()+(G.ctl==='auto'?logHTML(10):'');
+  ${G.ctl==='auto'?slotUI(u):''}${G.ctl==='auto'?'':`<div class="rrow">`+Object.entries(TROOPS).map(([k,t])=>`<button class="rb" data-k="${k}" data-s="${u.sq}" ${G.gold<t.cost||troopN>=(LEG()?300:90)?'disabled':''}>+${t.name}×2<small>${t.cost} 金</small></button>`).join('')+'</div>'}</div>`}).join('')+(G.ctl==='auto'&&G.growLog&&G.growLog.length?`<div class="sec">軍需官（自動補兵・晉階）</div><div class="plog">${G.growLog.join('<br>')}<br><small style="color:#bfae92">剩餘軍資 ${G.gold}</small></div>`:'')+intelHTML()+(G.ctl==='auto'?logHTML(10):'');
 }
 new MutationObserver(syncPan).observe($('#prep'),{attributes:true,attributeFilter:['class']});
 $('#prep').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;AU.init();
@@ -1724,7 +1727,7 @@ function drawMini(){const cn=$('#mini');if(!cn)return;const c=cn.getContext('2d'
  addEventListener('mouseup',()=>{drag=null});
  cv.addEventListener('click',e=>{if(moved){e.stopImmediatePropagation();moved=false}},true);
  cv.addEventListener('wheel',e=>{if(!LEG())return;e.preventDefault();camZoom(e.deltaY>0?1.12:1/1.12,e.clientX-cv.getBoundingClientRect().left)},{passive:false});
- const mini=$('#mini');mini.addEventListener('click',e=>{const r=mini.getBoundingClientRect();CAM.x=(e.clientX-r.left)/MINI.w*FW;CAM.idle=0;clampCam()});
+ const mini=$('#mini');mini.addEventListener('click',e=>{const r=mini.getBoundingClientRect();CAM.x=(e.clientX-r.left)/r.width*FW;CAM.idle=0;clampCam()});
  $('#bCam').onclick=()=>{CAM.follow=!CAM.follow;CAM.idle=9;$('#bCam').textContent=`鏡頭：${CAM.follow?'跟隨':'手動'}`;$('#bCam').classList.toggle('on',CAM.follow)};
 })();
 
