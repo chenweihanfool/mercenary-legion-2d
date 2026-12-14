@@ -516,12 +516,12 @@ function damage(t,amt,src,o={}){
  if(!t||t.dead||t.invuln>0)return 0;
  const crit=o.crit??(Math.random()<(src?src.crit:.05));
  const arm=Math.min(.7,t.armor+(owns(t.team,'keep')?.12:0));
- let d=amt*rand(.9,1.1)*(crit?1.8:1)*(1-arm*(o.pierce?.4:1))*(src&&src.buff>0?1.3:1)*(src&&owns(src.team,'banner')?1.15:1)*(o.ult&&!t.hero&&!t.boss&&t.kind!=='brute'?.6:1);
+ let d=amt*rand(.9,1.1)*(crit?1.8:1)*(1-arm*(o.pierce?.4:1))*(src&&src.buff>0?1.3:1)*(src&&owns(src.team,'banner')?1.15:1)*(o.ult&&!t.hero&&!t.boss&&t.kind!=='brute'?.6:1)*(G.campaign&&src&&src.hero&&!t.hero?CB.hdmg*(o.ult?CB.ult:1):1);
  if(src&&src.team===1&&G.battleT>150)d*=1+(G.battleT-150)/60; // 久戰敵軍狂暴，避免僵局
  d=Math.max(1,Math.round(d));t.hp-=d;t.flash=.11;t.hitT=.22;t.hitDir=src?(Math.sign(t.x-src.x)||1):-t.face;
  const bx=t.x,by=t.y,bz=18*(t.sty.size||1);
  if(!o.quiet)burst(bx,by,bz,crit?8:4,t.team===1?'#c58bff':'#ffb070',crit?160:110,{max:rand(.2,.4)});
- if(src&&src.hero){src.mana=Math.min(100,src.mana+(o.ult?0:3.2));txt(bx,by,d,crit?'#ffd34a':'#ffffff',crit?24:17)}
+ if(src&&src.hero){src.mana=Math.min(100,src.mana+(o.ult||(G.campaign&&o.quiet)?0:3.2));txt(bx,by,d,crit?'#ffd34a':'#ffffff',crit?24:17)}
  else if(t.hero)txt(bx,by,d,'#ff6a6a',14);
  else if(crit&&o.ult)txt(bx,by,d,'#ffd34a',20);
  if(t.hero)t.mana=Math.min(100,t.mana+1.5);
@@ -676,7 +676,7 @@ function updateUnit(u,dt,fighting){
  if(u.team===0){const s=G.sq[u.sq],o=s&&s.order;
   if(o&&!u.reached){const k=o.type?.85:1;goal={x:o.x+(u.ox||0)*k,y:clamp(o.y+(u.oy||0)*k,12,FD-12),c:o,hold:s.stance==='hold'&&G.battleT<80,leash:s.stance==='hold'?170:70}}}
  else if(u.goal){let c=u.goal;
-  if(u.garrison&&G.battleT>110&&!u.boss)u.garrison=false;
+  if(u.garrison&&G.battleT>(G.campaign?25:110)&&!u.boss)u.garrison=false;
   if(c.owner==='e'&&!u.garrison){c=u.goal=Math.random()<.75?nextTarget(u):null}
   if(c&&(u.garrison||c.owner!=='e'))goal={x:c.x+(u.ox||0),y:clamp(c.y+(u.oy||0),12,FD-12),c,hold:!!u.garrison,leash:u.garrison?170:110}}
  if(goal&&G.battleT>200)goal=null;
@@ -1538,7 +1538,8 @@ function startDemo(){
 }
 function enemyGoal(u){if(!u.boss&&cps.length&&Math.random()<.55){u.goal=cps[Math.random()*4|0];u.ox=rand(-50,50);u.oy=rand(-50,50)}}
 const RS=46,CS=25,ROWS=4; // 方陣：列距（縱深）、行距、每行人數
-function grid(L,ox,dir){L.forEach((u,j)=>{const col=j/ROWS|0,row=j%ROWS,nn=Math.min(ROWS,L.length-col*ROWS);u.ox=ox+dir*col*CS;u.oy=(row-(nn-1)/2)*RS+(col%2?RS*.25:0)});return Math.ceil(L.length/ROWS)*CS}
+// 大地圖戰兵多：一排站的人數隨人數加寬（4～9），不然幾十隊排成一條長龍，只有最前排打得到
+function grid(L,ox,dir){const RW=G.campaign?clamp(Math.ceil(Math.sqrt(L.length*2)),ROWS,9):ROWS;L.forEach((u,j)=>{const col=j/RW|0,row=j%RW,nn=Math.min(RW,L.length-col*RW);u.ox=ox+dir*col*CS;u.oy=(row-(nn-1)/2)*RS*(RW>ROWS?.8:1)+(col%2?RS*.25:0)});return Math.ceil(L.length/RW)*CS}
 function formation(){
  const A=units.filter(u=>u.team===0&&!u.dead);
  for(let i=0;i<G.sq.length;i++){
@@ -1751,11 +1752,14 @@ function drawMini(){const cn=$('#mini');if(!cn)return;const c=cn.getContext('2d'
 const CAMP=new URLSearchParams(location.search).has('campaign')?(()=>{try{return JSON.parse(localStorage.getItem('ml_cbattle'))}catch(e){return null}})():null;
 // 名冊英雄 → 戰場英雄：職業模板決定兵器、射程、奧義與戰場小人；統率武力智力換算血量攻擊
 function rosterHd(h){const T=HEROES.find(x=>x.id===h.tpl),s=h.stats,k=(h.cls==='mage'||h.cls==='priest')?s.int:s.str,L=h.look;
- return Object.assign({},T,{rid:h.id,name:h.name,title:h.title,pers:h.pers,hair:L.hair,hair2:L.hair2,eye:L.eye,mail:L.mail,accent:L.accent,cape:L.cape,img:null,
+ return Object.assign({},T,{st:h.stats,rid:h.id,name:h.name,title:h.title,pers:h.pers,hair:L.hair,hair2:L.hair2,eye:L.eye,mail:L.mail,accent:L.accent,cape:L.cape,img:null,
   hp:Math.round(T.hp*(.5+s.lea/220+s.str/330)),atk:+(T.atk*(.45+k/110)).toFixed(1)})}
+// 大地圖戰的一隊＝100 人，比魔物戰的單兵耐打；帶隊英雄的統率再加成（統率 50＝×1.0，100＝×1.2）
+const CB={thp:1.5,tatk:1.5,hdmg:.5,ult:.4,lea:250};
+function campTroop(u,h){const f=1+(((h&&h.hd.st)?h.hd.st.lea:50)-50)/CB.lea;u.maxHp=u.hp=u.maxHp*CB.thp*f;u.atk*=CB.tatk*f}
 function rosterPortrait(hd,h){portraitFor(hd,h.art?`../../assets/heroes/hero_${h.art}.jpg`:`../../assets/heroes/roster/${h.id}.jpg`)}
-function campIntelHTML(){const E=G.enemyPlan;if(!E)return '';return `<div class="sec">敵軍</div><div class="intel"><b>${E.name}</b>（${E.defending?'守城':'來攻'}）約 ${E.units} 隊<br>${E.hds.map(h=>`${h.name}<span style="color:${persOf(h).col}">（${persOf(h).name}）</span>`).join('、')||'沒有英雄'}</div>`}
-function campaignSetup(){const B=CAMP,me=B.player==='att'?B.att:B.def,en=B.player==='att'?B.def:B.att;
+function campIntelHTML(){const E=G.enemyPlan;if(!E)return '';return `<div class="sec">敵軍</div><div class="intel"><b>${E.name}</b>（${E.defending?'守城':'來攻'}）約 ${E.units} 隊・${E.defending?'敵':'我'}方守城血量 +${Math.round((G.wall-1)*100)}%<br>${E.hds.map(h=>`${h.name}<span style="color:${persOf(h).col}">（${persOf(h).name}）</span>`).join('、')||'沒有英雄'}</div>`}
+function campaignSetup(B=CAMP){const me=B.player==='att'?B.att:B.def,en=B.player==='att'?B.def:B.att;
  G.campaign=B;G.ctl='auto';G.growLog=null;
  G.picks=me.heroes.map(h=>{const hd=rosterHd(h);rosterPortrait(hd,h);return hd});
  const ehd=en.heroes.map(h=>{const hd=rosterHd(h);rosterPortrait(hd,h);return hd});
@@ -1764,9 +1768,11 @@ function campaignSetup(){const B=CAMP,me=B.player==='att'?B.att:B.def,en=B.playe
  const nsq=Math.max(1,G.picks.length),ORD=LEG()?[2,1,3,0,4]:[1,0,2];
  G.phase='prep';makeCPs();G.sq=Array.from({length:nsq},(_,i)=>({order:null,stance:'hold',slot:{lane:ORD[i],row:0}}));
  G.picks.forEach((hd,i)=>{const u=addUnit(0,'hero',300,FD/2,hd);u.sq=i});
+ G.wall=1.12+(B.cityDef||40)/420; // 守方城防加成（與大地圖快速結算同一條公式）
  const cap=LEG()?220:70,mu=Math.max(0,Math.min(cap,Math.round(me.troops/100))),eu=Math.max(0,Math.min(cap,Math.round(en.troops/100)));
  G.campScale={me:mu?me.troops/(mu*100):1,en:eu?en.troops/(eu*100):1};
- for(let j=0;j<mu;j++){const i=j%nsq,h=sqHero(i),pref=TROOP_PREF[h?pkOf(h.hd):'steady'],r=Math.random();const k=r<pref.shield?'shield':r<pref.shield+pref.spear?'spear':'archer';const u=addUnit(0,k,300,FD/2);u.sq=i}
+ for(let j=0;j<mu;j++){const i=j%nsq,h=sqHero(i),pref=TROOP_PREF[h?pkOf(h.hd):'steady'],r=Math.random();const k=r<pref.shield?'shield':r<pref.shield+pref.spear?'spear':'archer';const u=addUnit(0,k,300,FD/2);u.sq=i;campTroop(u,h)}
+ if(B.player==='def')for(const u of units)if(u.team===0){u.hp*=G.wall;u.maxHp*=G.wall}
  G.enemyPlan={name:en.name,hds:ehd,units:eu,defending:B.player==='att'};
  formation();for(const u of units){u.x=u.home.x-380-rand(80);u.y=u.home.y}
  defaultOrders();
@@ -1778,13 +1784,15 @@ function campaignSetup(){const B=CAMP,me=B.player==='att'?B.att:B.def,en=B.playe
 function campaignSpawn(){const E=G.enemyPlan;
  // 敵方先佔後方據點（標準：中線與營地；大軍團：前線以外全部），守城時部隊就守在那裡
  const own=LEG()?cps.filter(c=>c.ring!=='front'):cps.slice(3);for(const c of own){c.owner='e';c.prog=-100}
- const tgs=ROUTE_TG(),n=Math.max(1,E.hds.length),groups=Array.from({length:n},()=>[]);
+ const tgs=ROUTE_TG(),n=Math.max(1,E.hds.length,Math.min(tgs.length,Math.ceil(E.units/18))),groups=Array.from({length:n},()=>[]);
  E.hds.forEach((hd,i)=>groups[i].push(addUnit(1,'hero',0,0,hd)));
- for(let j=0;j<E.units;j++){const r=Math.random();groups[j%n].push(addUnit(1,r<.35?'eshield':r<.7?'espear':'earcher',0,0))}
+ const wallUp=()=>{if(E.defending)for(const u of units)if(u.team===1){u.hp*=G.wall;u.maxHp*=G.wall}};
+ for(let j=0;j<E.units;j++){const r=Math.random(),u=addUnit(1,r<.35?'eshield':r<.7?'espear':'earcher',0,0);campTroop(u,groups[j%n][0]&&groups[j%n][0].hero?groups[j%n][0]:null);groups[j%n].push(u)}
  groups.forEach((L,g)=>{
-  if(E.defending){const c=own[g%own.length];L.forEach(u=>{u.x=c.x+rand(-90,90);u.y=clamp(c.y+rand(-100,100),15,FD-15);u.goal=c;u.garrison=true;u.ox=rand(-50,50);u.oy=rand(-50,50)})}
+  // 守城：集中在離我方最近的兩個據點（分散駐防會被逐個擊破），25 秒後整軍反擊
+  if(E.defending){const rally=own.slice().sort((a,b)=>a.x-b.x).slice(0,2),c=rally[g%rally.length];L.forEach(u=>{u.x=c.x+rand(-90,90);u.y=clamp(c.y+rand(-100,100),15,FD-15);u.goal=c;u.garrison=true;u.ox=rand(-50,50);u.oy=rand(-50,50)})}
   else{const tg=tgs[g%tgs.length],bx=rand(FW-350,FW-240),by=clamp(tg.y,90,FD-90);L.sort((a,b)=>(a.range>100)-(b.range>100));grid(L,0,1);
-   L.forEach((u,j)=>{u.x=bx+u.ox+rand(-3,3);u.y=clamp(by+u.oy,15,FD-15);u.goal=tg;if(j%12===0&&u.range<100&&!u.hero)u.bearer=true})}})}
+   L.forEach((u,j)=>{u.x=bx+u.ox+rand(-3,3);u.y=clamp(by+u.oy,15,FD-15);u.goal=tg;if(j%12===0&&u.range<100&&!u.hero)u.bearer=true})}});wallUp()}
 function campaignEnd(aa,ea){const B=G.campaign;G.phase='over';
  const hp=t=>units.filter(u=>!u.dead&&u.team===t).reduce((a,u)=>a+u.hp,0);
  const meWin=!ea||(aa&&hp(0)>=hp(1));
