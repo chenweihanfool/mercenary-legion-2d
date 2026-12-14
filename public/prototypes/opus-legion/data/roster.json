@@ -1,0 +1,4617 @@
+{
+ "version": 1,
+ "generated": "scripts/gen-roster.mjs",
+ "statNames": {
+  "lea": "統率",
+  "str": "武力",
+  "int": "智力",
+  "pol": "政治",
+  "cha": "魅力"
+ },
+ "classes": {
+  "lancer": {
+   "name": "槍盾",
+   "tpl": "hiyu"
+  },
+  "mage": {
+   "name": "魔導",
+   "tpl": "seiei"
+  },
+  "archer": {
+   "name": "弓術",
+   "tpl": "hekigen"
+  },
+  "priest": {
+   "name": "祭禮",
+   "tpl": "hakurei"
+  },
+  "blade": {
+   "name": "劍技",
+   "tpl": "sougetsu"
+  }
+ },
+ "factions": [
+  {
+   "id": "crimson",
+   "name": "緋紅王國",
+   "color": "#e0485a",
+   "theme": "西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風",
+   "bg": "黃昏的城堡與戰旗",
+   "ruler": "hiyu"
+  },
+  {
+   "id": "frost",
+   "name": "霜北公國",
+   "color": "#7fd6ff",
+   "theme": "北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品",
+   "bg": "雪山與極光",
+   "ruler": "sougetsu"
+  },
+  {
+   "id": "sakura",
+   "name": "櫻花皇國",
+   "color": "#ff8ab0",
+   "theme": "和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾",
+   "bg": "鳥居、櫻花與燈籠",
+   "ruler": "h025"
+  },
+  {
+   "id": "sand",
+   "name": "金沙王朝",
+   "color": "#f0b040",
+   "theme": "沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗",
+   "bg": "沙丘、宮殿圓頂與夕陽",
+   "ruler": "h038"
+  },
+  {
+   "id": "steam",
+   "name": "鐵輪城邦",
+   "color": "#c8a060",
+   "theme": "蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡",
+   "bg": "鐘樓、飛空艇與蒸汽",
+   "ruler": "h051"
+  },
+  {
+   "id": "elf",
+   "name": "翠森聯邦",
+   "color": "#4ff0b0",
+   "theme": "森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳",
+   "bg": "巨木森林與螢光",
+   "ruler": "hekigen"
+  },
+  {
+   "id": "holy",
+   "name": "聖光教國",
+   "color": "#ffd36a",
+   "theme": "天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環",
+   "bg": "大教堂與光柱",
+   "ruler": "hakurei"
+  },
+  {
+   "id": "flame",
+   "name": "焰之魔導院",
+   "color": "#ff7a3a",
+   "theme": "火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋",
+   "bg": "燃燒的高塔與魔法陣",
+   "ruler": "seiei"
+  },
+  {
+   "id": "moon",
+   "name": "暗月公國",
+   "color": "#a070ff",
+   "theme": "哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章",
+   "bg": "月夜古堡與蝙蝠",
+   "ruler": "h100"
+  },
+  {
+   "id": "steppe",
+   "name": "蒼原汗國",
+   "color": "#6ab0ff",
+   "theme": "草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓",
+   "bg": "無邊草原與藍天",
+   "ruler": "h113"
+  }
+ ],
+ "heroes": [
+  {
+   "id": "hiyu",
+   "name": "蕾娜",
+   "title": "緋紅槍盾女武神",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 88,
+    "str": 95,
+    "int": 52,
+    "pol": 61,
+    "cha": 90
+   },
+   "look": {
+    "hair": "#cfae71",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "盤髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#f1a0d0",
+    "accent": "#e54160",
+    "cape": "#ffbadd"
+   },
+   "art": "valkyrie",
+   "prompt": "蕾娜（緋紅槍盾女武神）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；金盤髮、翠綠色眼睛；手持長槍與紋章盾；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h001",
+   "name": "茉安蕾",
+   "title": "紅刺客",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 71,
+    "str": 87,
+    "int": 70,
+    "pol": 67,
+    "cha": 86
+   },
+   "look": {
+    "hair": "#821827",
+    "hair2": "#c04050",
+    "hairName": "酒紅",
+    "style": "短髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#f0dac7",
+    "accent": "#ee4f5d",
+    "cape": "#d5c4b2"
+   },
+   "art": null,
+   "prompt": "茉安蕾（紅刺客）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；酒紅短髮、藍色眼睛；手持長劍或雙刀；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h002",
+   "name": "露莉",
+   "title": "炎槍騎士",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "guard",
+   "stats": {
+    "lea": 66,
+    "str": 83,
+    "int": 70,
+    "pol": 82,
+    "cha": 75
+   },
+   "look": {
+    "hair": "#ddbc66",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "盤髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#f7a0cc",
+    "accent": "#e34263",
+    "cape": "#f8a4c9"
+   },
+   "art": null,
+   "prompt": "露莉（炎槍騎士）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；金盤髮、紫色眼睛；手持長槍與紋章盾；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h003",
+   "name": "羅珂黛",
+   "title": "烈弓姬",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 57,
+    "str": 64,
+    "int": 49,
+    "pol": 42,
+    "cha": 57
+   },
+   "look": {
+    "hair": "#312026",
+    "hair2": "#7a4a36",
+    "hairName": "深棕",
+    "style": "短髮",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#e2946a",
+    "accent": "#e53e65",
+    "cape": "#e0c6db"
+   },
+   "art": null,
+   "prompt": "羅珂黛（烈弓姬）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；深棕短髮、赤紅色眼睛；手持長弓與箭袋；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h004",
+   "name": "緹黛",
+   "title": "炎刺客",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 78,
+    "str": 81,
+    "int": 50,
+    "pol": 30,
+    "cha": 42
+   },
+   "look": {
+    "hair": "#ddac6b",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "短髮",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#d58f62",
+    "accent": "#da4d65",
+    "cape": "#ddbfc0"
+   },
+   "art": null,
+   "prompt": "緹黛（炎刺客）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；金短髮、冰藍色眼睛；手持長劍或雙刀；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h005",
+   "name": "拉蒂緹",
+   "title": "烈遊俠",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 68,
+    "str": 84,
+    "int": 60,
+    "pol": 39,
+    "cha": 31
+   },
+   "look": {
+    "hair": "#412b1c",
+    "hair2": "#7a4a36",
+    "hairName": "深棕",
+    "style": "長直髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#d0ac61",
+    "accent": "#dc554d",
+    "cape": "#deada3"
+   },
+   "art": null,
+   "prompt": "拉蒂緹（烈遊俠）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；深棕長直髮、金色眼睛；手持長弓與箭袋；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h006",
+   "name": "塔琳",
+   "title": "緋魔導士",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 76,
+    "str": 40,
+    "int": 92,
+    "pol": 57,
+    "cha": 69
+   },
+   "look": {
+    "hair": "#78212b",
+    "hair2": "#c04050",
+    "hairName": "酒紅",
+    "style": "雙馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#e5d6e7",
+    "accent": "#e04957",
+    "cape": "#ec9ec5"
+   },
+   "art": null,
+   "prompt": "塔琳（緋魔導士）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；酒紅雙馬尾、冰藍色眼睛；手持鑲寶石的魔杖；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h007",
+   "name": "琳妮絲",
+   "title": "紅刺客",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 81,
+    "str": 77,
+    "int": 46,
+    "pol": 83,
+    "cha": 46
+   },
+   "look": {
+    "hair": "#3a2e28",
+    "hair2": "#7a4a36",
+    "hairName": "深棕",
+    "style": "波浪長髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#e6e0cd",
+    "accent": "#e6415d",
+    "cape": "#efcbc7"
+   },
+   "art": null,
+   "prompt": "琳妮絲（紅刺客）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；深棕波浪長髮、翠綠色眼睛；手持長劍或雙刀；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h008",
+   "name": "羅琳",
+   "title": "緋雙刃使",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 84,
+    "str": 84,
+    "int": 54,
+    "pol": 39,
+    "cha": 34
+   },
+   "look": {
+    "hair": "#3d2a1c",
+    "hair2": "#7a4a36",
+    "hairName": "深棕",
+    "style": "辮子",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#ebc4bd",
+    "accent": "#d45657",
+    "cape": "#f8c0be"
+   },
+   "art": null,
+   "prompt": "羅琳（緋雙刃使）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；深棕辮子、褐色眼睛；手持長劍或雙刀；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h009",
+   "name": "茉蒂亞",
+   "title": "緋遊俠",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 69,
+    "str": 85,
+    "int": 55,
+    "pol": 36,
+    "cha": 77
+   },
+   "look": {
+    "hair": "#daac71",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "辮子",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#efeed5",
+    "accent": "#e74550",
+    "cape": "#ffc4b2"
+   },
+   "art": null,
+   "prompt": "茉蒂亞（緋遊俠）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；金辮子、翠綠色眼睛；手持長弓與箭袋；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h010",
+   "name": "歐薇",
+   "title": "薔薇聖女",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "brave",
+   "stats": {
+    "lea": 60,
+    "str": 40,
+    "int": 85,
+    "pol": 67,
+    "cha": 68
+   },
+   "look": {
+    "hair": "#74132c",
+    "hair2": "#c04050",
+    "hairName": "酒紅",
+    "style": "高馬尾",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#e8ece7",
+    "accent": "#d84d4d",
+    "cape": "#ffcdb1"
+   },
+   "art": null,
+   "prompt": "歐薇（薔薇聖女）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；酒紅高馬尾、金色眼睛；手持聖杖或法器；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h011",
+   "name": "瑟絲",
+   "title": "炎神射手",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 79,
+    "str": 55,
+    "int": 81,
+    "pol": 44,
+    "cha": 48
+   },
+   "look": {
+    "hair": "#352d23",
+    "hair2": "#7a4a36",
+    "hairName": "深棕",
+    "style": "波浪長髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#f6e3d1",
+    "accent": "#de4268",
+    "cape": "#f6bcb9"
+   },
+   "art": null,
+   "prompt": "瑟絲（炎神射手）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；深棕波浪長髮、金色眼睛；手持長弓與箭袋；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h012",
+   "name": "蒂莉",
+   "title": "炎劍姬",
+   "faction": "crimson",
+   "origin": "crimson",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 59,
+    "str": 86,
+    "int": 66,
+    "pol": 75,
+    "cha": 60
+   },
+   "look": {
+    "hair": "#371d26",
+    "hair2": "#7a4a36",
+    "hairName": "深棕",
+    "style": "雙馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#f6c2c7",
+    "accent": "#ed415a",
+    "cape": "#fbc0d1"
+   },
+   "art": null,
+   "prompt": "蒂莉（炎劍姬）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；深棕雙馬尾、冰藍色眼睛；手持長劍或雙刀；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "sougetsu",
+   "name": "艾絲蒂爾",
+   "title": "極北冰霜女將軍",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 90,
+    "str": 93,
+    "int": 70,
+    "pol": 66,
+    "cha": 84
+   },
+   "look": {
+    "hair": "#d9f0f3",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "長直髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#e9f3f6",
+    "accent": "#81dcf2",
+    "cape": "#a0a4ef"
+   },
+   "art": "frost",
+   "prompt": "艾絲蒂爾（極北冰霜女將軍）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；銀白長直髮、褐色眼睛；手持長劍或雙刀；背景雪山與極光"
+  },
+  {
+   "id": "h013",
+   "name": "塔蒂雅",
+   "title": "霜巫女",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "opport",
+   "stats": {
+    "lea": 63,
+    "str": 17,
+    "int": 72,
+    "pol": 31,
+    "cha": 34
+   },
+   "look": {
+    "hair": "#d2a68d",
+    "hair2": "#f0e0c0",
+    "hairName": "亞麻",
+    "style": "辮子",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#5e80ad",
+    "accent": "#79d4ff",
+    "cape": "#9dc7ca"
+   },
+   "art": null,
+   "prompt": "塔蒂雅（霜巫女）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；亞麻辮子、褐色眼睛；手持聖杖或法器；背景雪山與極光"
+  },
+  {
+   "id": "h014",
+   "name": "艾妮",
+   "title": "雪劍姬",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 69,
+    "str": 77,
+    "int": 60,
+    "pol": 80,
+    "cha": 43
+   },
+   "look": {
+    "hair": "#c9ba91",
+    "hair2": "#f0e0c0",
+    "hairName": "亞麻",
+    "style": "長直髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#8fd4e4",
+    "accent": "#8de0f5",
+    "cape": "#b3acd5"
+   },
+   "art": null,
+   "prompt": "艾妮（雪劍姬）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；亞麻長直髮、褐色眼睛；手持長劍或雙刀；背景雪山與極光"
+  },
+  {
+   "id": "h015",
+   "name": "莉緹娜",
+   "title": "雪聖騎士",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 60,
+    "str": 88,
+    "int": 60,
+    "pol": 50,
+    "cha": 71
+   },
+   "look": {
+    "hair": "#ddecfc",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "盤髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#daf4f6",
+    "accent": "#76d6fb",
+    "cape": "#a6a8ff"
+   },
+   "art": null,
+   "prompt": "莉緹娜（雪聖騎士）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；銀白盤髮、藍色眼睛；手持長槍與紋章盾；背景雪山與極光"
+  },
+  {
+   "id": "h016",
+   "name": "瑟緹",
+   "title": "霜劍姬",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 87,
+    "str": 92,
+    "int": 53,
+    "pol": 74,
+    "cha": 77
+   },
+   "look": {
+    "hair": "#95c5dd",
+    "hair2": "#e6f4ff",
+    "hairName": "淺藍",
+    "style": "短髮",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#acd1ee",
+    "accent": "#72d0ff",
+    "cape": "#bae0d0"
+   },
+   "art": null,
+   "prompt": "瑟緹（霜劍姬）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；淺藍短髮、赤紅色眼睛；手持長劍或雙刀；背景雪山與極光"
+  },
+  {
+   "id": "h017",
+   "name": "貝絲亞",
+   "title": "銀劍姬",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 57,
+    "str": 86,
+    "int": 40,
+    "pol": 55,
+    "cha": 90
+   },
+   "look": {
+    "hair": "#e7e6fc",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "波浪長髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#9cb4df",
+    "accent": "#8bcdff",
+    "cape": "#83dfea"
+   },
+   "art": null,
+   "prompt": "貝絲亞（銀劍姬）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；銀白波浪長髮、褐色眼睛；手持長劍或雙刀；背景雪山與極光"
+  },
+  {
+   "id": "h018",
+   "name": "薇羅蕾",
+   "title": "雪星術師",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 69,
+    "str": 36,
+    "int": 92,
+    "pol": 33,
+    "cha": 64
+   },
+   "look": {
+    "hair": "#cdb093",
+    "hair2": "#f0e0c0",
+    "hairName": "亞麻",
+    "style": "長直髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#d2eee8",
+    "accent": "#85d6ff",
+    "cape": "#8acee7"
+   },
+   "art": null,
+   "prompt": "薇羅蕾（雪星術師）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；亞麻長直髮、褐色眼睛；手持鑲寶石的魔杖；背景雪山與極光"
+  },
+  {
+   "id": "h019",
+   "name": "菈茉雅",
+   "title": "霜雙刃使",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 62,
+    "str": 90,
+    "int": 55,
+    "pol": 37,
+    "cha": 38
+   },
+   "look": {
+    "hair": "#c6ab8a",
+    "hair2": "#f0e0c0",
+    "hairName": "亞麻",
+    "style": "雙馬尾",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#628ba6",
+    "accent": "#78caff",
+    "cape": "#91b4ee"
+   },
+   "art": null,
+   "prompt": "菈茉雅（霜雙刃使）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；亞麻雙馬尾、金色眼睛；手持長劍或雙刀；背景雪山與極光"
+  },
+  {
+   "id": "h020",
+   "name": "薇希薇",
+   "title": "銀刺客",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 68,
+    "str": 99,
+    "int": 48,
+    "pol": 31,
+    "cha": 84
+   },
+   "look": {
+    "hair": "#ceba98",
+    "hair2": "#f0e0c0",
+    "hairName": "亞麻",
+    "style": "長直髮",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#c6d9f6",
+    "accent": "#85d4fc",
+    "cape": "#7fbded"
+   },
+   "art": null,
+   "prompt": "薇希薇（銀刺客）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；亞麻長直髮、赤紅色眼睛；手持長劍或雙刀；背景雪山與極光"
+  },
+  {
+   "id": "h021",
+   "name": "莉歐蕾",
+   "title": "銀星術師",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "opport",
+   "stats": {
+    "lea": 75,
+    "str": 49,
+    "int": 84,
+    "pol": 38,
+    "cha": 58
+   },
+   "look": {
+    "hair": "#c9aa8f",
+    "hair2": "#f0e0c0",
+    "hairName": "亞麻",
+    "style": "波浪長髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#667bac",
+    "accent": "#88dcff",
+    "cape": "#91b8ff"
+   },
+   "art": null,
+   "prompt": "莉歐蕾（銀星術師）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；亞麻波浪長髮、紫色眼睛；手持鑲寶石的魔杖；背景雪山與極光"
+  },
+  {
+   "id": "h022",
+   "name": "伊卡絲",
+   "title": "凜聖騎士",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 70,
+    "str": 70,
+    "int": 67,
+    "pol": 25,
+    "cha": 74
+   },
+   "look": {
+    "hair": "#c5b196",
+    "hair2": "#f0e0c0",
+    "hairName": "亞麻",
+    "style": "長直髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#cce0ec",
+    "accent": "#87e1ff",
+    "cape": "#87afee"
+   },
+   "art": null,
+   "prompt": "伊卡絲（凜聖騎士）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；亞麻長直髮、金色眼睛；手持長槍與紋章盾；背景雪山與極光"
+  },
+  {
+   "id": "h023",
+   "name": "琳芙黛",
+   "title": "霜劍姬",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 57,
+    "str": 94,
+    "int": 47,
+    "pol": 72,
+    "cha": 89
+   },
+   "look": {
+    "hair": "#e4e0e8",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "辮子",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#e9e1e8",
+    "accent": "#85d7f5",
+    "cape": "#8ec2eb"
+   },
+   "art": null,
+   "prompt": "琳芙黛（霜劍姬）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；銀白辮子、翠綠色眼睛；手持長劍或雙刀；背景雪山與極光"
+  },
+  {
+   "id": "h024",
+   "name": "卡蕾",
+   "title": "雪神射手",
+   "faction": "frost",
+   "origin": "frost",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 56,
+    "str": 89,
+    "int": 85,
+    "pol": 45,
+    "cha": 73
+   },
+   "look": {
+    "hair": "#9bc3e9",
+    "hair2": "#e6f4ff",
+    "hairName": "淺藍",
+    "style": "短髮",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#dbdae4",
+    "accent": "#87deff",
+    "cape": "#84b2ea"
+   },
+   "art": null,
+   "prompt": "卡蕾（雪神射手）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；淺藍短髮、冰藍色眼睛；手持長弓與箭袋；背景雪山與極光"
+  },
+  {
+   "id": "h025",
+   "name": "夜紗",
+   "title": "緋劍姬",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 83,
+    "str": 77,
+    "int": 41,
+    "pol": 88,
+    "cha": 98
+   },
+   "look": {
+    "hair": "#f1c2c8",
+    "hair2": "#fff0f4",
+    "hairName": "櫻粉",
+    "style": "盤髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#3c2428",
+    "accent": "#ff94a2",
+    "cape": "#b03717"
+   },
+   "art": "samurai",
+   "prompt": "夜紗（緋劍姬）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；櫻粉盤髮、藍色眼睛；手持長劍或雙刀；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h026",
+   "name": "紗澪",
+   "title": "月刺客",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 73,
+    "str": 89,
+    "int": 61,
+    "pol": 43,
+    "cha": 84
+   },
+   "look": {
+    "hair": "#200b1a",
+    "hair2": "#4a3a48",
+    "hairName": "黑",
+    "style": "短髮",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#9c1325",
+    "accent": "#f398ba",
+    "cape": "#85163e"
+   },
+   "art": null,
+   "prompt": "紗澪（月刺客）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；黑短髮、赤紅色眼睛；手持長劍或雙刀；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h027",
+   "name": "楓鶴櫻",
+   "title": "櫻魔導士",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 69,
+    "str": 26,
+    "int": 88,
+    "pol": 24,
+    "cha": 71
+   },
+   "look": {
+    "hair": "#230f13",
+    "hair2": "#4a3a48",
+    "hairName": "黑",
+    "style": "雙馬尾",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#aa1830",
+    "accent": "#fd8ba7",
+    "cape": "#ac041e"
+   },
+   "art": null,
+   "prompt": "楓鶴櫻（櫻魔導士）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；黑雙馬尾、紫色眼睛；手持鑲寶石的魔杖；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h028",
+   "name": "霞澪櫻",
+   "title": "緋雙刃使",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 72,
+    "str": 76,
+    "int": 65,
+    "pol": 34,
+    "cha": 46
+   },
+   "look": {
+    "hair": "#371c2b",
+    "hair2": "#6a4058",
+    "hairName": "紫黑",
+    "style": "波浪長髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#e4ece8",
+    "accent": "#ff83b1",
+    "cape": "#86384c"
+   },
+   "art": null,
+   "prompt": "霞澪櫻（緋雙刃使）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；紫黑波浪長髮、褐色眼睛；手持長劍或雙刀；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h029",
+   "name": "鶴澪椿",
+   "title": "月獵手",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 71,
+    "str": 83,
+    "int": 43,
+    "pol": 75,
+    "cha": 91
+   },
+   "look": {
+    "hair": "#341738",
+    "hair2": "#6a4058",
+    "hairName": "紫黑",
+    "style": "長直髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#3a232b",
+    "accent": "#ff8fa7",
+    "cape": "#a30517"
+   },
+   "art": null,
+   "prompt": "鶴澪椿（月獵手）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；紫黑長直髮、藍色眼睛；手持長弓與箭袋；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h030",
+   "name": "鈴千音",
+   "title": "朧聖騎士",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 67,
+    "str": 72,
+    "int": 67,
+    "pol": 21,
+    "cha": 70
+   },
+   "look": {
+    "hair": "#f9b9d0",
+    "hair2": "#fff0f4",
+    "hairName": "櫻粉",
+    "style": "長直髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#f8fff9",
+    "accent": "#ff92a5",
+    "cape": "#b22814"
+   },
+   "art": null,
+   "prompt": "鈴千音（朧聖騎士）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；櫻粉長直髮、翠綠色眼睛；手持長槍與紋章盾；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h031",
+   "name": "椿紫",
+   "title": "月雙刃使",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 73,
+    "str": 74,
+    "int": 35,
+    "pol": 54,
+    "cha": 32
+   },
+   "look": {
+    "hair": "#1e1310",
+    "hair2": "#4a3a48",
+    "hairName": "黑",
+    "style": "波浪長髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#283834",
+    "accent": "#ff82b3",
+    "cape": "#ac112f"
+   },
+   "art": null,
+   "prompt": "椿紫（月雙刃使）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；黑波浪長髮、紫色眼睛；手持長劍或雙刀；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h032",
+   "name": "音澪",
+   "title": "緋女武神",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 77,
+    "str": 91,
+    "int": 25,
+    "pol": 52,
+    "cha": 45
+   },
+   "look": {
+    "hair": "#e8c5c8",
+    "hair2": "#fff0f4",
+    "hairName": "櫻粉",
+    "style": "高馬尾",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#9f1023",
+    "accent": "#f185aa",
+    "cape": "#a32019"
+   },
+   "art": null,
+   "prompt": "音澪（緋女武神）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；櫻粉高馬尾、翠綠色眼睛；手持長槍與紋章盾；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h033",
+   "name": "葵綾",
+   "title": "緋槍騎士",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 78,
+    "str": 98,
+    "int": 49,
+    "pol": 42,
+    "cha": 80
+   },
+   "look": {
+    "hair": "#151a22",
+    "hair2": "#4a3a48",
+    "hairName": "黑",
+    "style": "辮子",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#ffe9e6",
+    "accent": "#ff80a3",
+    "cape": "#9c0e1d"
+   },
+   "art": null,
+   "prompt": "葵綾（緋槍騎士）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；黑辮子、金色眼睛；手持長槍與紋章盾；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h034",
+   "name": "朱椿",
+   "title": "緋祭司",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "opport",
+   "stats": {
+    "lea": 40,
+    "str": 42,
+    "int": 83,
+    "pol": 42,
+    "cha": 64
+   },
+   "look": {
+    "hair": "#f4c0da",
+    "hair2": "#fff0f4",
+    "hairName": "櫻粉",
+    "style": "雙馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#23194c",
+    "accent": "#f993a7",
+    "cape": "#bd2b23"
+   },
+   "art": null,
+   "prompt": "朱椿（緋祭司）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；櫻粉雙馬尾、冰藍色眼睛；手持聖杖或法器；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h035",
+   "name": "櫻綾",
+   "title": "櫻獵手",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 74,
+    "str": 85,
+    "int": 63,
+    "pol": 23,
+    "cha": 73
+   },
+   "look": {
+    "hair": "#e6c7d1",
+    "hair2": "#fff0f4",
+    "hairName": "櫻粉",
+    "style": "短髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#e6f1e0",
+    "accent": "#f290a9",
+    "cape": "#a82621"
+   },
+   "art": null,
+   "prompt": "櫻綾（櫻獵手）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；櫻粉短髮、紫色眼睛；手持長弓與箭袋；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h036",
+   "name": "凜紗",
+   "title": "月獵手",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 64,
+    "str": 72,
+    "int": 41,
+    "pol": 46,
+    "cha": 55
+   },
+   "look": {
+    "hair": "#160b11",
+    "hair2": "#4a3a48",
+    "hairName": "黑",
+    "style": "雙馬尾",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#392344",
+    "accent": "#fd84a8",
+    "cape": "#953b17"
+   },
+   "art": null,
+   "prompt": "凜紗（月獵手）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；黑雙馬尾、金色眼睛；手持長弓與箭袋；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h037",
+   "name": "凜咲",
+   "title": "雪雙刃使",
+   "faction": "sakura",
+   "origin": "sakura",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 48,
+    "str": 79,
+    "int": 38,
+    "pol": 60,
+    "cha": 34
+   },
+   "look": {
+    "hair": "#180a0f",
+    "hair2": "#4a3a48",
+    "hairName": "黑",
+    "style": "雙馬尾",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#922528",
+    "accent": "#ff96a6",
+    "cape": "#b70f21"
+   },
+   "art": null,
+   "prompt": "凜咲（雪雙刃使）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；黑雙馬尾、赤紅色眼睛；手持長劍或雙刀；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h038",
+   "name": "黎絲",
+   "title": "日巫女",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "guard",
+   "stats": {
+    "lea": 89,
+    "str": 28,
+    "int": 73,
+    "pol": 81,
+    "cha": 89
+   },
+   "look": {
+    "hair": "#330e10",
+    "hair2": "#6a4028",
+    "hairName": "深棕",
+    "style": "高馬尾",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#f1e7cb",
+    "accent": "#fea34d",
+    "cape": "#e62325"
+   },
+   "art": "dancer",
+   "prompt": "黎絲（日巫女）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；深棕高馬尾、翠綠色眼睛；手持聖杖或法器；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h039",
+   "name": "拉雅",
+   "title": "琥珀劍姬",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 76,
+    "str": 80,
+    "int": 66,
+    "pol": 42,
+    "cha": 43
+   },
+   "look": {
+    "hair": "#2e1e0a",
+    "hair2": "#6a4028",
+    "hairName": "深棕",
+    "style": "短髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#dda243",
+    "accent": "#fba346",
+    "cape": "#bb422c"
+   },
+   "art": null,
+   "prompt": "拉雅（琥珀劍姬）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；深棕短髮、金色眼睛；手持長劍或雙刀；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h040",
+   "name": "茲茵蒂",
+   "title": "琥珀神官",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 69,
+    "str": 39,
+    "int": 76,
+    "pol": 43,
+    "cha": 37
+   },
+   "look": {
+    "hair": "#84431a",
+    "hair2": "#d08a50",
+    "hairName": "赤褐",
+    "style": "辮子",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#f9e9c2",
+    "accent": "#f0b637",
+    "cape": "#dc4c31"
+   },
+   "art": null,
+   "prompt": "茲茵蒂（琥珀神官）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；赤褐辮子、藍色眼睛；手持聖杖或法器；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h041",
+   "name": "萊妮珊",
+   "title": "琥珀槍騎士",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "guard",
+   "stats": {
+    "lea": 76,
+    "str": 76,
+    "int": 48,
+    "pol": 64,
+    "cha": 78
+   },
+   "look": {
+    "hair": "#1a080a",
+    "hair2": "#4a3030",
+    "hairName": "黑",
+    "style": "高馬尾",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#daa749",
+    "accent": "#ecab37",
+    "cape": "#bb2315"
+   },
+   "art": null,
+   "prompt": "萊妮珊（琥珀槍騎士）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；黑高馬尾、褐色眼睛；手持長槍與紋章盾；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h042",
+   "name": "娜萊妮",
+   "title": "赤祭司",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 49,
+    "str": 41,
+    "int": 72,
+    "pol": 78,
+    "cha": 66
+   },
+   "look": {
+    "hair": "#341212",
+    "hair2": "#6a4028",
+    "hairName": "深棕",
+    "style": "高馬尾",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#fbd6b2",
+    "accent": "#e5ae3e",
+    "cape": "#b9464a"
+   },
+   "art": null,
+   "prompt": "娜萊妮（赤祭司）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；深棕高馬尾、金色眼睛；手持聖杖或法器；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h043",
+   "name": "珊娜瑪",
+   "title": "日巫女",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "opport",
+   "stats": {
+    "lea": 68,
+    "str": 15,
+    "int": 73,
+    "pol": 77,
+    "cha": 51
+   },
+   "look": {
+    "hair": "#924c1a",
+    "hair2": "#d08a50",
+    "hairName": "赤褐",
+    "style": "波浪長髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#ead3c5",
+    "accent": "#f8a945",
+    "cape": "#d35e1c"
+   },
+   "art": null,
+   "prompt": "珊娜瑪（日巫女）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；赤褐波浪長髮、褐色眼睛；手持聖杖或法器；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h044",
+   "name": "娜茵哈",
+   "title": "日祭司",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "opport",
+   "stats": {
+    "lea": 63,
+    "str": 22,
+    "int": 71,
+    "pol": 53,
+    "cha": 47
+   },
+   "look": {
+    "hair": "#31100e",
+    "hair2": "#6a4028",
+    "hairName": "深棕",
+    "style": "長直髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#f9e9ca",
+    "accent": "#f5b541",
+    "cape": "#d8381a"
+   },
+   "art": null,
+   "prompt": "娜茵哈（日祭司）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；深棕長直髮、褐色眼睛；手持聖杖或法器；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h045",
+   "name": "瑪茲雅",
+   "title": "金槍騎士",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "steady",
+   "stats": {
+    "lea": 95,
+    "str": 87,
+    "int": 40,
+    "pol": 56,
+    "cha": 53
+   },
+   "look": {
+    "hair": "#864d20",
+    "hair2": "#d08a50",
+    "hairName": "赤褐",
+    "style": "雙馬尾",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#df4d3f",
+    "accent": "#eda34c",
+    "cape": "#dc593b"
+   },
+   "art": null,
+   "prompt": "瑪茲雅（金槍騎士）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；赤褐雙馬尾、藍色眼睛；手持長槍與紋章盾；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h046",
+   "name": "法黎",
+   "title": "赤聖騎士",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "guard",
+   "stats": {
+    "lea": 82,
+    "str": 70,
+    "int": 66,
+    "pol": 87,
+    "cha": 77
+   },
+   "look": {
+    "hair": "#190717",
+    "hair2": "#4a3030",
+    "hairName": "黑",
+    "style": "長直髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#dfb839",
+    "accent": "#feaa47",
+    "cape": "#c52946"
+   },
+   "art": null,
+   "prompt": "法黎（赤聖騎士）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；黑長直髮、紫色眼睛；手持長槍與紋章盾；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h047",
+   "name": "茵黎",
+   "title": "金神射手",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 69,
+    "str": 60,
+    "int": 47,
+    "pol": 63,
+    "cha": 73
+   },
+   "look": {
+    "hair": "#121317",
+    "hair2": "#4a3030",
+    "hairName": "黑",
+    "style": "長直髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#ede3c8",
+    "accent": "#f1a344",
+    "cape": "#e03b30"
+   },
+   "art": null,
+   "prompt": "茵黎（金神射手）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；黑長直髮、翠綠色眼睛；手持長弓與箭袋；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h048",
+   "name": "珊哈",
+   "title": "金女武神",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "steady",
+   "stats": {
+    "lea": 68,
+    "str": 80,
+    "int": 43,
+    "pol": 45,
+    "cha": 77
+   },
+   "look": {
+    "hair": "#1d0c16",
+    "hair2": "#4a3030",
+    "hairName": "黑",
+    "style": "高馬尾",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#daa14f",
+    "accent": "#ecab3f",
+    "cape": "#b6254c"
+   },
+   "art": null,
+   "prompt": "珊哈（金女武神）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；黑高馬尾、藍色眼睛；手持長槍與紋章盾；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h049",
+   "name": "莎阿",
+   "title": "琥珀雙刃使",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 75,
+    "str": 97,
+    "int": 38,
+    "pol": 49,
+    "cha": 73
+   },
+   "look": {
+    "hair": "#291b1a",
+    "hair2": "#6a4028",
+    "hairName": "深棕",
+    "style": "短髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#dfb440",
+    "accent": "#f2b54b",
+    "cape": "#b8374d"
+   },
+   "art": null,
+   "prompt": "莎阿（琥珀雙刃使）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；深棕短髮、金色眼睛；手持長劍或雙刀；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h050",
+   "name": "阿茲",
+   "title": "琥珀巫女",
+   "faction": "sand",
+   "origin": "sand",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "guard",
+   "stats": {
+    "lea": 72,
+    "str": 15,
+    "int": 77,
+    "pol": 82,
+    "cha": 65
+   },
+   "look": {
+    "hair": "#8f4f26",
+    "hair2": "#d08a50",
+    "hairName": "赤褐",
+    "style": "辮子",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#eee4ce",
+    "accent": "#fda63d",
+    "cape": "#b62a25"
+   },
+   "art": null,
+   "prompt": "阿茲（琥珀巫女）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；赤褐辮子、冰藍色眼睛；手持聖杖或法器；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h051",
+   "name": "茉絲",
+   "title": "鐵弓姬",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "brave",
+   "stats": {
+    "lea": 92,
+    "str": 90,
+    "int": 48,
+    "pol": 71,
+    "cha": 96
+   },
+   "look": {
+    "hair": "#d6d9e2",
+    "hair2": "#ffffff",
+    "hairName": "銀灰",
+    "style": "短髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#632920",
+    "accent": "#c3a16c",
+    "cape": "#202577"
+   },
+   "art": "gunner",
+   "prompt": "茉絲（鐵弓姬）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；銀灰短髮、紫色眼睛；手持長弓與箭袋；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h052",
+   "name": "艾伊絲",
+   "title": "齒輪遊俠",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 66,
+    "str": 73,
+    "int": 51,
+    "pol": 69,
+    "cha": 53
+   },
+   "look": {
+    "hair": "#52342f",
+    "hair2": "#8a6040",
+    "hairName": "栗色",
+    "style": "短髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#224962",
+    "accent": "#cfae5e",
+    "cape": "#1d2b67"
+   },
+   "art": null,
+   "prompt": "艾伊絲（齒輪遊俠）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；栗色短髮、褐色眼睛；手持長弓與箭袋；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h053",
+   "name": "艾薇",
+   "title": "黃銅咒術師",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 43,
+    "str": 30,
+    "int": 83,
+    "pol": 58,
+    "cha": 68
+   },
+   "look": {
+    "hair": "#342b3a",
+    "hair2": "#5a5a68",
+    "hairName": "炭黑",
+    "style": "短髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#5a3c1a",
+    "accent": "#d4ad59",
+    "cape": "#1d4c6e"
+   },
+   "art": null,
+   "prompt": "艾薇（黃銅咒術師）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；炭黑短髮、金色眼睛；手持鑲寶石的魔杖；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h054",
+   "name": "安妮菈",
+   "title": "齒輪神射手",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 60,
+    "str": 79,
+    "int": 44,
+    "pol": 71,
+    "cha": 89
+   },
+   "look": {
+    "hair": "#2a2e39",
+    "hair2": "#5a5a68",
+    "hairName": "炭黑",
+    "style": "高馬尾",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#332a6c",
+    "accent": "#d6a463",
+    "cape": "#3a3557"
+   },
+   "art": null,
+   "prompt": "安妮菈（齒輪神射手）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；炭黑高馬尾、褐色眼睛；手持長弓與箭袋；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h055",
+   "name": "歐安蕾",
+   "title": "雷盾衛長",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 94,
+    "str": 95,
+    "int": 49,
+    "pol": 21,
+    "cha": 60
+   },
+   "look": {
+    "hair": "#dadaea",
+    "hair2": "#ffffff",
+    "hairName": "銀灰",
+    "style": "辮子",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#5f2d29",
+    "accent": "#c5a057",
+    "cape": "#13544d"
+   },
+   "art": null,
+   "prompt": "歐安蕾（雷盾衛長）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；銀灰辮子、褐色眼睛；手持長槍與紋章盾；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h056",
+   "name": "露菈",
+   "title": "齒輪弓姬",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 57,
+    "str": 62,
+    "int": 57,
+    "pol": 90,
+    "cha": 58
+   },
+   "look": {
+    "hair": "#503324",
+    "hair2": "#8a6040",
+    "hairName": "栗色",
+    "style": "波浪長髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#633029",
+    "accent": "#d2ae61",
+    "cape": "#464a40"
+   },
+   "art": null,
+   "prompt": "露菈（齒輪弓姬）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；栗色波浪長髮、褐色眼睛；手持長弓與箭袋；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h057",
+   "name": "緹薇",
+   "title": "黃銅刺客",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 64,
+    "str": 98,
+    "int": 49,
+    "pol": 25,
+    "cha": 69
+   },
+   "look": {
+    "hair": "#312b2f",
+    "hair2": "#5a5a68",
+    "hairName": "炭黑",
+    "style": "短髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#252a56",
+    "accent": "#c6935a",
+    "cape": "#3f3d46"
+   },
+   "art": null,
+   "prompt": "緹薇（黃銅刺客）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；炭黑短髮、褐色眼睛；手持長劍或雙刀；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h058",
+   "name": "妮亞",
+   "title": "鋼獵手",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 85,
+    "str": 59,
+    "int": 82,
+    "pol": 26,
+    "cha": 50
+   },
+   "look": {
+    "hair": "#262b31",
+    "hair2": "#5a5a68",
+    "hairName": "炭黑",
+    "style": "高馬尾",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#672b29",
+    "accent": "#cca56a",
+    "cape": "#1e2c3c"
+   },
+   "art": null,
+   "prompt": "妮亞（鋼獵手）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；炭黑高馬尾、赤紅色眼睛；手持長弓與箭袋；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h059",
+   "name": "菲亞",
+   "title": "黃銅劍姬",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 55,
+    "str": 82,
+    "int": 72,
+    "pol": 85,
+    "cha": 46
+   },
+   "look": {
+    "hair": "#d6dfe2",
+    "hair2": "#ffffff",
+    "hairName": "銀灰",
+    "style": "短髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#d99957",
+    "accent": "#bc956d",
+    "cape": "#403b4c"
+   },
+   "art": null,
+   "prompt": "菲亞（黃銅劍姬）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；銀灰短髮、褐色眼睛；手持長劍或雙刀；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h060",
+   "name": "蕾緹雅",
+   "title": "齒輪劍姬",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 67,
+    "str": 73,
+    "int": 66,
+    "pol": 53,
+    "cha": 32
+   },
+   "look": {
+    "hair": "#e1d6e1",
+    "hair2": "#ffffff",
+    "hairName": "銀灰",
+    "style": "波浪長髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#ba9953",
+    "accent": "#c7a757",
+    "cape": "#343d75"
+   },
+   "art": null,
+   "prompt": "蕾緹雅（齒輪劍姬）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；銀灰波浪長髮、金色眼睛；手持長劍或雙刀；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h061",
+   "name": "羅貝黛",
+   "title": "雷刺客",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 77,
+    "str": 96,
+    "int": 55,
+    "pol": 89,
+    "cha": 41
+   },
+   "look": {
+    "hair": "#292a35",
+    "hair2": "#5a5a68",
+    "hairName": "炭黑",
+    "style": "辮子",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#c79b54",
+    "accent": "#d0a657",
+    "cape": "#124658"
+   },
+   "art": null,
+   "prompt": "羅貝黛（雷刺客）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；炭黑辮子、金色眼睛；手持長劍或雙刀；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h062",
+   "name": "緹雅莉",
+   "title": "黃銅盾衛長",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 80,
+    "str": 97,
+    "int": 53,
+    "pol": 70,
+    "cha": 70
+   },
+   "look": {
+    "hair": "#302238",
+    "hair2": "#5a5a68",
+    "hairName": "炭黑",
+    "style": "雙馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#d79c60",
+    "accent": "#d4a457",
+    "cape": "#113857"
+   },
+   "art": null,
+   "prompt": "緹雅莉（黃銅盾衛長）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；炭黑雙馬尾、冰藍色眼睛；手持長槍與紋章盾；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h063",
+   "name": "薇蕾",
+   "title": "鐵元素術士",
+   "faction": "steam",
+   "origin": "steam",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "guard",
+   "stats": {
+    "lea": 36,
+    "str": 21,
+    "int": 80,
+    "pol": 53,
+    "cha": 82
+   },
+   "look": {
+    "hair": "#60361f",
+    "hair2": "#8a6040",
+    "hairName": "栗色",
+    "style": "辮子",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#bb8f53",
+    "accent": "#bd9965",
+    "cape": "#222578"
+   },
+   "art": null,
+   "prompt": "薇蕾（鐵元素術士）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；栗色辮子、紫色眼睛；手持鑲寶石的魔杖；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "hekigen",
+   "name": "艾莉亞",
+   "title": "疾風翡翠遊俠",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 82,
+    "str": 84,
+    "int": 76,
+    "pol": 70,
+    "cha": 88
+   },
+   "look": {
+    "hair": "#96d3aa",
+    "hair2": "#e0ffe0",
+    "hairName": "淺綠",
+    "style": "雙馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#1a7b55",
+    "accent": "#53efb2",
+    "cape": "#1e4d57"
+   },
+   "art": "archer",
+   "prompt": "艾莉亞（疾風翡翠遊俠）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；淺綠雙馬尾、冰藍色眼睛；手持長弓與箭袋；背景巨木森林與螢光"
+  },
+  {
+   "id": "h064",
+   "name": "莉琪",
+   "title": "葉刺客",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 47,
+    "str": 98,
+    "int": 70,
+    "pol": 23,
+    "cha": 70
+   },
+   "look": {
+    "hair": "#e5b45f",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "波浪長髮",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#7d6157",
+    "accent": "#5df2ac",
+    "cape": "#275b34"
+   },
+   "art": null,
+   "prompt": "莉琪（葉刺客）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；金波浪長髮、冰藍色眼睛；手持長劍或雙刀；背景巨木森林與螢光"
+  },
+  {
+   "id": "h065",
+   "name": "妮露茵",
+   "title": "翠雙刃使",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 71,
+    "str": 88,
+    "int": 66,
+    "pol": 64,
+    "cha": 68
+   },
+   "look": {
+    "hair": "#e3b163",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "雙馬尾",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#325d46",
+    "accent": "#49fcb1",
+    "cape": "#117c63"
+   },
+   "art": null,
+   "prompt": "妮露茵（翠雙刃使）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；金雙馬尾、金色眼睛；手持長劍或雙刀；背景巨木森林與螢光"
+  },
+  {
+   "id": "h066",
+   "name": "黎諾",
+   "title": "風獵手",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 71,
+    "str": 59,
+    "int": 44,
+    "pol": 39,
+    "cha": 75
+   },
+   "look": {
+    "hair": "#ebebe1",
+    "hair2": "#ffffff",
+    "hairName": "白金",
+    "style": "盤髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#876658",
+    "accent": "#45fbbb",
+    "cape": "#14513d"
+   },
+   "art": null,
+   "prompt": "黎諾（風獵手）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；白金盤髮、翠綠色眼睛；手持長弓與箭袋；背景巨木森林與螢光"
+  },
+  {
+   "id": "h067",
+   "name": "琪莉",
+   "title": "晨劍姬",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 62,
+    "str": 95,
+    "int": 36,
+    "pol": 60,
+    "cha": 60
+   },
+   "look": {
+    "hair": "#e4bc63",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "波浪長髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#2c6651",
+    "accent": "#42f8a7",
+    "cape": "#214f64"
+   },
+   "art": null,
+   "prompt": "琪莉（晨劍姬）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；金波浪長髮、藍色眼睛；手持長劍或雙刀；背景巨木森林與螢光"
+  },
+  {
+   "id": "h068",
+   "name": "妮諾嵐",
+   "title": "風劍姬",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 88,
+    "str": 95,
+    "int": 40,
+    "pol": 39,
+    "cha": 63
+   },
+   "look": {
+    "hair": "#fae9e2",
+    "hair2": "#ffffff",
+    "hairName": "白金",
+    "style": "波浪長髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#927b4d",
+    "accent": "#4ffab9",
+    "cape": "#0e5235"
+   },
+   "art": null,
+   "prompt": "妮諾嵐（風劍姬）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；白金波浪長髮、紫色眼睛；手持長劍或雙刀；背景巨木森林與螢光"
+  },
+  {
+   "id": "h069",
+   "name": "緹恩爾",
+   "title": "晨槍騎士",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "steady",
+   "stats": {
+    "lea": 91,
+    "str": 82,
+    "int": 63,
+    "pol": 88,
+    "cha": 37
+   },
+   "look": {
+    "hair": "#eaefdf",
+    "hair2": "#ffffff",
+    "hairName": "白金",
+    "style": "長直髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#699746",
+    "accent": "#4bfeb9",
+    "cape": "#365769"
+   },
+   "art": null,
+   "prompt": "緹恩爾（晨槍騎士）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；白金長直髮、褐色眼睛；手持長槍與紋章盾；背景巨木森林與螢光"
+  },
+  {
+   "id": "h070",
+   "name": "璃妮蘭",
+   "title": "晨聖女",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "brave",
+   "stats": {
+    "lea": 63,
+    "str": 16,
+    "int": 81,
+    "pol": 30,
+    "cha": 45
+   },
+   "look": {
+    "hair": "#edecd8",
+    "hair2": "#ffffff",
+    "hairName": "白金",
+    "style": "長直髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#3e6762",
+    "accent": "#53f7aa",
+    "cape": "#3f7b51"
+   },
+   "art": null,
+   "prompt": "璃妮蘭（晨聖女）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；白金長直髮、紫色眼睛；手持聖杖或法器；背景巨木森林與螢光"
+  },
+  {
+   "id": "h071",
+   "name": "嵐芙",
+   "title": "風雙刃使",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 52,
+    "str": 80,
+    "int": 33,
+    "pol": 85,
+    "cha": 82
+   },
+   "look": {
+    "hair": "#eef0d7",
+    "hair2": "#ffffff",
+    "hairName": "白金",
+    "style": "高馬尾",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#286460",
+    "accent": "#41f3be",
+    "cape": "#178142"
+   },
+   "art": null,
+   "prompt": "嵐芙（風雙刃使）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；白金高馬尾、褐色眼睛；手持長劍或雙刀；背景巨木森林與螢光"
+  },
+  {
+   "id": "h072",
+   "name": "妮芙蘭",
+   "title": "翠刺客",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 82,
+    "str": 74,
+    "int": 44,
+    "pol": 65,
+    "cha": 72
+   },
+   "look": {
+    "hair": "#98e19b",
+    "hair2": "#e0ffe0",
+    "hairName": "淺綠",
+    "style": "波浪長髮",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#336c62",
+    "accent": "#4feba5",
+    "cape": "#3b7d6b"
+   },
+   "art": null,
+   "prompt": "妮芙蘭（翠刺客）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；淺綠波浪長髮、冰藍色眼睛；手持長劍或雙刀；背景巨木森林與螢光"
+  },
+  {
+   "id": "h073",
+   "name": "恩芙爾",
+   "title": "葉遊俠",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 65,
+    "str": 90,
+    "int": 60,
+    "pol": 64,
+    "cha": 79
+   },
+   "look": {
+    "hair": "#d8b359",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "波浪長髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#28705a",
+    "accent": "#58e3a9",
+    "cape": "#46786d"
+   },
+   "art": null,
+   "prompt": "恩芙爾（葉遊俠）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；金波浪長髮、金色眼睛；手持長弓與箭袋；背景巨木森林與螢光"
+  },
+  {
+   "id": "h074",
+   "name": "希恩",
+   "title": "翠劍姬",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 71,
+    "str": 91,
+    "int": 75,
+    "pol": 72,
+    "cha": 41
+   },
+   "look": {
+    "hair": "#f8f9e9",
+    "hair2": "#ffffff",
+    "hairName": "白金",
+    "style": "高馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#609242",
+    "accent": "#42f0b0",
+    "cape": "#417165"
+   },
+   "art": null,
+   "prompt": "希恩（翠劍姬）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；白金高馬尾、冰藍色眼睛；手持長劍或雙刀；背景巨木森林與螢光"
+  },
+  {
+   "id": "h075",
+   "name": "茵薇茵",
+   "title": "風遊俠",
+   "faction": "elf",
+   "origin": "elf",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 47,
+    "str": 83,
+    "int": 67,
+    "pol": 37,
+    "cha": 76
+   },
+   "look": {
+    "hair": "#d8b664",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "盤髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#9a6446",
+    "accent": "#5ae6b7",
+    "cape": "#155d39"
+   },
+   "art": null,
+   "prompt": "茵薇茵（風遊俠）：森林精靈聯邦，翡翠綠皮甲、藤蔓與葉片飾品、尖耳；金盤髮、翠綠色眼睛；手持長弓與箭袋；背景巨木森林與螢光"
+  },
+  {
+   "id": "hakurei",
+   "name": "賽拉菲娜",
+   "title": "天界聖光大祭司",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "guard",
+   "stats": {
+    "lea": 74,
+    "str": 30,
+    "int": 90,
+    "pol": 85,
+    "cha": 97
+   },
+   "look": {
+    "hair": "#e2c562",
+    "hair2": "#fff2c4",
+    "hairName": "金",
+    "style": "盤髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#f5d2b8",
+    "accent": "#ffd566",
+    "cape": "#e4f0d2"
+   },
+   "art": "priest",
+   "prompt": "賽拉菲娜（天界聖光大祭司）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；金盤髮、褐色眼睛；手持聖杖或法器；背景大教堂與光柱"
+  },
+  {
+   "id": "h076",
+   "name": "卡希緹",
+   "title": "晨星祭司",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "guard",
+   "stats": {
+    "lea": 54,
+    "str": 36,
+    "int": 88,
+    "pol": 26,
+    "cha": 79
+   },
+   "look": {
+    "hair": "#f8e9df",
+    "hair2": "#ffffff",
+    "hairName": "白",
+    "style": "長直髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#ffe9d1",
+    "accent": "#f7d173",
+    "cape": "#ffe9e4"
+   },
+   "art": null,
+   "prompt": "卡希緹（晨星祭司）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；白長直髮、紫色眼睛；手持聖杖或法器；背景大教堂與光柱"
+  },
+  {
+   "id": "h077",
+   "name": "伊莉",
+   "title": "白聖騎士",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 70,
+    "str": 83,
+    "int": 45,
+    "pol": 48,
+    "cha": 48
+   },
+   "look": {
+    "hair": "#dec16e",
+    "hair2": "#fff2c4",
+    "hairName": "金",
+    "style": "高馬尾",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#dbc376",
+    "accent": "#ffc977",
+    "cape": "#e9d4dd"
+   },
+   "art": null,
+   "prompt": "伊莉（白聖騎士）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；金高馬尾、褐色眼睛；手持長槍與紋章盾；背景大教堂與光柱"
+  },
+  {
+   "id": "h078",
+   "name": "塔茜莉",
+   "title": "聖遊俠",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 60,
+    "str": 77,
+    "int": 85,
+    "pol": 89,
+    "cha": 63
+   },
+   "look": {
+    "hair": "#f6eaef",
+    "hair2": "#ffffff",
+    "hairName": "白",
+    "style": "雙馬尾",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#e0c07a",
+    "accent": "#ffda6b",
+    "cape": "#f8f9d1"
+   },
+   "art": null,
+   "prompt": "塔茜莉（聖遊俠）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；白雙馬尾、褐色眼睛；手持長弓與箭袋；背景大教堂與光柱"
+  },
+  {
+   "id": "h079",
+   "name": "露絲亞",
+   "title": "聖神射手",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 64,
+    "str": 59,
+    "int": 79,
+    "pol": 27,
+    "cha": 62
+   },
+   "look": {
+    "hair": "#e5c372",
+    "hair2": "#fff2c4",
+    "hairName": "金",
+    "style": "長直髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#e8ffe8",
+    "accent": "#f2c569",
+    "cape": "#fff8da"
+   },
+   "art": null,
+   "prompt": "露絲亞（聖神射手）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；金長直髮、藍色眼睛；手持長弓與箭袋；背景大教堂與光柱"
+  },
+  {
+   "id": "h080",
+   "name": "琳卡亞",
+   "title": "聖星術師",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 55,
+    "str": 20,
+    "int": 84,
+    "pol": 21,
+    "cha": 41
+   },
+   "look": {
+    "hair": "#cca4df",
+    "hair2": "#f0e0ff",
+    "hairName": "淡紫",
+    "style": "長直髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#eff6d8",
+    "accent": "#f9e05c",
+    "cape": "#eef5fa"
+   },
+   "art": null,
+   "prompt": "琳卡亞（聖星術師）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；淡紫長直髮、金色眼睛；手持鑲寶石的魔杖；背景大教堂與光柱"
+  },
+  {
+   "id": "h081",
+   "name": "絲蒂薇",
+   "title": "天劍聖",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 81,
+    "str": 79,
+    "int": 30,
+    "pol": 77,
+    "cha": 83
+   },
+   "look": {
+    "hair": "#e1bb68",
+    "hair2": "#fff2c4",
+    "hairName": "金",
+    "style": "盤髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#ffeff1",
+    "accent": "#ffc868",
+    "cape": "#e8dac9"
+   },
+   "art": null,
+   "prompt": "絲蒂薇（天劍聖）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；金盤髮、褐色眼睛；手持長劍或雙刀；背景大教堂與光柱"
+  },
+  {
+   "id": "h082",
+   "name": "菲絲",
+   "title": "晨星元素術士",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "opport",
+   "stats": {
+    "lea": 53,
+    "str": 34,
+    "int": 82,
+    "pol": 80,
+    "cha": 50
+   },
+   "look": {
+    "hair": "#e4c071",
+    "hair2": "#fff2c4",
+    "hairName": "金",
+    "style": "波浪長髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#f4ecd0",
+    "accent": "#ffd85d",
+    "cape": "#ffe3d6"
+   },
+   "art": null,
+   "prompt": "菲絲（晨星元素術士）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；金波浪長髮、褐色眼睛；手持鑲寶石的魔杖；背景大教堂與光柱"
+  },
+  {
+   "id": "h083",
+   "name": "珂茜妮",
+   "title": "聖星術師",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "brave",
+   "stats": {
+    "lea": 71,
+    "str": 34,
+    "int": 76,
+    "pol": 67,
+    "cha": 89
+   },
+   "look": {
+    "hair": "#f0ba61",
+    "hair2": "#fff2c4",
+    "hairName": "金",
+    "style": "長直髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#fff9e2",
+    "accent": "#f3e16e",
+    "cape": "#ffdcfe"
+   },
+   "art": null,
+   "prompt": "珂茜妮（聖星術師）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；金長直髮、翠綠色眼睛；手持鑲寶石的魔杖；背景大教堂與光柱"
+  },
+  {
+   "id": "h084",
+   "name": "露卡雅",
+   "title": "晨星雙刃使",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 55,
+    "str": 95,
+    "int": 40,
+    "pol": 57,
+    "cha": 55
+   },
+   "look": {
+    "hair": "#fef3eb",
+    "hair2": "#ffffff",
+    "hairName": "白",
+    "style": "波浪長髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#fffbeb",
+    "accent": "#f6cb64",
+    "cape": "#ffe1dd"
+   },
+   "art": null,
+   "prompt": "露卡雅（晨星雙刃使）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；白波浪長髮、翠綠色眼睛；手持長劍或雙刀；背景大教堂與光柱"
+  },
+  {
+   "id": "h085",
+   "name": "卡蒂雅",
+   "title": "晨星咒術師",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 39,
+    "str": 37,
+    "int": 94,
+    "pol": 89,
+    "cha": 59
+   },
+   "look": {
+    "hair": "#d2a1e3",
+    "hair2": "#f0e0ff",
+    "hairName": "淡紫",
+    "style": "波浪長髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#f5f0d6",
+    "accent": "#ffdb5f",
+    "cape": "#fff5de"
+   },
+   "art": null,
+   "prompt": "卡蒂雅（晨星咒術師）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；淡紫波浪長髮、金色眼睛；手持鑲寶石的魔杖；背景大教堂與光柱"
+  },
+  {
+   "id": "h086",
+   "name": "蕾茉亞",
+   "title": "光劍聖",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 83,
+    "str": 76,
+    "int": 69,
+    "pol": 28,
+    "cha": 56
+   },
+   "look": {
+    "hair": "#edbf61",
+    "hair2": "#fff2c4",
+    "hairName": "金",
+    "style": "波浪長髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#ddd8ca",
+    "accent": "#f3e06d",
+    "cape": "#feffdf"
+   },
+   "art": null,
+   "prompt": "蕾茉亞（光劍聖）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；金波浪長髮、翠綠色眼睛；手持長劍或雙刀；背景大教堂與光柱"
+  },
+  {
+   "id": "h087",
+   "name": "艾茉菈",
+   "title": "光神官",
+   "faction": "holy",
+   "origin": "holy",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "guard",
+   "stats": {
+    "lea": 79,
+    "str": 39,
+    "int": 67,
+    "pol": 23,
+    "cha": 48
+   },
+   "look": {
+    "hair": "#c99add",
+    "hair2": "#f0e0ff",
+    "hairName": "淡紫",
+    "style": "波浪長髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#e3b280",
+    "accent": "#ffd072",
+    "cape": "#ffe2e7"
+   },
+   "art": null,
+   "prompt": "艾茉菈（光神官）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；淡紫波浪長髮、翠綠色眼睛；手持聖杖或法器；背景大教堂與光柱"
+  },
+  {
+   "id": "seiei",
+   "name": "瑟琳娜",
+   "title": "烈焰大魔導士",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 78,
+    "str": 36,
+    "int": 98,
+    "pol": 72,
+    "cha": 80
+   },
+   "look": {
+    "hair": "#c62a26",
+    "hair2": "#ff7050",
+    "hairName": "火紅",
+    "style": "短髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#2e0626",
+    "accent": "#f87446",
+    "cape": "#6d1023"
+   },
+   "art": "mage",
+   "prompt": "瑟琳娜（烈焰大魔導士）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；火紅短髮、藍色眼睛；手持鑲寶石的魔杖；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h088",
+   "name": "黛珂黛",
+   "title": "焰星術師",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "steady",
+   "stats": {
+    "lea": 67,
+    "str": 29,
+    "int": 77,
+    "pol": 60,
+    "cha": 37
+   },
+   "look": {
+    "hair": "#ca3916",
+    "hair2": "#ff7050",
+    "hairName": "火紅",
+    "style": "長直髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#301b18",
+    "accent": "#f86c42",
+    "cape": "#8e2025"
+   },
+   "art": null,
+   "prompt": "黛珂黛（焰星術師）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；火紅長直髮、翠綠色眼睛；手持鑲寶石的魔杖；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h089",
+   "name": "菈莉",
+   "title": "焰劍聖",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 64,
+    "str": 78,
+    "int": 60,
+    "pol": 60,
+    "cha": 59
+   },
+   "look": {
+    "hair": "#ca2d26",
+    "hair2": "#ff7050",
+    "hairName": "火紅",
+    "style": "雙馬尾",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#2f0026",
+    "accent": "#ff7840",
+    "cape": "#85003f"
+   },
+   "art": null,
+   "prompt": "菈莉（焰劍聖）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；火紅雙馬尾、翠綠色眼睛；手持長劍或雙刀；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h090",
+   "name": "茉蕾",
+   "title": "灼聖女",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "brave",
+   "stats": {
+    "lea": 68,
+    "str": 26,
+    "int": 73,
+    "pol": 74,
+    "cha": 37
+   },
+   "look": {
+    "hair": "#1f0718",
+    "hair2": "#4a2020",
+    "hairName": "黑",
+    "style": "短髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#dc7f21",
+    "accent": "#ff753e",
+    "cape": "#780026"
+   },
+   "art": null,
+   "prompt": "茉蕾（灼聖女）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；黑短髮、翠綠色眼睛；手持聖杖或法器；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h091",
+   "name": "茜絲",
+   "title": "灼槍騎士",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "steady",
+   "stats": {
+    "lea": 92,
+    "str": 72,
+    "int": 64,
+    "pol": 21,
+    "cha": 38
+   },
+   "look": {
+    "hair": "#b92b1d",
+    "hair2": "#ff7050",
+    "hairName": "火紅",
+    "style": "盤髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#941d29",
+    "accent": "#ff6d43",
+    "cape": "#7d1e30"
+   },
+   "art": null,
+   "prompt": "茜絲（灼槍騎士）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；火紅盤髮、藍色眼睛；手持長槍與紋章盾；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h092",
+   "name": "蒂蕾",
+   "title": "星星術師",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 45,
+    "str": 49,
+    "int": 91,
+    "pol": 23,
+    "cha": 89
+   },
+   "look": {
+    "hair": "#be3724",
+    "hair2": "#ff7050",
+    "hairName": "火紅",
+    "style": "雙馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#d58c42",
+    "accent": "#ff6f3f",
+    "cape": "#8b1026"
+   },
+   "art": null,
+   "prompt": "蒂蕾（星星術師）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；火紅雙馬尾、冰藍色眼睛；手持鑲寶石的魔杖；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h093",
+   "name": "歐緹",
+   "title": "星盾衛長",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 62,
+    "str": 92,
+    "int": 25,
+    "pol": 63,
+    "cha": 40
+   },
+   "look": {
+    "hair": "#170716",
+    "hair2": "#4a2020",
+    "hairName": "黑",
+    "style": "高馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#351b22",
+    "accent": "#f97b32",
+    "cape": "#80142f"
+   },
+   "art": null,
+   "prompt": "歐緹（星盾衛長）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；黑高馬尾、冰藍色眼睛；手持長槍與紋章盾；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h094",
+   "name": "羅莉",
+   "title": "星魔導士",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 65,
+    "str": 46,
+    "int": 84,
+    "pol": 45,
+    "cha": 34
+   },
+   "look": {
+    "hair": "#101019",
+    "hair2": "#4a2020",
+    "hairName": "黑",
+    "style": "雙馬尾",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#7f213a",
+    "accent": "#ff6f39",
+    "cape": "#6f2a44"
+   },
+   "art": null,
+   "prompt": "羅莉（星魔導士）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；黑雙馬尾、赤紅色眼睛；手持鑲寶石的魔杖；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h095",
+   "name": "薇絲緹",
+   "title": "灼弓姬",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 55,
+    "str": 64,
+    "int": 79,
+    "pol": 36,
+    "cha": 45
+   },
+   "look": {
+    "hair": "#b92826",
+    "hair2": "#ff7050",
+    "hairName": "火紅",
+    "style": "長直髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#1e0f25",
+    "accent": "#ff7747",
+    "cape": "#98001a"
+   },
+   "art": null,
+   "prompt": "薇絲緹（灼弓姬）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；火紅長直髮、翠綠色眼睛；手持長弓與箭袋；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h096",
+   "name": "莉亞",
+   "title": "緋魔導士",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "brave",
+   "stats": {
+    "lea": 43,
+    "str": 27,
+    "int": 77,
+    "pol": 70,
+    "cha": 65
+   },
+   "look": {
+    "hair": "#e2d9dd",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "長直髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#1a1712",
+    "accent": "#f27934",
+    "cape": "#7b2522"
+   },
+   "art": null,
+   "prompt": "莉亞（緋魔導士）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；銀白長直髮、翠綠色眼睛；手持鑲寶石的魔杖；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h097",
+   "name": "露緹",
+   "title": "灼雙刃使",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 62,
+    "str": 94,
+    "int": 67,
+    "pol": 69,
+    "cha": 70
+   },
+   "look": {
+    "hair": "#100816",
+    "hair2": "#4a2020",
+    "hairName": "黑",
+    "style": "辮子",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#d27e2c",
+    "accent": "#ff7541",
+    "cape": "#a52238"
+   },
+   "art": null,
+   "prompt": "露緹（灼雙刃使）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；黑辮子、翠綠色眼睛；手持長劍或雙刀；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h098",
+   "name": "黛莉",
+   "title": "緋祭司",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "steady",
+   "stats": {
+    "lea": 75,
+    "str": 43,
+    "int": 95,
+    "pol": 70,
+    "cha": 46
+   },
+   "look": {
+    "hair": "#d0cad9",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "短髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#cb901e",
+    "accent": "#ff8332",
+    "cape": "#790a1e"
+   },
+   "art": null,
+   "prompt": "黛莉（緋祭司）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；銀白短髮、褐色眼睛；手持聖杖或法器；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h099",
+   "name": "羅菈黛",
+   "title": "緋魔導士",
+   "faction": "flame",
+   "origin": "flame",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "steady",
+   "stats": {
+    "lea": 38,
+    "str": 39,
+    "int": 78,
+    "pol": 59,
+    "cha": 56
+   },
+   "look": {
+    "hair": "#211315",
+    "hair2": "#4a2020",
+    "hairName": "黑",
+    "style": "高馬尾",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#da712b",
+    "accent": "#f28131",
+    "cape": "#a30e39"
+   },
+   "art": null,
+   "prompt": "羅菈黛（緋魔導士）：火焰魔導學院，緋紅與黑的魔導長袍、金邊、火焰紋；黑高馬尾、藍色眼睛；手持鑲寶石的魔杖；背景燃燒的高塔與魔法陣"
+  },
+  {
+   "id": "h100",
+   "name": "珂歐緹",
+   "title": "月雙刃使",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "steady",
+   "stats": {
+    "lea": 87,
+    "str": 87,
+    "int": 45,
+    "pol": 82,
+    "cha": 88
+   },
+   "look": {
+    "hair": "#60133b",
+    "hair2": "#a04070",
+    "hairName": "暗紅",
+    "style": "波浪長髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#1d1e41",
+    "accent": "#aa64f2",
+    "cape": "#182942"
+   },
+   "art": "assassin",
+   "prompt": "珂歐緹（月雙刃使）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；暗紅波浪長髮、金色眼睛；手持長劍或雙刀；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h101",
+   "name": "蒂緹",
+   "title": "影女武神",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "steady",
+   "stats": {
+    "lea": 86,
+    "str": 84,
+    "int": 45,
+    "pol": 64,
+    "cha": 39
+   },
+   "look": {
+    "hair": "#262245",
+    "hair2": "#5a4a80",
+    "hairName": "紫黑",
+    "style": "波浪長髮",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#4d1b69",
+    "accent": "#a56cf1",
+    "cape": "#2b214c"
+   },
+   "art": null,
+   "prompt": "蒂緹（影女武神）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；紫黑波浪長髮、冰藍色眼睛；手持長槍與紋章盾；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h102",
+   "name": "歐妮黛",
+   "title": "夜劍聖",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 83,
+    "str": 89,
+    "int": 37,
+    "pol": 48,
+    "cha": 74
+   },
+   "look": {
+    "hair": "#e7dfe6",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "雙馬尾",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#102b15",
+    "accent": "#a86ff7",
+    "cape": "#1c1b20"
+   },
+   "art": null,
+   "prompt": "歐妮黛（夜劍聖）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；銀白雙馬尾、藍色眼睛；手持長劍或雙刀；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h103",
+   "name": "芙艾蕾",
+   "title": "月劍聖",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 76,
+    "str": 85,
+    "int": 70,
+    "pol": 48,
+    "cha": 46
+   },
+   "look": {
+    "hair": "#22234a",
+    "hair2": "#5a4a80",
+    "hairName": "紫黑",
+    "style": "雙馬尾",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#402754",
+    "accent": "#9964ff",
+    "cape": "#392625"
+   },
+   "art": null,
+   "prompt": "芙艾蕾（月劍聖）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；紫黑雙馬尾、藍色眼睛；手持長劍或雙刀；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h104",
+   "name": "諾絲琳",
+   "title": "影祭司",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "guard",
+   "stats": {
+    "lea": 42,
+    "str": 42,
+    "int": 67,
+    "pol": 68,
+    "cha": 80
+   },
+   "look": {
+    "hair": "#671932",
+    "hair2": "#a04070",
+    "hairName": "暗紅",
+    "style": "辮子",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#0b2235",
+    "accent": "#9268fc",
+    "cape": "#0d0636"
+   },
+   "art": null,
+   "prompt": "諾絲琳（影祭司）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；暗紅辮子、冰藍色眼睛；手持聖杖或法器；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h105",
+   "name": "塔緹妮",
+   "title": "暗獵手",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 57,
+    "str": 60,
+    "int": 58,
+    "pol": 44,
+    "cha": 32
+   },
+   "look": {
+    "hair": "#642231",
+    "hair2": "#a04070",
+    "hairName": "暗紅",
+    "style": "辮子",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#432955",
+    "accent": "#a97afc",
+    "cape": "#14291d"
+   },
+   "art": null,
+   "prompt": "塔緹妮（暗獵手）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；暗紅辮子、藍色眼睛；手持長弓與箭袋；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h106",
+   "name": "羅娜蕾",
+   "title": "冥神射手",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 47,
+    "str": 68,
+    "int": 84,
+    "pol": 77,
+    "cha": 47
+   },
+   "look": {
+    "hair": "#23273b",
+    "hair2": "#5a4a80",
+    "hairName": "紫黑",
+    "style": "盤髮",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#2b0846",
+    "accent": "#9566fd",
+    "cape": "#222257"
+   },
+   "art": null,
+   "prompt": "羅娜蕾（冥神射手）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；紫黑盤髮、冰藍色眼睛；手持長弓與箭袋；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h107",
+   "name": "雅茉琳",
+   "title": "暗劍姬",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 69,
+    "str": 88,
+    "int": 57,
+    "pol": 83,
+    "cha": 44
+   },
+   "look": {
+    "hair": "#d8e8ed",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "辮子",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#1a0914",
+    "accent": "#977cff",
+    "cape": "#121631"
+   },
+   "art": null,
+   "prompt": "雅茉琳（暗劍姬）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；銀白辮子、翠綠色眼睛；手持長劍或雙刀；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h108",
+   "name": "瑟塔莉",
+   "title": "夜神射手",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 84,
+    "str": 79,
+    "int": 62,
+    "pol": 82,
+    "cha": 31
+   },
+   "look": {
+    "hair": "#e7def5",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "高馬尾",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#51254c",
+    "accent": "#957bfd",
+    "cape": "#472e3c"
+   },
+   "art": null,
+   "prompt": "瑟塔莉（夜神射手）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；銀白高馬尾、紫色眼睛；手持長弓與箭袋；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h109",
+   "name": "菲黛",
+   "title": "月咒術師",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "guard",
+   "stats": {
+    "lea": 72,
+    "str": 50,
+    "int": 78,
+    "pol": 26,
+    "cha": 50
+   },
+   "look": {
+    "hair": "#69153e",
+    "hair2": "#a04070",
+    "hairName": "暗紅",
+    "style": "雙馬尾",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#542f53",
+    "accent": "#9a63ff",
+    "cape": "#452c2d"
+   },
+   "art": null,
+   "prompt": "菲黛（月咒術師）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；暗紅雙馬尾、褐色眼睛；手持鑲寶石的魔杖；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h110",
+   "name": "蒂琳",
+   "title": "冥刺客",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 61,
+    "str": 98,
+    "int": 60,
+    "pol": 76,
+    "cha": 73
+   },
+   "look": {
+    "hair": "#d8ddec",
+    "hair2": "#ffffff",
+    "hairName": "銀白",
+    "style": "波浪長髮",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#181546",
+    "accent": "#9672f1",
+    "cape": "#2d0650"
+   },
+   "art": null,
+   "prompt": "蒂琳（冥刺客）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；銀白波浪長髮、赤紅色眼睛；手持長劍或雙刀；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h111",
+   "name": "菈雅",
+   "title": "影獵手",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 75,
+    "str": 70,
+    "int": 56,
+    "pol": 84,
+    "cha": 60
+   },
+   "look": {
+    "hair": "#6e2442",
+    "hair2": "#a04070",
+    "hairName": "暗紅",
+    "style": "長直髮",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#1b1e1c",
+    "accent": "#9d72ff",
+    "cape": "#283057"
+   },
+   "art": null,
+   "prompt": "菈雅（影獵手）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；暗紅長直髮、冰藍色眼睛；手持長弓與箭袋；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h112",
+   "name": "菈茜黛",
+   "title": "影劍姬",
+   "faction": "moon",
+   "origin": "moon",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 50,
+    "str": 76,
+    "int": 50,
+    "pol": 50,
+    "cha": 89
+   },
+   "look": {
+    "hair": "#60143d",
+    "hair2": "#a04070",
+    "hairName": "暗紅",
+    "style": "雙馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#2a1f2e",
+    "accent": "#a57eff",
+    "cape": "#3d004b"
+   },
+   "art": null,
+   "prompt": "菈茜黛（影劍姬）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；暗紅雙馬尾、冰藍色眼睛；手持長劍或雙刀；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h113",
+   "name": "其蘇格",
+   "title": "風盾衛長",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 86,
+    "str": 94,
+    "int": 26,
+    "pol": 72,
+    "cha": 90
+   },
+   "look": {
+    "hair": "#141715",
+    "hair2": "#3a3030",
+    "hairName": "黑",
+    "style": "長直髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#958668",
+    "accent": "#5fbbff",
+    "cape": "#7e4717"
+   },
+   "art": "cavalry",
+   "prompt": "其蘇格（風盾衛長）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；黑長直髮、翠綠色眼睛；手持長槍與紋章盾；背景無邊草原與藍天"
+  },
+  {
+   "id": "h114",
+   "name": "瑪托哈",
+   "title": "鷹劍聖",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 66,
+    "str": 92,
+    "int": 33,
+    "pol": 24,
+    "cha": 54
+   },
+   "look": {
+    "hair": "#2d1318",
+    "hair2": "#5a3a20",
+    "hairName": "深棕",
+    "style": "雙馬尾",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#94826f",
+    "accent": "#63a3ff",
+    "cape": "#842c4b"
+   },
+   "art": null,
+   "prompt": "瑪托哈（鷹劍聖）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；深棕雙馬尾、金色眼睛；手持長劍或雙刀；背景無邊草原與藍天"
+  },
+  {
+   "id": "h115",
+   "name": "格阿圖",
+   "title": "鷹遊俠",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 68,
+    "str": 77,
+    "int": 69,
+    "pol": 51,
+    "cha": 60
+   },
+   "look": {
+    "hair": "#9a6736",
+    "hair2": "#d09060",
+    "hairName": "赤褐",
+    "style": "長直髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#274e80",
+    "accent": "#6ebaf1",
+    "cape": "#6d534a"
+   },
+   "art": null,
+   "prompt": "格阿圖（鷹遊俠）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；赤褐長直髮、金色眼睛；手持長弓與箭袋；背景無邊草原與藍天"
+  },
+  {
+   "id": "h116",
+   "name": "阿古",
+   "title": "雷巫女",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "opport",
+   "stats": {
+    "lea": 43,
+    "str": 45,
+    "int": 76,
+    "pol": 71,
+    "cha": 63
+   },
+   "look": {
+    "hair": "#a45727",
+    "hair2": "#d09060",
+    "hairName": "赤褐",
+    "style": "辮子",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#a37b6d",
+    "accent": "#5ebcff",
+    "cape": "#5b3631"
+   },
+   "art": null,
+   "prompt": "阿古（雷巫女）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；赤褐辮子、金色眼睛；手持聖杖或法器；背景無邊草原與藍天"
+  },
+  {
+   "id": "h117",
+   "name": "古烏",
+   "title": "雷雙刃使",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 61,
+    "str": 79,
+    "int": 59,
+    "pol": 52,
+    "cha": 37
+   },
+   "look": {
+    "hair": "#2a130d",
+    "hair2": "#5a3a20",
+    "hairName": "深棕",
+    "style": "短髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#917563",
+    "accent": "#76b5fe",
+    "cape": "#6b3121"
+   },
+   "art": null,
+   "prompt": "古烏（雷雙刃使）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；深棕短髮、藍色眼睛；手持長劍或雙刀；背景無邊草原與藍天"
+  },
+  {
+   "id": "h118",
+   "name": "朵蘇",
+   "title": "雷神射手",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 65,
+    "str": 58,
+    "int": 47,
+    "pol": 22,
+    "cha": 63
+   },
+   "look": {
+    "hair": "#a0692b",
+    "hair2": "#d09060",
+    "hairName": "赤褐",
+    "style": "高馬尾",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#9e7271",
+    "accent": "#5ea8f5",
+    "cape": "#675240"
+   },
+   "art": null,
+   "prompt": "朵蘇（雷神射手）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；赤褐高馬尾、紫色眼睛；手持長弓與箭袋；背景無邊草原與藍天"
+  },
+  {
+   "id": "h119",
+   "name": "圖托瑪",
+   "title": "蒼聖女",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "guard",
+   "stats": {
+    "lea": 45,
+    "str": 38,
+    "int": 69,
+    "pol": 74,
+    "cha": 84
+   },
+   "look": {
+    "hair": "#a05a2a",
+    "hair2": "#d09060",
+    "hairName": "赤褐",
+    "style": "辮子",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#a98b5d",
+    "accent": "#77b0ff",
+    "cape": "#7c6031"
+   },
+   "art": null,
+   "prompt": "圖托瑪（蒼聖女）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；赤褐辮子、紫色眼睛；手持聖杖或法器；背景無邊草原與藍天"
+  },
+  {
+   "id": "h120",
+   "name": "哈圖",
+   "title": "狼神射手",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 58,
+    "str": 60,
+    "int": 78,
+    "pol": 75,
+    "cha": 46
+   },
+   "look": {
+    "hair": "#a86828",
+    "hair2": "#d09060",
+    "hairName": "赤褐",
+    "style": "盤髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#673b3c",
+    "accent": "#76b9ff",
+    "cape": "#613948"
+   },
+   "art": null,
+   "prompt": "哈圖（狼神射手）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；赤褐盤髮、紫色眼睛；手持長弓與箭袋；背景無邊草原與藍天"
+  },
+  {
+   "id": "h121",
+   "name": "蘇雅",
+   "title": "風劍姬",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 73,
+    "str": 98,
+    "int": 59,
+    "pol": 39,
+    "cha": 32
+   },
+   "look": {
+    "hair": "#1d1610",
+    "hair2": "#3a3030",
+    "hairName": "黑",
+    "style": "辮子",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#5e4028",
+    "accent": "#5cb1ff",
+    "cape": "#815f43"
+   },
+   "art": null,
+   "prompt": "蘇雅（風劍姬）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；黑辮子、藍色眼睛；手持長劍或雙刀；背景無邊草原與藍天"
+  },
+  {
+   "id": "h122",
+   "name": "其瑪",
+   "title": "蒼星術師",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 74,
+    "str": 19,
+    "int": 95,
+    "pol": 33,
+    "cha": 86
+   },
+   "look": {
+    "hair": "#221806",
+    "hair2": "#5a3a20",
+    "hairName": "深棕",
+    "style": "高馬尾",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#aa7369",
+    "accent": "#5eb1ff",
+    "cape": "#794048"
+   },
+   "art": null,
+   "prompt": "其瑪（蒼星術師）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；深棕高馬尾、翠綠色眼睛；手持鑲寶石的魔杖；背景無邊草原與藍天"
+  },
+  {
+   "id": "h123",
+   "name": "圖娜",
+   "title": "鷹祭司",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "guard",
+   "stats": {
+    "lea": 53,
+    "str": 24,
+    "int": 78,
+    "pol": 32,
+    "cha": 62
+   },
+   "look": {
+    "hair": "#25121a",
+    "hair2": "#5a3a20",
+    "hairName": "深棕",
+    "style": "辮子",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#604941",
+    "accent": "#65abff",
+    "cape": "#596613"
+   },
+   "art": null,
+   "prompt": "圖娜（鷹祭司）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；深棕辮子、金色眼睛；手持聖杖或法器；背景無邊草原與藍天"
+  },
+  {
+   "id": "h124",
+   "name": "阿蘇",
+   "title": "狼刺客",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 63,
+    "str": 80,
+    "int": 46,
+    "pol": 34,
+    "cha": 71
+   },
+   "look": {
+    "hair": "#9d6528",
+    "hair2": "#d09060",
+    "hairName": "赤褐",
+    "style": "高馬尾",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#1f3e82",
+    "accent": "#60a8ff",
+    "cape": "#6b4c25"
+   },
+   "art": null,
+   "prompt": "阿蘇（狼刺客）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；赤褐高馬尾、金色眼睛；手持長劍或雙刀；背景無邊草原與藍天"
+  },
+  {
+   "id": "h125",
+   "name": "雅瑪",
+   "title": "雷遊俠",
+   "faction": "steppe",
+   "origin": "steppe",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 82,
+    "str": 64,
+    "int": 44,
+    "pol": 41,
+    "cha": 58
+   },
+   "look": {
+    "hair": "#210a0f",
+    "hair2": "#3a3030",
+    "hairName": "黑",
+    "style": "長直髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#9f8d5b",
+    "accent": "#6ab0f1",
+    "cape": "#654441"
+   },
+   "art": null,
+   "prompt": "雅瑪（雷遊俠）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；黑長直髮、金色眼睛；手持長弓與箭袋；背景無邊草原與藍天"
+  },
+  {
+   "id": "h126",
+   "name": "妮薇",
+   "title": "齒輪魔導士",
+   "faction": null,
+   "origin": "steam",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 46,
+    "str": 32,
+    "int": 89,
+    "pol": 52,
+    "cha": 55
+   },
+   "look": {
+    "hair": "#e2dce4",
+    "hair2": "#ffffff",
+    "hairName": "銀灰",
+    "style": "辮子",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#3a474e",
+    "accent": "#be9259",
+    "cape": "#1f3c5a"
+   },
+   "art": null,
+   "prompt": "妮薇（齒輪魔導士）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；銀灰辮子、冰藍色眼睛；手持鑲寶石的魔杖；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h127",
+   "name": "瑪莎瑪",
+   "title": "沙聖騎士",
+   "faction": null,
+   "origin": "sand",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "brave",
+   "stats": {
+    "lea": 61,
+    "str": 97,
+    "int": 55,
+    "pol": 72,
+    "cha": 44
+   },
+   "look": {
+    "hair": "#1e1518",
+    "hair2": "#4a3030",
+    "hairName": "黑",
+    "style": "盤髮",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#dfdfc3",
+    "accent": "#f7bd49",
+    "cape": "#bf552a"
+   },
+   "art": null,
+   "prompt": "瑪莎瑪（沙聖騎士）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；黑盤髮、赤紅色眼睛；手持長槍與紋章盾；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h128",
+   "name": "托其",
+   "title": "蒼咒術師",
+   "faction": null,
+   "origin": "steppe",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 60,
+    "str": 42,
+    "int": 99,
+    "pol": 39,
+    "cha": 88
+   },
+   "look": {
+    "hair": "#20170e",
+    "hair2": "#3a3030",
+    "hairName": "黑",
+    "style": "盤髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#193e85",
+    "accent": "#5fabff",
+    "cape": "#7a3d25"
+   },
+   "art": null,
+   "prompt": "托其（蒼咒術師）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；黑盤髮、紫色眼睛；手持鑲寶石的魔杖；背景無邊草原與藍天"
+  },
+  {
+   "id": "h129",
+   "name": "艾瑟妮",
+   "title": "光雙刃使",
+   "faction": null,
+   "origin": "holy",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 77,
+    "str": 80,
+    "int": 39,
+    "pol": 37,
+    "cha": 33
+   },
+   "look": {
+    "hair": "#fce8eb",
+    "hair2": "#ffffff",
+    "hairName": "白",
+    "style": "雙馬尾",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#d1c07d",
+    "accent": "#ffd76f",
+    "cape": "#f2d2f1"
+   },
+   "art": null,
+   "prompt": "艾瑟妮（光雙刃使）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；白雙馬尾、冰藍色眼睛；手持長劍或雙刀；背景大教堂與光柱"
+  },
+  {
+   "id": "h130",
+   "name": "紗紫雛",
+   "title": "櫻劍姬",
+   "faction": null,
+   "origin": "sakura",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "steady",
+   "stats": {
+    "lea": 88,
+    "str": 88,
+    "int": 61,
+    "pol": 62,
+    "cha": 53
+   },
+   "look": {
+    "hair": "#3b162c",
+    "hair2": "#6a4058",
+    "hairName": "紫黑",
+    "style": "波浪長髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#e8edf4",
+    "accent": "#ff90b3",
+    "cape": "#973c14"
+   },
+   "art": null,
+   "prompt": "紗紫雛（櫻劍姬）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；紫黑波浪長髮、褐色眼睛；手持長劍或雙刀；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h131",
+   "name": "艾露蕾",
+   "title": "鋼劍聖",
+   "faction": null,
+   "origin": "steam",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "steady",
+   "stats": {
+    "lea": 88,
+    "str": 77,
+    "int": 66,
+    "pol": 63,
+    "cha": 88
+   },
+   "look": {
+    "hair": "#decfe8",
+    "hair2": "#ffffff",
+    "hairName": "銀灰",
+    "style": "辮子",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#1f436c",
+    "accent": "#c49c6d",
+    "cape": "#104050"
+   },
+   "art": null,
+   "prompt": "艾露蕾（鋼劍聖）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；銀灰辮子、金色眼睛；手持長劍或雙刀；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h132",
+   "name": "芙亞",
+   "title": "炎神射手",
+   "faction": null,
+   "origin": "crimson",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 80,
+    "str": 65,
+    "int": 55,
+    "pol": 52,
+    "cha": 60
+   },
+   "look": {
+    "hair": "#e3b864",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "雙馬尾",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#d19c4c",
+    "accent": "#e64562",
+    "cape": "#f5a8a4"
+   },
+   "art": null,
+   "prompt": "芙亞（炎神射手）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；金雙馬尾、翠綠色眼睛；手持長弓與箭袋；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h133",
+   "name": "楓椿鈴",
+   "title": "月咒術師",
+   "faction": null,
+   "origin": "sakura",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 54,
+    "str": 15,
+    "int": 99,
+    "pol": 29,
+    "cha": 33
+   },
+   "look": {
+    "hair": "#f9bdc9",
+    "hair2": "#fff0f4",
+    "hairName": "櫻粉",
+    "style": "辮子",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#a73231",
+    "accent": "#f183a9",
+    "cape": "#9f3024"
+   },
+   "art": null,
+   "prompt": "楓椿鈴（月咒術師）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；櫻粉辮子、藍色眼睛；手持鑲寶石的魔杖；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h134",
+   "name": "娜莎",
+   "title": "沙元素術士",
+   "faction": null,
+   "origin": "sand",
+   "cls": "mage",
+   "tpl": "seiei",
+   "pers": "schemer",
+   "stats": {
+    "lea": 65,
+    "str": 41,
+    "int": 92,
+    "pol": 55,
+    "cha": 71
+   },
+   "look": {
+    "hair": "#150e19",
+    "hair2": "#4a3030",
+    "hairName": "黑",
+    "style": "辮子",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#fce4c6",
+    "accent": "#fca734",
+    "cape": "#ec283a"
+   },
+   "art": null,
+   "prompt": "娜莎（沙元素術士）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；黑辮子、金色眼睛；手持鑲寶石的魔杖；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h135",
+   "name": "貝琳",
+   "title": "炎弓姬",
+   "faction": null,
+   "origin": "crimson",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "steady",
+   "stats": {
+    "lea": 56,
+    "str": 86,
+    "int": 40,
+    "pol": 64,
+    "cha": 71
+   },
+   "look": {
+    "hair": "#dab36a",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "辮子",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#c4a155",
+    "accent": "#e4535d",
+    "cape": "#f3a3c9"
+   },
+   "art": null,
+   "prompt": "貝琳（炎弓姬）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；金辮子、褐色眼睛；手持長弓與箭袋；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h136",
+   "name": "阿拉",
+   "title": "日劍聖",
+   "faction": null,
+   "origin": "sand",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 45,
+    "str": 81,
+    "int": 65,
+    "pol": 36,
+    "cha": 85
+   },
+   "look": {
+    "hair": "#944723",
+    "hair2": "#d08a50",
+    "hairName": "赤褐",
+    "style": "辮子",
+    "eye": "#ff5a3a",
+    "eyeName": "赤紅",
+    "mail": "#d8302b",
+    "accent": "#f4ae44",
+    "cape": "#e92344"
+   },
+   "art": null,
+   "prompt": "阿拉（日劍聖）：沙漠黃金王朝，紅金紗衣、黃金首飾、頭紗；赤褐辮子、赤紅色眼睛；手持長劍或雙刀；背景沙丘、宮殿圓頂與夕陽"
+  },
+  {
+   "id": "h137",
+   "name": "菲妮",
+   "title": "冥神射手",
+   "faction": null,
+   "origin": "moon",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 46,
+    "str": 87,
+    "int": 47,
+    "pol": 44,
+    "cha": 90
+   },
+   "look": {
+    "hair": "#6d2333",
+    "hair2": "#a04070",
+    "hairName": "暗紅",
+    "style": "辮子",
+    "eye": "#7fd6ff",
+    "eyeName": "冰藍",
+    "mail": "#3f225a",
+    "accent": "#987dff",
+    "cape": "#29061e"
+   },
+   "art": null,
+   "prompt": "菲妮（冥神射手）：哥德暗月公國，黑紫皮甲與蕾絲、銀飾、月亮紋章；暗紅辮子、冰藍色眼睛；手持長弓與箭袋；背景月夜古堡與蝙蝠"
+  },
+  {
+   "id": "h138",
+   "name": "烏蘭哈",
+   "title": "狼神官",
+   "faction": null,
+   "origin": "steppe",
+   "cls": "priest",
+   "tpl": "hakurei",
+   "pers": "guard",
+   "stats": {
+    "lea": 68,
+    "str": 42,
+    "int": 82,
+    "pol": 31,
+    "cha": 83
+   },
+   "look": {
+    "hair": "#1d1915",
+    "hair2": "#3a3030",
+    "hairName": "黑",
+    "style": "高馬尾",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#6b5037",
+    "accent": "#75acfd",
+    "cape": "#86474a"
+   },
+   "art": null,
+   "prompt": "烏蘭哈（狼神官）：草原遊牧汗國，皮甲與毛氈、羽飾頭冠、彎刀與騎弓；黑高馬尾、紫色眼睛；手持聖杖或法器；背景無邊草原與藍天"
+  },
+  {
+   "id": "h139",
+   "name": "拉伊莉",
+   "title": "烈劍聖",
+   "faction": null,
+   "origin": "crimson",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 87,
+    "str": 95,
+    "int": 44,
+    "pol": 76,
+    "cha": 82
+   },
+   "look": {
+    "hair": "#dab262",
+    "hair2": "#fff0b8",
+    "hairName": "金",
+    "style": "長直髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#d0ae55",
+    "accent": "#e94c60",
+    "cape": "#e5cca7"
+   },
+   "art": null,
+   "prompt": "拉伊莉（烈劍聖）：西洋騎士王國，紅白金配色的華麗鎧甲、玫瑰紋章、披風；金長直髮、金色眼睛；手持長劍或雙刀；背景黃昏的城堡與戰旗"
+  },
+  {
+   "id": "h140",
+   "name": "希亞",
+   "title": "天雙刃使",
+   "faction": null,
+   "origin": "holy",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "brave",
+   "stats": {
+    "lea": 66,
+    "str": 96,
+    "int": 38,
+    "pol": 66,
+    "cha": 34
+   },
+   "look": {
+    "hair": "#ede9e8",
+    "hair2": "#ffffff",
+    "hairName": "白",
+    "style": "雙馬尾",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#dce0c2",
+    "accent": "#ffd661",
+    "cape": "#e8e4e8"
+   },
+   "art": null,
+   "prompt": "希亞（天雙刃使）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；白雙馬尾、金色眼睛；手持長劍或雙刀；背景大教堂與光柱"
+  },
+  {
+   "id": "h141",
+   "name": "露雅",
+   "title": "光女武神",
+   "faction": null,
+   "origin": "holy",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "steady",
+   "stats": {
+    "lea": 91,
+    "str": 86,
+    "int": 51,
+    "pol": 56,
+    "cha": 55
+   },
+   "look": {
+    "hair": "#f0f6f0",
+    "hair2": "#ffffff",
+    "hairName": "白",
+    "style": "長直髮",
+    "eye": "#4a70c0",
+    "eyeName": "藍",
+    "mail": "#f7e3ca",
+    "accent": "#ffca78",
+    "cape": "#d8edce"
+   },
+   "art": null,
+   "prompt": "露雅（光女武神）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；白長直髮、藍色眼睛；手持長槍與紋章盾；背景大教堂與光柱"
+  },
+  {
+   "id": "h142",
+   "name": "娜緹",
+   "title": "光雙刃使",
+   "faction": null,
+   "origin": "holy",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 78,
+    "str": 79,
+    "int": 51,
+    "pol": 70,
+    "cha": 41
+   },
+   "look": {
+    "hair": "#ecb663",
+    "hair2": "#fff2c4",
+    "hairName": "金",
+    "style": "波浪長髮",
+    "eye": "#7a4a30",
+    "eyeName": "褐",
+    "mail": "#c7b379",
+    "accent": "#fdd86a",
+    "cape": "#ffffe9"
+   },
+   "art": null,
+   "prompt": "娜緹（光雙刃使）：天界聖光教國，白金聖袍與輕甲、天使羽翼髮飾、光環；金波浪長髮、褐色眼睛；手持長劍或雙刀；背景大教堂與光柱"
+  },
+  {
+   "id": "h143",
+   "name": "彩千椿",
+   "title": "月劍姬",
+   "faction": null,
+   "origin": "sakura",
+   "cls": "blade",
+   "tpl": "sougetsu",
+   "pers": "opport",
+   "stats": {
+    "lea": 62,
+    "str": 82,
+    "int": 65,
+    "pol": 32,
+    "cha": 59
+   },
+   "look": {
+    "hair": "#442839",
+    "hair2": "#6a4058",
+    "hairName": "紫黑",
+    "style": "短髮",
+    "eye": "#a070ff",
+    "eyeName": "紫",
+    "mail": "#9a1f33",
+    "accent": "#ff7dae",
+    "cape": "#b82a2b"
+   },
+   "art": null,
+   "prompt": "彩千椿（月劍姬）：和風東方島國，赤黑武者鎧、巫女服、和服與櫻花髮飾；紫黑短髮、紫色眼睛；手持長劍或雙刀；背景鳥居、櫻花與燈籠"
+  },
+  {
+   "id": "h144",
+   "name": "希瑟薇",
+   "title": "雷弓姬",
+   "faction": null,
+   "origin": "steam",
+   "cls": "archer",
+   "tpl": "hekigen",
+   "pers": "opport",
+   "stats": {
+    "lea": 58,
+    "str": 67,
+    "int": 80,
+    "pol": 83,
+    "cha": 67
+   },
+   "look": {
+    "hair": "#27252b",
+    "hair2": "#5a5a68",
+    "hairName": "炭黑",
+    "style": "長直髮",
+    "eye": "#3fd08a",
+    "eyeName": "翠綠",
+    "mail": "#b7ab6b",
+    "accent": "#d49468",
+    "cape": "#353e3d"
+   },
+   "art": null,
+   "prompt": "希瑟薇（雷弓姬）：蒸汽龐克城邦，深藍軍裝大衣、黃銅齒輪、護目鏡；炭黑長直髮、翠綠色眼睛；手持長弓與箭袋；背景鐘樓、飛空艇與蒸汽"
+  },
+  {
+   "id": "h145",
+   "name": "伊薇",
+   "title": "雪槍騎士",
+   "faction": null,
+   "origin": "frost",
+   "cls": "lancer",
+   "tpl": "hiyu",
+   "pers": "steady",
+   "stats": {
+    "lea": 77,
+    "str": 83,
+    "int": 50,
+    "pol": 61,
+    "cha": 37
+   },
+   "look": {
+    "hair": "#95cbe0",
+    "hair2": "#e6f4ff",
+    "hairName": "淺藍",
+    "style": "盤髮",
+    "eye": "#e8b040",
+    "eyeName": "金",
+    "mail": "#a9c4e0",
+    "accent": "#77ddf9",
+    "cape": "#a8b4ee"
+   },
+   "art": null,
+   "prompt": "伊薇（雪槍騎士）：北境冰雪公國，銀藍鎧甲配白毛皮領、冰晶飾品；淺藍盤髮、金色眼睛；手持長槍與紋章盾；背景雪山與極光"
+  }
+ ]
+}
