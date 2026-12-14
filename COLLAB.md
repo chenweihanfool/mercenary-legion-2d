@@ -59,6 +59,7 @@
 | 006 | 垂直切片遊戲設計文件（戰鬥＋養成＋城池＋分封四層） | Claude | 待開始 | — | |
 | 007 | 戰場據點建築 5 種＋敵營被攻破（Blender 渲染，需求單 002） | Gemini | 待整合 | `gemini/art-002-structures` | [需求單 002](docs/art/requests/002-stronghold-structures.md)；全 6 張（`tower` 已合併 PR #20，本次交付 `banner`、`supply`、`keep`、`camp`、`camp_ruined`＋完整 `anchors.json`＋6 建築比例預覽圖）全數交齊 |
 | 008 | 原型讀取需求單 002 的據點建築圖（旗子、火光、攻破換圖；沒圖退回程式畫） | Claude | 待驗收 | `claude/008-structures` | 說明見原型說明「據點建築圖」 |
-| 009 | 原型自主戰：佈陣（路線×前後排）＋英雄性格 AI，開戰後不能下令 | Claude | 待驗收 | `claude/autobattle-deploy` | 說明見原型說明「自主戰」；舊指揮玩法保留為「指揮戰」可切換 |
+| 009 | 原型自主戰：佈陣（路線×前後排）＋英雄性格 AI，開戰後不能下令 | Claude | 完成 | `claude/autobattle-deploy` | 說明見原型說明「自主戰」；舊指揮玩法保留為「指揮戰」可切換 |
+| 010 | 原型：自主戰軍需官自動補兵晉階＋大軍團寬地圖（5 路 12 據點、鏡頭、小地圖） | Claude | 待驗收 | `claude/legion-scale` | 說明見原型說明「軍需官」「大軍團」 |
 
 狀態只用：`待開始`／`進行中`／`待美術`／`待整合`／`待驗收`／`完成`／`擱置`。

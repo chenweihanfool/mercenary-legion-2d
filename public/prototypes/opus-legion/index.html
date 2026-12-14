@@ -56,7 +56,15 @@ button{font-family:inherit;cursor:pointer}
 #select .btn{margin-top:26px}
 .hcard .ps{font-size:12px;margin-top:5px;line-height:1.5}
 .hcard .ps b{letter-spacing:.15em}
-#bCtl{pointer-events:auto;margin:-10px 0 18px}
+#bCtl,#bScale{pointer-events:auto;margin:-10px 4px 18px}
+.cards.many{gap:8px}.cards.many .card{width:172px}.cards.many .card img{width:50px}
+body:has(#prep:not(.hidden)) .cards.many{left:calc(50% - 170px)}
+#mini{position:absolute;left:50%;transform:translateX(-50%);top:74px;border:1px solid rgba(243,211,138,.45);border-radius:3px;background:rgba(10,8,14,.8);cursor:pointer;display:none}
+#hud.legion #mini{display:block}
+#hud.legion #bCam{display:inline-block}
+#bCam{display:none}
+.camtip{position:absolute;left:50%;transform:translateX(-50%);top:156px;white-space:nowrap;font-size:11px;color:#bfae92;text-shadow:0 1px 2px #000;display:none;pointer-events:none}
+#hud.legion .camtip{display:block}
 #bCtl b{color:#ffd77a}
 #hud.autoctl .cmds,#hud.autoctl #bAuto{display:none}
 #hud.autoctl .ub{pointer-events:none;opacity:.8}
@@ -151,6 +159,7 @@ body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 689px))}
     <button class="sbtn" id="bPause">暫停</button>
     <button class="sbtn" id="bSpeed">速度 ×1</button>
     <button class="sbtn" id="bAuto">自動奧義：關</button>
+    <button class="sbtn on" id="bCam" title="大軍團：鏡頭自動跟隨主戰場；手動拖曳或捲動後 5 秒恢復">鏡頭：跟隨</button>
     <button class="sbtn" id="bMute">音效：開</button>
     <button class="sbtn on" id="bArt" title="切換戰場小人：原版素材／程式繪製">小人：原版素材</button>
     <button class="sbtn" id="bCut" title="奧義演出：完整／精簡／關閉">奧義演出：完整</button>
@@ -162,6 +171,8 @@ body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 689px))}
     <button class="sbtn" id="bFree" title="取消行軍目標，各自尋敵">✦ 自由獵殺</button>
   </div>
   <div class="cards" id="cards"></div>
+  <canvas id="mini" width="320" height="80"></canvas>
+  <div class="camtip">拖曳／A D 平移・滾輪縮放・點小地圖跳轉</div>
 </div>
 
 <div id="prep" class="hidden">
@@ -186,7 +197,7 @@ body:has(#prep:not(.hidden)) .cards{left:min(50%,calc(100% - 689px))}
 <div id="select" class="screen">
   <h2 class="serif">挑選出陣女神</h2>
   <div class="tip">選擇三位英雄率領傭兵團</div>
-  <button class="sbtn" id="bCtl"></button>
+  <div><button class="sbtn" id="bCtl"></button><button class="sbtn" id="bScale"></button></div>
   <div class="roster" id="roster"></div>
   <button class="btn serif" id="bGo" disabled>率軍出征</button>
 </div>
@@ -250,9 +261,13 @@ const STY={
 
 /* ============ 版面與投影 ============ */
 let W=0,H=0,DPR=1,horizon=0,gTop=0,gBot=0,cxs=0,K=1,GY=1;
-const FW=1600,FD=800;
+let FW=1600,FD=800;
+// 戰場規模：std＝原本 1600×800 一畫面看完；legion（大軍團）＝4000×1000 寬地圖，鏡頭可平移縮放
+const SCALES={std:{FW:1600,FD:800,lanes:3,frontX:620},legion:{FW:4000,FD:1000,lanes:5,frontX:1100}};
+const CAM={x:800,view:1600,follow:true,idle:9};
+const LEG=()=>G.scale==='legion';
 const sAt=y=>.74+.26*(y/FD);
-const SX=(x,y)=>cxs+(x-FW/2)*K*sAt(y);
+const SX=(x,y)=>cxs+(x-CAM.x)*K*sAt(y);
 const SY=(y,z=0)=>gTop+(y/FD)*(gBot-gTop)-z*K*sAt(y);
 const US=y=>K*sAt(y)*1.7;
 const bg=document.createElement('canvas'),fg=document.createElement('canvas'),decal=document.createElement('canvas'),ground=document.createElement('canvas');
@@ -277,18 +292,23 @@ function qualityTick(dt,ms){
 document.addEventListener('visibilitychange',()=>{AQ.warm=1.5;AQ.slow=0});
 // 整軍面板開著時戰場往左挪，讓敵軍營地（世界 x≈1420 以內）不被面板蓋住；最多挪畫面寬 15%。
 // 用 offsetLeft（不含滑入動畫的 transform）。面板開關時 syncPan() 重算，焦痕跟著平移。
-function prepPan(){const p=document.getElementById('prep');if(!p||p.classList.contains('hidden'))return 0;
+function prepPan(){const p=document.getElementById('prep');if(!p||p.classList.contains('hidden')||LEG())return 0;
  const pl=p.offsetLeft;return pl>0?Math.min(W*.15,Math.max(0,W/2+620*K-(pl-20))):0}
 function syncPan(){if(!W)return;const nx=W/2-prepPan();if(Math.abs(nx-cxs)<.5)return;const dx=(nx-cxs)*DPR;
  const keep=document.createElement('canvas');keep.width=decal.width;keep.height=decal.height;keep.getContext('2d').drawImage(decal,0,0);
  layout();dctx.save();dctx.setTransform(1,0,0,1,0,0);dctx.drawImage(keep,dx,0);dctx.restore();rebuildGround()}
+function calcK(){K=Math.min((W-40)/CAM.view,(gBot-gTop)/FD*2.4);clampCam()}
+function minView(){return Math.min(FW,(W-40)/((gBot-gTop)/FD*2.4))}
+function clampCam(){if(!LEG()){CAM.view=FW;CAM.x=FW/2;return}const half=(W/2)/(K*sAt(FD))||CAM.view/2;CAM.x=clamp(CAM.x,Math.min(FW/2,half-60),Math.max(FW/2,FW-half+60))}
+function setScale(sc){G.scale=sc;const S=SCALES[sc];FW=S.FW;FD=S.FD;cshadows=[];CAM.view=sc==='legion'?0:FW;CAM.x=FW/2;layout();if(sc==='legion'){CAM.view=minView();calcK();CAM.x=0;clampCam()}}
 function layout(){
  DPR=QL[QI];W=innerWidth;H=innerHeight;
  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
  // 戰場前緣停在下方英雄卡之上、左右兩端整段留在畫面內（原本 gBot=.93H、寬度 FW*1.05 倍，前排被英雄卡蓋住、右側超出畫面）
  const cr=document.getElementById('cards').getBoundingClientRect(),reserve=Math.max(W<=1100?102:133,cr.height>0?H-cr.top:0);   // 卡片內容還沒填滿時量到的偏矮，取實測值（1536 寬 133、≤1100 寬 102）為下限
- horizon=H*.36;gTop=H*.47;gBot=Math.max(gTop+H*.25,Math.min(H*.93,H-reserve-10));
- K=Math.min((W-40)/FW,(gBot-gTop)/FD*2.4);
+ horizon=H*(LEG()?.25:.36);gTop=H*(LEG()?.33:.47);   // 大軍團 5 路，地面往上多留縱深
+ gBot=Math.max(gTop+H*.25,Math.min(H*.93,H-reserve-10));
+ calcK();
  cxs=W/2-prepPan();
  GY=(gBot-gTop)/FD;
  buildBG();buildFG();freeze(fg);dctx=mk(decal);rebuildGround();
@@ -360,14 +380,14 @@ function buildBG(){
   gg.addColorStop(0,light?'rgba(170,175,80,.2)':'rgba(15,35,12,.24)');gg.addColorStop(1,'rgba(0,0,0,0)');
   c.save();c.translate(x,y);c.scale(1,.35);c.fillStyle=gg;c.beginPath();c.arc(0,0,r,0,TAU);c.fill();c.restore();
  }
- // road
- const rp=[];for(let x=-300;x<=FW+300;x+=20){const wy=FD*.55+Math.sin(x*.0035+.6)*FD*.1;rp.push([SX(x,wy),SY(wy)])}
+ // road（大軍團的路改每幀畫，跟著鏡頭）
+ if(!LEG()){const rp=[];for(let x=-300;x<=FW+300;x+=20){const wy=FD*.55+Math.sin(x*.0035+.6)*FD*.1;rp.push([SX(x,wy),SY(wy)])}
  const rw=GY*95;
  for(const [w,a,col] of [[1.25,.18,'110,85,55'],[1,.32,'140,108,70'],[.7,.35,'168,134,90']]){
   c.strokeStyle=`rgba(${col},${a})`;c.lineWidth=rw*w*2.2;c.lineCap='round';c.beginPath();rp.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();
  }
  c.strokeStyle='rgba(70,50,30,.35)';c.lineWidth=Math.max(1,rw*.08);
- for(const o of [-.35,.35]){c.beginPath();rp.forEach((p,i)=>i?c.lineTo(p[0],p[1]+rw*o):c.moveTo(p[0],p[1]+rw*o));c.stroke()}
+ for(const o of [-.35,.35]){c.beginPath();rp.forEach((p,i)=>i?c.lineTo(p[0],p[1]+rw*o):c.moveTo(p[0],p[1]+rw*o));c.stroke()}}
  // grass strokes
  for(let i=0;i<8000;i++){
   const y=gy0+(H-gy0)*Math.pow(srnd(),.62),d=(y-gy0)/(H-gy0),x=srnd()*W;
@@ -453,6 +473,7 @@ function burst(x,y,z,n,col,spd,o={}){for(let i=0;i<n;i++){const a=rand(TAU),s=ra
 function ring(x,y,R,col,max=.5,w=4){P({x,y,k:'ring',r:R,col,max,w,ground:true})}
 function txt(x,y,s,col,size){if(texts.length>120)texts.shift();texts.push({x,y,z:44,s:String(s),col,size,life:0,max:.95,vz:70,vx:rand(-20,20)})}
 function scorch(x,y,R){
+ if(LEG()){G.scorch.push({x,y,R});if(G.scorch.length>40)G.scorch.shift();return}
  const sx=SX(x,y),sy=SY(y),rx=R*K*sAt(y),ry=R*GY;
  for(const c of [dctx,gctx]){
   c.save();c.translate(sx,sy);c.scale(1,ry/rx);
@@ -679,18 +700,29 @@ const CPT={
 let cps=[];G.sq=[];G.sel=-1;
 const owns=(team,type)=>{for(const c of cps)if(c.type===type&&c.owner===(team===0?'a':'e'))return true;return false};
 function makeCPs(){
+ if(LEG())return makeCPsLegion();
  const types=shuffle(['banner','tower','supply','keep']),top=Math.random()<.5;
  const S=[[620,.22],[620,.78],[880,.5],[1080,top?.26:.74],[1290,top?.74:.26]];
  cps=S.map(([x,yf],i)=>({type:i===4?'camp':types[i],x:x+rand(-30,30),y:FD*yf+rand(-25,25),R:i===4?110:95,prog:0,owner:'n',fire:1,heal:1}));
  cps[4].prog=-100;cps[4].owner='e';
  if(G.phase==='demo'||G.stage>1||G.wave>1){cps[3].prog=-100;cps[3].owner='e'}
+ cps.forEach((c,i)=>c.ring=i<3?'front':i===3?'mid':'camp');
 }
+// 大軍團：5 路前線、3 座中線、2 座縱深要塞、2 座敵營，共 12 座
+function makeCPsLegion(){const T=['banner','tower','supply','keep'],pick=()=>T[Math.random()*4|0],mk=(type,x,lane,ring,yo=0)=>({type,x:x+rand(-40,40),y:laneY(lane)+yo+rand(-20,20),R:type==='camp'?120:100,prog:0,owner:'n',fire:1,heal:1,ring});
+ const ft=shuffle(T.slice()).concat([pick()]);shuffle(ft);
+ cps=[0,1,2,3,4].map(l=>mk(ft[l],1100,l,'front'));
+ [1,2,3].forEach(l=>cps.push(mk(pick(),1950,l,'mid')));
+ [.5,3.5].forEach(l=>cps.push(mk(pick(),2750,Math.floor(l),'deep',(l%1)*FD*.2)));
+ [1,3].forEach(l=>cps.push(mk('camp',3450,l,'camp')));
+ for(const c of cps){if(c.ring==='deep'||c.ring==='camp'||(c.ring==='mid'&&(G.stage>1||G.wave>1))){c.prog=-100;c.owner='e'}}}
+const camps=()=>cps.filter(c=>c.type==='camp');
 const campCP=()=>cps.find(c=>c.type==='camp');
 function nextTarget(u){let b=null,bd=1e9;for(const c of cps){if(c.owner==='e'||c.type==='camp')continue;const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<bd){bd=d;b=c}}return b}
 function reinforce(c){
- const n=(3+G.stage+G.wave)*2,tg=nextTarget({x:c.x,y:c.y});
+ const n=(3+G.stage+G.wave)*2*(LEG()?2:1)|0,tg=nextTarget({x:c.x,y:c.y});
  for(let i=0;i<n;i++){const r=Math.random(),k=r<.5?'grunt':r<.74?'darcher':r<.93?'warlock':'brute';
-  const u=addUnit(1,k,FW+40+rand(90),clamp(c.y+rand(-110,110),20,FD-20));u.ox=rand(-50,50);u.oy=rand(-50,50);
+  const u=addUnit(1,k,Math.max(c.x+220,FW+40)+rand(90),clamp(c.y+rand(-110,110),20,FD-20));u.ox=rand(-50,50);u.oy=rand(-50,50);
   if(i%2||!tg){u.goal=c;u.garrison=true}else u.goal=tg}
  banner('敵軍增援抵達',`剩餘 ${G.reinf.left} 批・攻下營地可斷絕`,'#ff6a4a');AU.play('horn');
 }
@@ -707,12 +739,12 @@ function updateCPs(dt){
   if(c.type==='supply'){c.heal-=dt;if(c.heal<=0){c.heal=1;for(const u of units)if(!u.dead&&u.team===team&&u.hp<u.maxHp&&Math.hypot(u.x-c.x,u.y-c.y)<c.R*1.4){u.hp=Math.min(u.maxHp,u.hp+u.maxHp*.035);if(Math.random()<.4)P({x:u.x,y:u.y,z:rand(5,25),vz:40,max:.7,r:5,col:'#9dffb0',k:'glow'})}}}
  }
 }
-const SQN=['第一軍','第二軍','第三軍'];
+const SQN=['第一軍','第二軍','第三軍','第四軍','第五軍'];
 const sqHero=i=>units.find(u=>u.hero&&u.team===0&&u.sq===i);
 function resetReached(i){for(const u of units)if(u.team===0&&(i===undefined||u.sq===i))u.reached=false}
 function defaultOrders(){
  const used=new Set();
- G.sq.forEach((s,i)=>{const lane=laneY(slotOf(i).lane);let best=null,bd=1e9;for(const c of cps){if(c.owner==='e'||c.type==='camp'||used.has(c))continue;const d=Math.abs(c.y-lane)+Math.abs(c.x-620)*.3;if(d<bd){bd=d;best=c}}
+ G.sq.forEach((s,i)=>{const lane=laneY(slotOf(i).lane);let best=null,bd=1e9;for(const c of cps){if(c.owner==='e'||c.type==='camp'||used.has(c))continue;const d=Math.abs(c.y-lane)+Math.abs(c.x-SCALES[G.scale||'std'].frontX)*.3;if(d<bd){bd=d;best=c}}
   if(best)used.add(best);s.order=best;s.stance='hold'});
  resetReached();
 }
@@ -744,32 +776,37 @@ const HERO_PERS={hiyu:'brave',sougetsu:'opport',seiei:'schemer',hekigen:'steady'
 const persOf=hd=>PERS[HERO_PERS[hd.id]];
 G.ctl=(()=>{if(new URLSearchParams(location.search).has('cmd'))return 'cmd';try{return localStorage.getItem('ml_ctl')||'auto'}catch(e){return 'auto'}})();
 G.log=[];G.plan=null;
-const LANE=['上路','中路','下路'],ROWN=['前排','後排'];
-const laneY=l=>FD*(.2+.3*l),slotX=r=>r?300:470;
+const LANE_STD=['上路','中路','下路'],LANE_LEG=['北翼','北路','中路','南路','南翼'],ROWN=['前排','後排'];
+let LANE=LANE_STD;
+const NL=()=>LANE.length;
+const laneY=l=>LEG()?FD*(.1+.2*l):FD*(.2+.3*l),slotX=r=>LEG()?(r?560:780):(r?300:470);
+const nearLane=y=>{let b=0,bd=1e9;for(let l=0;l<NL();l++){const d=Math.abs(laneY(l)-y);if(d<bd){bd=d;b=l}}return b};
 const slotOf=i=>(G.sq[i]&&G.sq[i].slot)||{lane:i,row:0};
 const mateOf=i=>G.sq.findIndex((q,k)=>k!==i&&slotOf(k).lane===slotOf(i).lane);
 function setSlot(i,lane,row){const s=G.sq[i];if(!s)return;const cur=slotOf(i);if(cur.lane===lane&&cur.row===row)return;
  const j=G.sq.findIndex((q,k)=>k!==i&&slotOf(k).lane===lane&&slotOf(k).row===row);
  if(j>=0)G.sq[j].slot={...cur};s.slot={lane,row};formation();defaultOrders();AU.init();AU.play('coin');showPrep()}
 // 敵情：開戰前就排好這一波誰走哪一路
-const ROUTE_TG=()=>[cps[2],cps[0],cps[1]];
-function planWave(){const P={units:[],bx:[0,1,2].map(()=>rand(1250,1360))};
- waveList().forEach((k,i)=>{if(k==='boss'){P.units.push({k,w:'boss',g:0});return}const r=Math.random();P.units.push({k,w:r<.24?'camp':r<.42?'c3':'g',g:i%3})});
+const ROUTE_TG=()=>LEG()?cps.filter(c=>c.ring==='front').sort((a,b)=>a.y-b.y):[cps[2],cps[0],cps[1]];
+const garrisonCps=()=>cps.filter(c=>c.ring!=='front'&&c.type!=='camp'&&c.owner==='e');
+function planWave(){const nr=ROUTE_TG().length,P={units:[],bx:ROUTE_TG().map(()=>rand(FW-350,FW-240)),boss:LEG()?2:0};
+ waveList().forEach((k,i)=>{if(k==='boss'){P.units.push({k,w:'boss',g:P.boss});return}const r=Math.random();P.units.push({k,w:r<.24?'camp':r<.42?'c3':'g',g:i%nr,gi:Math.random()*12|0})});
  G.plan=P}
-function planDest(p){const cp=campCP(),c3=cps[3];if(p.w==='boss')return 'boss';
- if(p.w==='camp'&&cp&&cp.owner==='e')return 'camp';if((p.w==='camp'||p.w==='c3')&&c3&&c3.owner==='e')return 'c3';return p.g}
-function intel(){if(!G.plan)return null;const R=[{},{},{}],gar={camp:{},c3:{}},add=(o,k)=>{const n=k==='boss'?'深淵魔將':ENEMY[k].name;o[n]=(o[n]||0)+1};
- for(const p of G.plan.units){const d=planDest(p);if(d==='boss')add(R[0],'boss');else if(d==='camp'||d==='c3')add(gar[d],p.k);else add(R[d],p.k)}
+// 回傳 'boss'、路線編號，或駐守的據點物件
+function planDest(p){if(p.w==='boss')return 'boss';const C=camps().filter(c=>c.owner==='e'),Gs=garrisonCps();
+ if(p.w==='camp'&&C.length)return C[(p.gi||0)%C.length];if((p.w==='camp'||p.w==='c3')&&Gs.length)return Gs[(p.gi||0)%Gs.length];return p.g}
+function intel(){if(!G.plan)return null;const R=ROUTE_TG().map(()=>({})),gar=new Map(),add=(o,k)=>{const n=k==='boss'?'深淵魔將':ENEMY[k].name;o[n]=(o[n]||0)+1};
+ for(const p of G.plan.units){const d=planDest(p);if(d==='boss')add(R[G.plan.boss],'boss');else if(typeof d==='object'){if(!gar.has(d))gar.set(d,{});add(gar.get(d),p.k)}else add(R[d],p.k)}
  const fmt=o=>Object.entries(o).map(([n,c])=>`${n} ${c}`).join('・'),cnt=o=>Object.values(o).reduce((a,b)=>a+b,0);
  return {R,gar,fmt,cnt}}
-const cpLane=c=>c.y<FD*.35?0:c.y>FD*.65?2:1;
+const cpLane=c=>nearLane(c.y);
 const cpn=c=>c&&c.type?CPT[c.type].name:'';
-function placeOf(u){let b=null,bd=220;for(const c of cps){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<bd){bd=d;b=c}}return b?cpn(b):LANE[u.y<FD*.35?0:u.y>FD*.65?2:1]}
+function placeOf(u){let b=null,bd=220;for(const c of cps){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<bd){bd=d;b=c}}return b?cpn(b):LANE[nearLane(u.y)]}
 function logEv(t){if(G.phase!=='battle'||!G.log)return;const m=G.battleT/60|0,sc=G.battleT%60|0;G.log.push(`${m}:${String(sc).padStart(2,'0')}　${t}`);if(G.log.length>60)G.log.shift()}
 const enemyN=(x,y,R)=>{let n=0;for(const o of units)if(!o.dead&&o.team===1&&o.x<FW+20&&(o.x-x)**2+(o.y-y)**2<R*R)n+=o.boss?4:o.kind==='brute'?2:1;return n};
 function clusterN(team,R=130){const es=units.filter(u=>!u.dead&&u.team!==team&&u.x<FW+20&&u.x>-20);let bs=0;
  for(const e of es){let n=0;for(const o of es)if((o.x-e.x)**2+(o.y-e.y)**2<R*R)n+=o.boss?4:1;if(n>bs)bs=n}return bs}
-function homeCpOf(i){const ly=laneY(slotOf(i).lane);let b=null,bd=1e9;for(const c of cps.slice(0,3)){const d=Math.abs(c.y-ly);if(d<bd){bd=d;b=c}}return b}
+function homeCpOf(i){const ly=laneY(slotOf(i).lane);let b=null,bd=1e9;for(const c of cps.filter(c=>c.ring==='front')){const d=Math.abs(c.y-ly);if(d<bd){bd=d;b=c}}return b}
 function giveOrder(i,o,st){const s=G.sq[i],p=s.order;
  const same=o===p||(o&&p&&!o.type&&!p.type&&Math.hypot(o.x-p.x,o.y-p.y)<40);
  if(!same){s.order=o;resetReached(i)}if(s.stance!==st){s.stance=st;resetReached(i)}}
@@ -851,7 +888,7 @@ function autoUlt(h,dt){
 }
 function drawSlots(){
  ctx.font='700 13px "Noto Sans TC","Microsoft JhengHei",sans-serif';ctx.textAlign='center';
- for(let l=0;l<3;l++)for(let r=0;r<2;r++){const x=slotX(r)-30,y=laneY(l),q=G.sq.findIndex((s,k)=>slotOf(k).lane===l&&slotOf(k).row===r),h=q>=0?sqHero(q):null;
+ for(let l=0;l<NL();l++)for(let r=0;r<2;r++){const x=slotX(r)-30,y=laneY(l),q=G.sq.findIndex((s,k)=>slotOf(k).lane===l&&slotOf(k).row===r),h=q>=0?sqHero(q):null;
   const sx=SX(x,y),sy=SY(y),w=95*K*sAt(y),hh=55*(gBot-gTop)/FD,sel=q>=0&&G.sel===q;
   ctx.globalAlpha=h?(sel?.95:.6):.35;ctx.strokeStyle=h?h.hd.accent:'#ffffff';ctx.lineWidth=sel?3:2;ctx.setLineDash(h?[]:[8,6]);
   ctx.beginPath();ctx.ellipse(sx,sy,w,Math.max(18,hh),0,0,TAU);ctx.stroke();ctx.setLineDash([]);
@@ -868,18 +905,43 @@ function drawIntel(){const I=intel();if(!I)return;
  ctx.globalAlpha=1;
 }
 
+
+/* ============ 軍需官：自主戰自動補兵與英雄晉階 ============
+   之後接大地圖 SLG（內政、戰略）時，把 growPolicy 換成由城池產出與內政設定決定；這裡先用簡單規則。
+   規則：先把最缺人的那軍補到目標人數（目標隨關卡長），再替等級最低的英雄晉階，錢還有就補最小的那軍；兵種照英雄性格的偏好比例補。 */
+const TROOP_PREF={brave:{spear:.45,shield:.35,archer:.2},steady:{shield:.3,spear:.2,archer:.5},guard:{shield:.5,spear:.25,archer:.25},opport:{spear:.5,shield:.2,archer:.3},schemer:{archer:.5,spear:.3,shield:.2}};
+function squadTarget(){return (LEG()?24:9)+(LEG()?6:3)*(G.stage-1)+(G.wave-1)*(LEG()?2:1)}
+function autoGrow(){
+ if(G.ctl!=='auto')return null;const rec={};const cap=LEG()?300:90;let safety=300;
+ const add=(i,k)=>{const t=TROOPS[k];G.gold-=t.cost;for(let j=0;j<2;j++){const u=addUnit(0,k,-40,rand(FD*.2,FD*.8));u.sq=i}const key=SQN[i];rec[key]=rec[key]||{};rec[key][t.name]=(rec[key][t.name]||0)+2};
+ const pickKind=i=>{const h=sqHero(i),pref=TROOP_PREF[h?HERO_PERS[h.hd.id]:'brave'],M=units.filter(u=>u.team===0&&!u.hero&&u.sq===i),n=M.length||1;
+  let best='spear',bv=-1e9;for(const k of Object.keys(pref)){const v=pref[k]-M.filter(u=>u.kind===k).length/n;if(v>bv){bv=v;best=k}}return best};
+ while(safety-->0){
+  const troopN=units.filter(u=>u.team===0&&!u.hero).length,size=i=>units.filter(u=>u.team===0&&!u.hero&&u.sq===i).length;
+  const order=G.sq.map((_,i)=>i).sort((a,b)=>size(a)-size(b)),weak=order[0];
+  const H=units.filter(u=>u.hero&&u.team===0).sort((a,b)=>a.lv-b.lv||a.sq-b.sq)[0],hc=H?60+H.lv*40:1e9;
+  const k=pickKind(weak),kc=TROOPS[k].cost;
+  if(troopN<cap&&size(weak)<squadTarget()&&G.gold>=kc){add(weak,k);continue}
+  if(H&&G.gold>=hc){G.gold-=hc;H.lv++;H.maxHp*=1.12;H.hp=H.maxHp;H.atk*=1.12;const key=H.hd.name;rec[key]=rec[key]||{};rec[key].lv=H.lv;continue}
+  if(troopN<cap&&G.gold>=kc&&G.gold-kc>=0&&size(weak)<squadTarget()*1.5){add(weak,k);continue}
+  break}
+ formation();
+ const L=Object.entries(rec).map(([k,o])=>o.lv?`<b>${k}</b> 晉階 Lv${o.lv}`:`<b>${k}</b> 補 ${Object.entries(o).map(([n,c])=>`${n}×${c}`).join('、')}`);
+ G.growLog=L;return L}
+
 /* ============ 主更新 ============ */
 function update(dt){
  G.time+=dt;
  const fighting=G.phase==='battle'||G.phase==='demo';
  for(const u of units){updateUnit(u,dt,fighting);u.mb=(u.mb||0)+((u.moving?1:0)-(u.mb||0))*Math.min(1,dt*10);if(u.hitT>0)u.hitT-=dt}
- for(let i=0;i<3;i++){const M=units.filter(u=>u.team===0&&u.sq===i&&!u.hero);if(M.length&&!M.some(u=>u.bearer&&!u.dead)){const n=M.find(u=>!u.dead&&u.kind==='spear')||M.find(u=>!u.dead&&u.range<100)||M.find(u=>!u.dead);if(n){M.forEach(u=>u.bearer=false);n.bearer=true}}}
+ for(let i=0;i<G.sq.length;i++){const M=units.filter(u=>u.team===0&&u.sq===i&&!u.hero);if(M.length&&!M.some(u=>u.bearer&&!u.dead)){const n=M.find(u=>!u.dead&&u.kind==='spear')||M.find(u=>!u.dead&&u.range<100)||M.find(u=>!u.dead);if(n){M.forEach(u=>u.bearer=false);n.bearer=true}}}
  separate();
  if(fighting){updateCPs(dt);G.battleT+=dt}
  if(G.phase==='battle'&&G.ctl==='auto')updateAuto(dt);
- if(G.phase==='battle'&&G.reinf){const R=G.reinf,c=campCP();
-  if(c&&c.owner==='e'&&R.left>0){R.t-=dt;if(R.t<=0||!units.some(u=>u.team===1&&!u.dead)){R.t=16;R.left--;reinforce(c)}}
-  else if(c&&c.owner!=='e'&&R.left>0&&!R.cut){R.cut=true;banner('敵營陷落','增援已斷絕','#6fb8ff')}}
+ if(G.phase==='battle'&&G.reinf){const R=G.reinf,E=camps().filter(c=>c.owner==='e');
+  if(E.length&&R.left>0){R.t-=dt;if(R.t<=0||!units.some(u=>u.team===1&&!u.dead)){R.t=16;R.left--;E.forEach(reinforce)}}
+  else if(!E.length&&R.left>0&&!R.cut){R.cut=true;banner(LEG()?'敵營盡數陷落':'敵營陷落','增援已斷絕','#6fb8ff')}}
+ if(LEG())updateCam(dt);
  for(let i=timers.length-1;i>=0;i--){if(G.time>=timers[i].t){const t=timers[i];timers.splice(i,1);t.fn()}}
  for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vz-=p.g*dt;p.z+=p.vz*dt;
   if(p.kind==='fireball'||p.kind==='meteor'||p.kind==='dark'||p.kind==='holy'){const c=p.kind==='meteor'?'#ff8a3a':p.kind==='dark'?'#a04bff':p.kind==='holy'?'#ffe08a':'#ff7a2a';
@@ -896,7 +958,7 @@ function update(dt){
  if(G.phase==='demo'){if(!ea||!aa){G.demoEnd+=dt;if(G.demoEnd>2.6)startDemo()}}
  else if(G.phase==='battle'){
   if(!aa){G.phase='over';banner('全軍覆沒','DEFEAT','#c03030');setTimeout(showResult,2000)}
-  else if(!ea&&!(G.reinf&&G.reinf.left>0&&campCP()?.owner==='e')){G.phase='cleared';AU.play('horn');const b=G.wave===3;banner(b?'關卡制霸':'擊退敵軍',b?'STAGE CLEAR':'WAVE CLEAR','#ffb050');setTimeout(afterWave,2000)}
+  else if(!ea&&!(G.reinf&&G.reinf.left>0&&camps().some(c=>c.owner==='e'))){G.phase='cleared';AU.play('horn');const b=G.wave===3;banner(b?'關卡制霸':'擊退敵軍',b?'STAGE CLEAR':'WAVE CLEAR','#ffb050');setTimeout(afterWave,2000)}
  }
 }
 
@@ -1335,22 +1397,24 @@ function render(rdt){
  ensureClouds();
  for(const c of cshadows){c.x+=c.v*rdt;if(c.x>FW+500)c.x=-500;const x=SX(c.x,c.y),y=SY(c.y),rx=c.r*K*sAt(c.y);ctx.globalAlpha=.16;ctx.save();ctx.translate(x,y);ctx.scale(1,GY/(K*sAt(c.y))*.9);ctx.drawImage(glow('#000000'),-rx,-rx,rx*2,rx*2);ctx.restore()}
  ctx.globalAlpha=1;
+ if(LEG())drawLegionGround();
  for(const c of cps)drawCPGround(c);
  for(const p of parts)if(p.ground)drawGroundPart(p);
  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
  const sorted=units.slice().sort((a,b)=>a.y-b.y);
- for(const u of sorted){if(u.dead&&u.deadT>1.3)continue;const sc=US(u.y)*(u.sty.size||1),x=SX(u.x,u.y),y=SY(u.y);
+ for(const u of sorted){if(u.dead&&u.deadT>1.3)continue;const sc=US(u.y)*(u.sty.size||1),x=SX(u.x,u.y),y=SY(u.y);if(x<-80||x>W+80)continue;
   ctx.fillStyle=`rgba(10,8,14,${u.dead?.15:.34})`;ctx.beginPath();ctx.ellipse(x+2*sc,y,10*sc,3.6*sc,0,0,TAU);ctx.fill();
   if(u.hero&&!u.dead){ctx.globalCompositeOperation='lighter';ctx.strokeStyle=rgba(u.hd.accent,.75);ctx.lineWidth=1.6;ctx.setLineDash([5,4]);ctx.lineDashOffset=-G.time*18;ctx.beginPath();ctx.ellipse(x,y,15*sc,5.4*sc,0,0,TAU);ctx.stroke();ctx.setLineDash([]);dglow(x,y,16*sc,u.hd.accent,.28);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
   if(u.boss&&!u.dead){ctx.globalCompositeOperation='lighter';ctx.strokeStyle='rgba(255,40,30,.6)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y,14*sc,5*sc,0,0,TAU);ctx.stroke();ctx.globalCompositeOperation='source-over'}}
  const cs=cps.slice().sort((a,b)=>a.y-b.y);let ci=0;
- for(const u of sorted){while(ci<cs.length&&cs[ci].y<u.y)drawCPStruct(cs[ci++]);drawUnit(u)}
+ for(const u of sorted){while(ci<cs.length&&cs[ci].y<u.y)drawCPStruct(cs[ci++]);const ux=SX(u.x,u.y);if(ux>-90&&ux<W+90)drawUnit(u)}
  while(ci<cs.length)drawCPStruct(cs[ci++]);
  for(const p of projs)drawProj(p);
  for(const p of parts)if(!p.ground)drawPart(p);
  if(G.phase==='prep'){drawIntel();if(G.ctl==='auto')drawSlots()}
  if(G.ctl!=='auto'||G.phase==='battle')drawOrders();
- for(const u of sorted)drawBars(u);
+ for(const u of sorted){const ux=SX(u.x,u.y);if(ux>-90&&ux<W+90)drawBars(u)}
+ if(LEG())drawMini();
  for(const c of cps)drawCPLabel(c);
  for(const t of texts){const q=t.life/t.max,k=q<.15?lerp(1.7,1,q/.15):1,a=q>.65?1-(q-.65)/.35:1;const x=SX(t.x,t.y),y=SY(t.y,t.z);
   ctx.globalAlpha=a;ctx.font=`900 ${t.size*k*Math.max(.8,US(t.y)*.75)}px "Noto Sans TC","Microsoft JhengHei",sans-serif`;ctx.textAlign='center';ctx.lineWidth=3.5;ctx.strokeStyle='rgba(30,10,10,.85)';ctx.strokeText(t.s,x,y);ctx.fillStyle=t.col;ctx.fillText(t.s,x,y)}
@@ -1445,6 +1509,7 @@ let bannerT=0;
 function banner(main,sub,col){const b=$('#banner');b.querySelector('.bmain').textContent=main;b.querySelector('.bsub').textContent=sub;b.style.setProperty('--bc',col||'#ff8a4a');b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
 function clearWorld(){units=[];projs=[];parts=[];timers=[];texts=[];cutin=null;if(dctx){dctx.clearRect(0,0,W,H);rebuildGround()}}
 function startDemo(){
+ if(G.scale==='legion'){setScale('std');$('#hud').classList.remove('legion')}LANE=LANE_STD;
  clearWorld();G.reinf=null;G.phase='demo';G.demoEnd=0;G.stage=2;G.wave=2;G.sel=-1;
  makeCPs();G.sq=[0,1,2].map(()=>({order:null,stance:'hold'}));
  const hs=shuffle(HEROES.slice()).slice(0,3);
@@ -1460,7 +1525,7 @@ const RS=46,CS=25,ROWS=4; // 方陣：列距（縱深）、行距、每行人數
 function grid(L,ox,dir){L.forEach((u,j)=>{const col=j/ROWS|0,row=j%ROWS,nn=Math.min(ROWS,L.length-col*ROWS);u.ox=ox+dir*col*CS;u.oy=(row-(nn-1)/2)*RS+(col%2?RS*.25:0)});return Math.ceil(L.length/ROWS)*CS}
 function formation(){
  const A=units.filter(u=>u.team===0&&!u.dead);
- for(let i=0;i<3;i++){
+ for(let i=0;i<G.sq.length;i++){
   const M=A.filter(u=>u.sq===i),sl=slotOf(i),lane=laneY(sl.lane),R={h:[],rh:[],f:[],m:[],b:[]};
   for(const u of M){if(u.hero)(u.range>100?R.rh:R.h).push(u);else R[u.kind==='shield'?'f':u.kind==='spear'?'m':'b'].push(u)}
   let x=70;grid(R.h,x+34,-1);
@@ -1471,7 +1536,7 @@ function formation(){
  }
 }
 function waveList(){
- const s=G.stage,w=G.wave,n=7+s*3+w*2,L=[];
+ const s=G.stage,w=G.wave,n=(7+s*3+w*2)*(LEG()?4:1),L=[];
  for(let i=0;i<n;i++){const r=Math.random();
   if(s===1&&w===1)L.push(r<.75?'grunt':'darcher');
   else L.push(r<.48?'grunt':r<.68?'darcher':r<.82?'warlock':'brute')}
@@ -1481,42 +1546,40 @@ function startWave(){
  $('#prep').classList.add('hidden');AU.init();
  for(const u of units)u.home=null;
  resetReached();
- const cp=campCP(),c3=cps[3],groups=[[],[],[]];
+ const groups=ROUTE_TG().map(()=>[]);
  if(!G.plan)planWave();const PL=G.plan;G.plan=null;
  PL.units.forEach(p=>{const k=p.k,dst=planDest(p);let u;
-  if(dst==='boss'){u=addUnit(1,k,FW+180,FD/2);u.goal=cps[2];u.ox=u.oy=0;return}
-  if(dst==='camp'){u=addUnit(1,k,cp.x+rand(-60,60),cp.y+rand(-70,70));u.goal=cp;u.garrison=true}
-  else if(dst==='c3'){u=addUnit(1,k,c3.x+rand(-60,60),c3.y+rand(-70,70));u.goal=c3;u.garrison=true}
+  if(dst==='boss'){u=addUnit(1,k,FW+180,FD/2);u.goal=ROUTE_TG()[PL.boss];u.ox=u.oy=0;return}
+  if(typeof dst==='object'){u=addUnit(1,k,dst.x+rand(-60,60),dst.y+rand(-70,70));u.goal=dst;u.garrison=true}
   else{u=addUnit(1,k,0,0);u.goal=ROUTE_TG()[dst];groups[dst].push(u);return}
   u.ox=rand(-50,50);u.oy=rand(-50,50)});
  groups.forEach((L,g)=>{const tg=ROUTE_TG()[g],bx=PL.bx[g],by=clamp(tg.y,90,FD-90);L.sort((a,b)=>(a.range>100)-(b.range>100));grid(L,0,1);
   L.forEach((u,j)=>{u.x=bx+u.ox+rand(-3,3);u.y=clamp(by+u.oy,15,FD-15);if(j%12===0&&u.range<100)u.bearer=true})});
- G.reinf={left:1+((G.stage+G.wave)/2|0),t:15};
+ G.reinf={left:1+((G.stage+G.wave)/2|0),t:15};if(LEG())G.scorch=[];
  G.phase='battle';G.battleT=0;
  if(G.ctl==='auto')autoStart();
  if(G.wave===3){banner('深淵魔將 降臨','BOSS WAVE','#ff2a2a');G.shake=10;AU.play('boom')}else banner(`第 ${G.wave} 波`,`STAGE ${G.stage}`,'#ff9a4a');
  AU.play('horn');
 }
 function afterWave(){
- const bonus=30+G.stage*12+(G.wave===3?120:0)+cps.filter(c=>c.owner==='a').length*15+(campCP()?.owner==='a'?30:0);G.gold+=bonus;AU.play('coin');
+ const bonus=30+G.stage*12+(G.wave===3?120:0)+cps.filter(c=>c.owner==='a').length*15+camps().filter(c=>c.owner==='a').length*30;G.gold+=bonus;AU.play('coin');
  const held=cps.filter(c=>c.owner==='a').length;
  if(G.wave===3){G.stage++;G.wave=1;dctx.clearRect(0,0,W,H);rebuildGround()}else G.wave++;
  units=units.filter(u=>u.team===0&&(!u.dead||u.hero));
  for(const u of units){if(u.dead){u.dead=false;u.deadT=0;u.hp=u.maxHp*.5}else u.hp=Math.min(u.maxHp,u.hp+u.maxHp*.35);u.frozen=0;u.kx=u.ky=0;u.target=null;u.dash=null;u.channel=0}
- projs=[];timers=[];makeCPs();formation();defaultOrders();planWave();G.phase='prep';showPrep(`獲得軍資 ${bonus}${held?`（含據點 ${held} 座加成）`:''}`);
+ projs=[];timers=[];makeCPs();formation();defaultOrders();planWave();autoGrow();G.phase='prep';showPrep(`獲得軍資 ${bonus}${held?`（含據點 ${held} 座加成）`:''}`);
 }
 const CN=['零','一','二','三','四','五','六','七','八','九','十'];
 let prepMsg='';
 const TIP_CMD='點英雄卡片（或按 Q／W／E）選部隊，再點戰場上的<b>據點</b>或任意位置下達行軍目標；右鍵取消目標。';
-const TIP_AUTO='<b>自主戰</b>：開戰後無法下令，英雄照自己的性格帶兵。替每一軍選<b>路線</b>與<b>前／後排</b>（或選英雄後點戰場上的佈陣格）。同一路的兩軍互相協防（防禦 +8%）。';
+const TIP_AUTO='<b>自主戰</b>：開戰後無法下令，英雄照自己的性格帶兵；補兵與晉階由軍需官自動處理。替每一軍選<b>路線</b>與<b>前／後排</b>（或選英雄後點戰場上的佈陣格）。同一路的兩軍互相協防（防禦 +8%）。';
 function slotUI(u){const sl=slotOf(u.sq),P=persOf(u.hd),m=mateOf(u.sq);
  return `<div class="psn" style="color:${P.col}">性格・${P.name}　<small style="color:#bfae92">${P.desc}</small></div>
  <div class="slrow">${LANE.map((n,l)=>`<button class="sb ${sl.lane===l?'on':''}" data-sl="${u.sq}" data-lane="${l}">${n}</button>`).join('')}<span class="gap"></span>${ROWN.map((n,r)=>`<button class="sb ${sl.row===r?'on':''}" data-sl="${u.sq}" data-row="${r}">${n}</button>`).join('')}</div>
  ${m>=0&&sqHero(m)?`<div class="psn" style="color:#9fe0a0">與 ${sqHero(m).hd.name} 同路協防・防禦 +8%</div>`:''}`}
 function intelHTML(){const I=intel();if(!I)return '';const L=[];
  ROUTE_TG().forEach((tg,g)=>{const n=I.cnt(I.R[g]);if(n)L.push(`<b>${LANE[cpLane(tg)]}→${cpn(tg)}</b>　${n} 名：${I.fmt(I.R[g])}`)});
- if(I.cnt(I.gar.c3))L.push(`<b>中線${cpn(cps[3])}守軍</b>　${I.fmt(I.gar.c3)}`);
- if(I.cnt(I.gar.camp))L.push(`<b>敵營守軍</b>　${I.fmt(I.gar.camp)}`);
+ for(const [c,o] of I.gar)L.push(`<b>${c.type==='camp'?'敵營':cpn(c)}守軍（${LANE[cpLane(c)]}）</b>　${I.fmt(o)}`);
  return `<div class="sec">敵情</div><div class="intel">${L.join('<br>')}</div>`}
 function logHTML(n){return G.log&&G.log.length?`<div class="sec">上一戰戰報</div><div class="plog">${G.log.slice(-n).join('<br>')}</div>`:''}
 function showPrep(msg){
@@ -1527,8 +1590,8 @@ function showPrep(msg){
  $('#pNext').innerHTML=(prepMsg?`<span style="color:#ffd77a">${prepMsg}</span><br>`:'')+`下一戰：第 ${G.stage} 關・第 ${G.wave} 波${boss?'　<b style="color:#ff6a5a">魔將來襲</b>':''}`;
  const troopN=units.filter(u=>u.team===0&&!u.hero).length;
  $('#pHeroes').innerHTML=units.filter(u=>u.hero&&u.team===0).sort((a,b)=>a.sq-b.sq).map(u=>{const c=60+u.lv*40,M=units.filter(m=>m.team===0&&!m.hero&&m.sq===u.sq),n=k=>M.filter(m=>m.kind===k).length;
-  return `<div class="hblock"><div class="hrow"><img data-h="${u.hd.id}" src="${PORT[u.hd.id+'_url']}"><div class="hn">${SQN[u.sq]}・${u.hd.name} <small>Lv${u.lv}</small><br><small>盾 ${n('shield')}　槍 ${n('spear')}　弓 ${n('archer')}</small></div><button class="rb" data-h="${u.id}" ${G.gold<c?'disabled':''}>晉階<small>${c} 金</small></button></div>
-  ${G.ctl==='auto'?slotUI(u):''}<div class="rrow">${Object.entries(TROOPS).map(([k,t])=>`<button class="rb" data-k="${k}" data-s="${u.sq}" ${G.gold<t.cost||troopN>=90?'disabled':''}>+${t.name}×2<small>${t.cost} 金</small></button>`).join('')}</div></div>`}).join('')+intelHTML()+(G.ctl==='auto'?logHTML(10):'');
+  return `<div class="hblock"><div class="hrow"><img data-h="${u.hd.id}" src="${PORT[u.hd.id+'_url']}"><div class="hn">${SQN[u.sq]}・${u.hd.name} <small>Lv${u.lv}</small><br><small>盾 ${n('shield')}　槍 ${n('spear')}　弓 ${n('archer')}</small></div>${G.ctl==='auto'?'':`<button class="rb" data-h="${u.id}" ${G.gold<c?'disabled':''}>晉階<small>${c} 金</small></button>`}</div>
+  ${G.ctl==='auto'?slotUI(u):''}<div class="rrow" ${G.ctl==='auto'?'hidden':''}>${Object.entries(TROOPS).map(([k,t])=>`<button class="rb" data-k="${k}" data-s="${u.sq}" ${G.gold<t.cost||troopN>=(LEG()?300:90)?'disabled':''}>+${t.name}×2<small>${t.cost} 金</small></button>`).join('')}</div></div>`}).join('')+(G.ctl==='auto'&&G.growLog&&G.growLog.length?`<div class="sec">軍需官（自動補兵・晉階）</div><div class="plog">${G.growLog.join('<br>')}<br><small style="color:#bfae92">剩餘軍資 ${G.gold}</small></div>`:'')+intelHTML()+(G.ctl==='auto'?logHTML(10):'');
 }
 new MutationObserver(syncPan).observe($('#prep'),{attributes:true,attributeFilter:['class']});
 $('#prep').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;AU.init();
@@ -1538,13 +1601,16 @@ $('#prep').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  else if(b.id==='bFight')startWave();
 });
 function newGame(){
- clearWorld();G.reinf=null;G.stage=1;G.wave=1;G.gold=120;G.kills=0;G.paused=false;G.sel=-1;
- G.phase='prep';makeCPs();G.sq=[0,1,2].map(i=>({order:null,stance:'hold',slot:{lane:i,row:0}}));G.log=[];planWave();
+ setScale(G.pickScale||'std');LANE=LEG()?LANE_LEG:LANE_STD;
+ clearWorld();G.reinf=null;G.stage=1;G.wave=1;G.gold=LEG()?300:120;G.kills=0;G.paused=false;G.sel=-1;G.scorch=[];
+ const nh=G.picks.length,DEF_LANES=nh===3&&LEG()?[1,2,3]:nh===4&&LEG()?[0,1,3,4]:[0,1,2,3,4];
+ G.phase='prep';makeCPs();G.sq=G.picks.map((_,i)=>({order:null,stance:'hold',slot:{lane:DEF_LANES[i],row:0}}));G.log=[];planWave();
+ $('#hud').classList.toggle('legion',LEG());$('#cards').classList.toggle('many',G.picks.length>3);
  $('#hud').classList.toggle('autoctl',G.ctl==='auto');
  G.picks.forEach((h,i)=>{const u=addUnit(0,'hero',300,FD/2,h);u.sq=i});
- ['shield','spear','archer'].forEach((k,ki)=>{for(let i=0;i<9;i++){const u=addUnit(0,k,300,FD/2);u.sq=i%3}});
+ const per=LEG()?8:3;G.sq.forEach((q,si)=>['shield','spear','archer'].forEach(k=>{for(let i=0;i<per;i++){const u=addUnit(0,k,300,FD/2);u.sq=si}}));
  formation();for(const u of units){u.x=u.home.x-380-rand(80);u.y=u.home.y}
- defaultOrders();
+ defaultOrders();autoGrow();for(const u of units)if(u.team===0&&u.x<0){u.x=u.home.x-380-rand(80);u.y=u.home.y}
  $('#title').classList.remove('on');$('#select').classList.remove('on');buildCards();$('#hud').classList.remove('hidden');updSel();showPrep('');
  banner('傭兵團集結','MERCENARY LEGION','#ffb050');
 }
@@ -1557,7 +1623,7 @@ let cardEls=[];
 function buildCards(){
  const box=$('#cards');box.innerHTML='';cardEls=[];
  units.filter(u=>u.hero&&u.team===0).sort((a,b)=>a.sq-b.sq).forEach((u,i)=>{const d=document.createElement('div');d.className='card';d.style.setProperty('--c',u.hd.accent);
-  d.innerHTML=`<img data-h="${u.hd.id}" src="${PORT[u.hd.id+'_url']}"><div class="ci"><div class="cn">${u.hd.name}<small>Lv<span class="lv">1</span></small></div><div class="sqi"></div><div class="bar hp"><i></i></div><div class="bar mp"><i></i></div><button class="ub">${u.hd.ult}${G.ctl==='auto'?'・自動':`〔${i+1}〕`}</button></div><kbd>${'QWE'[i]}</kbd>`;
+  d.innerHTML=`<img data-h="${u.hd.id}" src="${PORT[u.hd.id+'_url']}"><div class="ci"><div class="cn">${u.hd.name}<small>Lv<span class="lv">1</span></small></div><div class="sqi"></div><div class="bar hp"><i></i></div><div class="bar mp"><i></i></div><button class="ub">${u.hd.ult}${G.ctl==='auto'?'・自動':`〔${i+1}〕`}</button></div><kbd>${'QWERT'[i]}</kbd>`;
   d.onclick=()=>selectSq(u.sq);
   d.querySelector('.ub').onclick=e=>{e.stopPropagation();AU.init();if(G.ctl==='auto')return;if(!castUlt(u)&&u.mana<100)toast('奧義能量尚未集滿')};
   box.appendChild(d);cardEls.push({d,u,hp:d.querySelector('.hp i'),mp:d.querySelector('.mp i'),lv:d.querySelector('.lv'),sqi:d.querySelector('.sqi')})});
@@ -1577,21 +1643,21 @@ function updHud(){
  const s=`${G.stage}|${G.wave}|${G.gold}|${G.kills}|${tn('shield')}|${tn('spear')}|${tn('archer')}|${cps.map(c=>c.owner).join('')}|${G.phase}|${G.reinf?.left}`;
  if(s!==lastHud){lastHud=s;$('#hStage').textContent=`第 ${CN[G.stage]||G.stage} 關`;$('#hWave').textContent=G.wave===3?'魔將之戰':`第 ${G.wave} 波`;$('#hGold').textContent=G.gold;$('#hKills').textContent=G.kills;
   $('#hArmy').innerHTML=`盾 <b>${tn('shield')}</b>　槍 <b>${tn('spear')}</b>　弓 <b>${tn('archer')}</b>`;
-  $('#hCp').innerHTML='據點 '+cps.map(c=>`<span style="color:${c.owner==='a'?'#8fc8ff':c.owner==='e'?'#ff8a7a':'#bdb3a0'}">${CPT[c.type].name}</span>`).join('')+(G.phase==='battle'&&G.reinf?(campCP()?.owner==='e'&&G.reinf.left>0?`<span style="color:#ff8a7a">・增援 ${G.reinf.left} 批</span>`:'<span style="color:#8fc8ff">・增援已斷</span>'):'');
+  $('#hCp').innerHTML=LEG()?`據點 <span style="color:#8fc8ff">我 ${cps.filter(c=>c.owner==='a').length}</span><span style="color:#ff8a7a">敵 ${cps.filter(c=>c.owner==='e').length}</span><span>中立 ${cps.filter(c=>c.owner==='n').length}</span>`+(G.phase==='battle'&&G.reinf?(camps().some(c=>c.owner==='e')&&G.reinf.left>0?`<span style="color:#ff8a7a">・增援 ${G.reinf.left} 批×${camps().filter(c=>c.owner==='e').length} 營</span>`:'<span style="color:#8fc8ff">・增援已斷</span>'):''):'據點 '+cps.map(c=>`<span style="color:${c.owner==='a'?'#8fc8ff':c.owner==='e'?'#ff8a7a':'#bdb3a0'}">${CPT[c.type].name}</span>`).join('')+(G.phase==='battle'&&G.reinf?(campCP()?.owner==='e'&&G.reinf.left>0?`<span style="color:#ff8a7a">・增援 ${G.reinf.left} 批</span>`:'<span style="color:#8fc8ff">・增援已斷</span>'):'');
   if(G.phase==='prep'&&!$('#prep').classList.contains('hidden'))showPrep()}
  for(const c of cardEls){const u=c.u;c.hp.style.width=(u.hp/u.maxHp*100)+'%';c.mp.style.width=u.mana+'%';c.lv.textContent=u.lv;
   const q=G.sq[u.sq],n=units.filter(m=>m.team===0&&!m.dead&&m.sq===u.sq).length;if(G.ctl==='auto'){const sl=slotOf(u.sq);c.sqi.textContent=`${LANE[sl.lane]}${ROWN[sl.row]}・${n} 人・${persOf(u.hd).name}・${G.phase==='battle'?q.intent||'待命':'待命'}`}else c.sqi.textContent=`${SQN[u.sq]}・${n} 人・${q.order?(q.stance==='hold'?'固守':'進攻')+(q.order.type?' '+CPT[q.order.type].name:''):'自由獵殺'}`;
   c.d.classList.toggle('ready',G.ctl!=='auto'&&u.mana>=100&&!u.dead&&G.phase==='battle');c.d.classList.toggle('dead',u.dead)}
 }
-function applyStance(st){const L=G.sel>=0?[G.sel]:[0,1,2];for(const i of L){G.sq[i].stance=st;resetReached(i)}updSel()}
+function applyStance(st){const L=G.sel>=0?[G.sel]:G.sq.map((_,i)=>i);for(const i of L){G.sq[i].stance=st;resetReached(i)}updSel()}
 $('#bCharge').onclick=()=>applyStance('charge');$('#bHold').onclick=()=>applyStance('hold');
-$('#bFree').onclick=()=>{const L=G.sel>=0?[G.sel]:[0,1,2];for(const i of L){G.sq[i].order=null;resetReached(i)}updSel();toast(G.sel>=0?`${SQN[G.sel]} 改為自由獵殺`:'全軍改為自由獵殺')};
-function toWorld(sx,sy){const y=(sy-gTop)/(gBot-gTop)*FD;if(y<-60||y>FD+60)return null;const yy=clamp(y,10,FD-10);return {x:(sx-cxs)/(K*sAt(yy))+FW/2,y:yy}}
+$('#bFree').onclick=()=>{const L=G.sel>=0?[G.sel]:G.sq.map((_,i)=>i);for(const i of L){G.sq[i].order=null;resetReached(i)}updSel();toast(G.sel>=0?`${SQN[G.sel]} 改為自由獵殺`:'全軍改為自由獵殺')};
+function toWorld(sx,sy){const y=(sy-gTop)/(gBot-gTop)*FD;if(y<-60||y>FD+60)return null;const yy=clamp(y,10,FD-10);return {x:(sx-cxs)/(K*sAt(yy))+CAM.x,y:yy}}
 cv.addEventListener('click',e=>{if(G.phase!=='prep'&&G.phase!=='battle')return;const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
  if(G.ctl==='auto'){if(G.phase!=='prep')return;
   for(const u of units)if(u.hero&&u.team===0&&!u.dead){const x=SX(u.x,u.y),y=SY(u.y)-22*US(u.y);if(Math.hypot(sx-x,sy-y)<20*US(u.y)){selectSq(u.sq);return}}
   if(G.sel<0){toast('先點英雄卡片（或按 Q／W／E）選部隊');return}
-  const w=toWorld(sx,sy);if(!w)return;let b=null,bd=1e9;for(let l=0;l<3;l++)for(let rr=0;rr<2;rr++){const d=Math.hypot(w.x-(slotX(rr)-30),(w.y-laneY(l))*1.4);if(d<bd){bd=d;b=[l,rr]}}
+  const w=toWorld(sx,sy);if(!w)return;let b=null,bd=1e9;for(let l=0;l<NL();l++)for(let rr=0;rr<2;rr++){const d=Math.hypot(w.x-(slotX(rr)-30),(w.y-laneY(l))*1.4);if(d<bd){bd=d;b=[l,rr]}}
   if(b&&bd<170)setSlot(G.sel,b[0],b[1]);return}
  for(const u of units)if(u.hero&&u.team===0&&!u.dead){const x=SX(u.x,u.y),y=SY(u.y)-22*US(u.y);if(Math.hypot(sx-x,sy-y)<20*US(u.y)){selectSq(u.sq);return}}
  if(G.sel<0){toast('先點英雄卡片（或按 Q／W／E）選擇部隊');return}
@@ -1604,19 +1670,63 @@ $('#bPause').onclick=()=>togglePause();
 $('#bArt').onclick=()=>{G.spr=!G.spr;$('#bArt').textContent=`小人：${G.spr?'原版素材':'程式繪製'}`;$('#bArt').classList.toggle('on',G.spr)};
 $('#bCut').onclick=()=>{G.cutMode={full:'short',short:'off',off:'full'}[G.cutMode];$('#bCut').textContent=`奧義演出：${{full:'完整',short:'精簡',off:'關閉'}[G.cutMode]}`;$('#bCut').classList.toggle('on',G.cutMode!=='full')};
 function togglePause(){if(G.phase!=='battle'&&G.phase!=='prep')return;G.paused=!G.paused;$('#pause').classList.toggle('hidden',!G.paused);$('#bPause').textContent=G.paused?'繼續':'暫停'}
-addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();togglePause()}const n=+e.key;if(n>=1&&n<=3&&cardEls[n-1]&&G.ctl!=='auto'){AU.init();castUlt(cardEls[n-1].u)}const qi='qwe'.indexOf(e.key.toLowerCase());if(qi>=0&&cardEls[qi])selectSq(qi);if(e.key==='Escape'){G.sel=-1;updSel()}});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();togglePause()}const n=+e.key;if(n>=1&&n<=5&&cardEls[n-1]&&G.ctl!=='auto'){AU.init();castUlt(cardEls[n-1].u)}const qi='qwert'.slice(0,G.sq.length).indexOf(e.key.toLowerCase());if(LEG()&&(e.key==='a'||e.key==='d'||e.key==='ArrowLeft'||e.key==='ArrowRight')){camPan((e.key==='a'||e.key==='ArrowLeft'?-1:1)*CAM.view*.12);return}if(qi>=0&&cardEls[qi])selectSq(qi);if(e.key==='Escape'){G.sel=-1;updSel()}});
 $('#bStart').onclick=()=>{AU.init();$('#title').classList.remove('on');$('#select').classList.add('on');buildRoster()};
 function buildRoster(){
  const r=$('#roster');r.innerHTML='';G.picks=[];
  HEROES.forEach(h=>{const d=document.createElement('div');d.className='hcard';d.style.setProperty('--c',h.accent);
   d.innerHTML=`<img data-h="${h.id}" src="${PORT[h.id+'_url']}"><div class="info"><div class="tt">${h.title}・${h.role}</div><div class="nm serif">${h.name}</div><div class="ul">奧義・${h.ult}</div><div class="ds">${h.desc}</div><div class="ps" style="color:${persOf(h).col}"><b>性格・${persOf(h).name}</b>　${persOf(h).desc}</div></div>`;
-  d.onclick=()=>{const i=G.picks.indexOf(h);if(i>=0){G.picks.splice(i,1);d.classList.remove('sel')}else if(G.picks.length<3){G.picks.push(h);d.classList.add('sel')}$('#bGo').disabled=G.picks.length!==3};r.appendChild(d)});
- $('#bGo').disabled=true;updCtl();
+  d.onclick=()=>{const i=G.picks.indexOf(h);if(i>=0){G.picks.splice(i,1);d.classList.remove('sel')}else if(G.picks.length<maxPicks()){G.picks.push(h);d.classList.add('sel')}updGo()};r.appendChild(d)});
+ $('#bGo').disabled=true;updCtl();updScale();
 }
+const maxPicks=()=>G.pickScale==='legion'?5:3;
+function updGo(){const n=G.picks.length;$('#bGo').disabled=G.pickScale==='legion'?n<3:n!==3;$('#select .tip').textContent=G.pickScale==='legion'?`大軍團：選擇三到五位英雄（已選 ${n}）`:'選擇三位英雄率領傭兵團'}
+function updScale(){$('#bScale').innerHTML=G.pickScale==='legion'?'戰場規模：<b>大軍團</b>（寬地圖・12 據點・最多五軍）':'戰場規模：<b>標準</b>（一畫面・5 據點・三軍）';updGo()}
+G.pickScale=(()=>{try{return localStorage.getItem('ml_scale')||'std'}catch(e){return 'std'}})();
+$('#bScale').onclick=()=>{G.pickScale=G.pickScale==='legion'?'std':'legion';try{localStorage.setItem('ml_scale',G.pickScale)}catch(e){}
+ while(G.picks.length>maxPicks()){const h=G.picks.pop();[...document.querySelectorAll('#roster .hcard')][HEROES.indexOf(h)].classList.remove('sel')}updScale()};
 function updCtl(){$('#bCtl').innerHTML=G.ctl==='auto'?'戰鬥模式：<b>自主戰</b>（只佈陣，英雄依性格作戰）':'戰鬥模式：<b>指揮戰</b>（Q／W／E 下令、手動奧義）'}
 $('#bCtl').onclick=()=>{G.ctl=G.ctl==='auto'?'cmd':'auto';try{localStorage.setItem('ml_ctl',G.ctl)}catch(e){}updCtl()};
 $('#bGo').onclick=()=>{$('#select').classList.remove('on');newGame()};
 $('#bRetry').onclick=()=>{$('#result').classList.remove('on');$('#select').classList.add('on');buildRoster();startDemo()};
+
+
+/* ============ 大軍團：鏡頭、地面、小地圖 ============ */
+G.scale='std';G.scorch=[];
+let DECOR=null;
+function camPan(dx){CAM.x+=dx;CAM.idle=0;clampCam()}
+function camZoom(f,sx){const w0=sx!=null?toWorld(sx,(gTop+gBot)/2):null;CAM.view=clamp(CAM.view*f,minView(),FW+400);calcK();
+ if(w0){const w1=toWorld(sx,(gTop+gBot)/2);if(w1)CAM.x+=w0.x-w1.x}CAM.idle=0;clampCam()}
+// 跟隨：找敵我交戰最密集的地方（以我軍英雄為準，周圍敵人最多的那位），沒有交戰就看我軍前緣
+function camFocus(){let best=null,bs=0;for(const h of units){if(!h.hero||h.team!==0||h.dead)continue;const n=enemyN(h.x,h.y,320);if(n>bs){bs=n;best=h}}
+ if(best)return best.x;const A=units.filter(u=>u.team===0&&!u.dead);if(!A.length)return CAM.x;return Math.max(...A.map(u=>u.x))-200}
+function updateCam(dt){CAM.idle+=dt;if(!CAM.follow||CAM.idle<5||G.phase!=='battle')return;
+ CAM.fx=(CAM.fx??CAM.x)+(camFocus()-(CAM.fx??CAM.x))*Math.min(1,dt*.8);CAM.x+=(CAM.fx-CAM.x)*Math.min(1,dt*1.5);clampCam()}
+function drawLegionGround(){
+ if(!DECOR){DECOR=[];seed=777;for(let i=0;i<260;i++)DECOR.push({x:srnd()*(SCALES.legion.FW+600)-300,y:srnd()*SCALES.legion.FD,r:30+srnd()*120,l:srnd()<.5,k:srnd()<.18})}
+ for(const d of DECOR){const x=SX(d.x,d.y);if(x<-200||x>W+200)continue;const y=SY(d.y),rx=d.r*K*sAt(d.y),ry=d.r*GY*.5;
+  if(d.k){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x+2,y+1,rx*.08+2,ry*.08+1,0,0,TAU);ctx.fill();ctx.fillStyle='#8a7c6c';ctx.beginPath();ctx.ellipse(x,y-1,rx*.07+2,ry*.1+1.5,0,0,TAU);ctx.fill();continue}
+  ctx.globalAlpha=.22;ctx.drawImage(glow(d.l?'#b4b050':'#0f2a0c'),x-rx,y-ry,rx*2,ry*2);ctx.globalAlpha=1}
+ // 路：沿中線蜿蜒，每幀依鏡頭畫
+ const rp=[];for(let x=CAM.x-CAM.view;x<=CAM.x+CAM.view;x+=30){const wy=FD*.5+Math.sin(x*.0021+.6)*FD*.12;rp.push([SX(x,wy),SY(wy)])}
+ const rw=GY*95;for(const [w,a,col] of [[1.25,.18,'110,85,55'],[1,.32,'140,108,70'],[.7,.35,'168,134,90']]){ctx.strokeStyle=`rgba(${col},${a})`;ctx.lineWidth=rw*w*2.2;ctx.lineCap='round';ctx.beginPath();rp.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke()}
+ for(const s of G.scorch){const x=SX(s.x,s.y);if(x<-300||x>W+300)continue;const y=SY(s.y),rx=s.R*K*sAt(s.y),ry=s.R*GY;ctx.globalAlpha=.55;ctx.drawImage(glow('#140a08'),x-rx,y-ry,rx*2,ry*2);ctx.globalAlpha=1}
+}
+const MINI={w:320,h:80};
+function drawMini(){const cn=$('#mini');if(!cn)return;const c=cn.getContext('2d'),sx=MINI.w/FW,sy=MINI.h/FD;
+ c.clearRect(0,0,MINI.w,MINI.h);c.fillStyle='rgba(60,80,40,.55)';c.fillRect(0,0,MINI.w,MINI.h);
+ for(const p of cps){c.fillStyle=p.owner==='a'?'#6fb8ff':p.owner==='e'?'#ff5a4a':'#d8ccb0';c.beginPath();c.arc(p.x*sx,p.y*sy,p.type==='camp'?4.5:3.2,0,TAU);c.fill()}
+ for(const u of units){if(u.dead)continue;c.fillStyle=u.team===0?(u.hero?u.hd.accent:'#9fd0ff'):(u.boss?'#ffd040':'#ff7a6a');const r=u.hero||u.boss?2.5:1.1;c.fillRect(u.x*sx-r/2,u.y*sy-r/2,r,r)}
+ const half=(W/2)/(K*sAt(FD/2));c.strokeStyle='#ffe2a8';c.lineWidth=1.2;c.strokeRect((CAM.x-half)*sx,1,half*2*sx,MINI.h-2)}
+(()=>{let drag=null,moved=false;
+ cv.addEventListener('mousedown',e=>{if(!LEG()||e.button!==0)return;drag={x:e.clientX};moved=false});
+ addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>6)moved=true;if(moved){camPan(-dx/(K*sAt(FD/2)));drag.x=e.clientX}});
+ addEventListener('mouseup',()=>{drag=null});
+ cv.addEventListener('click',e=>{if(moved){e.stopImmediatePropagation();moved=false}},true);
+ cv.addEventListener('wheel',e=>{if(!LEG())return;e.preventDefault();camZoom(e.deltaY>0?1.12:1/1.12,e.clientX-cv.getBoundingClientRect().left)},{passive:false});
+ const mini=$('#mini');mini.addEventListener('click',e=>{const r=mini.getBoundingClientRect();CAM.x=(e.clientX-r.left)/MINI.w*FW;CAM.idle=0;clampCam()});
+ $('#bCam').onclick=()=>{CAM.follow=!CAM.follow;CAM.idle=9;$('#bCam').textContent=`鏡頭：${CAM.follow?'跟隨':'手動'}`;$('#bCam').classList.toggle('on',CAM.follow)};
+})();
 
 /* ============ 主迴圈 ============ */
 let last=performance.now();
