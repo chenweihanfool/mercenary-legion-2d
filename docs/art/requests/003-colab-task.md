@@ -1,16 +1,16 @@
 # 003 立繪：派 AGY Neon 用 Colab 補畫的任務單
 
-主對話派工時把本檔全文當成 agy 的提示（`--model gemini-4-neon-medium --mode auto --print-timeout 5400s`，不開沙箱），並把「本次清單」換成要畫的 id。
+主對話派工時把 `---` 以下當成 agy 的提示（`--model gemini-4-neon-medium --mode auto --print-timeout 5400s`，不開沙箱），並把「本次清單」換成要畫的 id。開機上限 65 分鐘（扣掉開機與載入模型約 20 分鐘，L4 一次約畫 8～9 張），所以一次派 9 張。
 
 ---
 
 你是美術生產者，這次要用 Google Colab 的 GPU 畫圖（`colab` 指令已登入，可直接用），**不用你內建的生圖工具**。工作目錄是一個 git worktree，**不要執行任何 git 指令**。用繁體中文回報。
 
 ## 本次清單
-第一批剩下的 12 位：h013 h053 h064 h065 h076 h077 h088 h089 h101 h102 h114 h115。
+{{IDS}}
 
 ## 任務
-- 每位的外觀描述在 `docs/art/requests/003-batch-01.json`（id、file、prompt）；規格在 `docs/art/requests/003-hero-portraits.md`，先讀全文。
+- 每位的外觀描述在 `docs/art/requests/003-batch-NN.json`（id、file、prompt；用 id 在各批次檔裡找）；規格在 `docs/art/requests/003-hero-portraits.md`，先讀全文。
 - 畫風要跟已交的立繪一致：`public/assets/heroes/roster/*.jpg`，以及 `public/assets/heroes/hero_*.jpg`（半寫實動漫厚塗、腰部以上 3/4 立繪、主題背景與光粒子）。
 - 已交的圖不要動。
 
@@ -25,12 +25,13 @@
 3. 畫法：把一張已交的立繪當「畫風參考圖」輸入（挑同勢力或主題接近的；沒有就用 `hero_*.jpg`），英文提示寫清楚「same painting style, lighting and framing as the reference, but a completely different character」＋把 json 的中文描述翻成英文（服裝主題、髮色髮型、眼睛顏色、武器、背景）＋「waist-up 3/4 view, female, no text, no watermark, no border」。輸出約 832×1248（2:3）。
    - 如果 Edit 模型一直只把參考圖的人物改一點點（臉、髮型、姿勢太像參考圖），改用同系列文生圖 **Qwen-Image**（Apache 2.0，GGUF 同樣照機型選量化）純靠提示畫，提示裡把畫風寫詳細。
 4. 長指令一律 `colab exec --timeout 600`。圖畫好就下載回本機。
-5. **停損**：模型載入後 10 分鐘內第一張圖沒出來，就 `colab stop -s portraits` 並回報原因。**單次預算上限 6 運算單元**（開始前、過程中用 `colab usage` 看），快到就停，交出已完成的。
-6. 做完（或停損）**一定** `colab stop -s portraits`，再跑 `colab sessions` 確認沒有機器開著，並回報 `colab usage` 餘額。
+5. **時限**：機器開機後 **55 分鐘起不再送新圖**，把已出的圖下載、`colab stop` 收尾（主對話在開機 65 分鐘時會強制關機，來不及下載的圖就白畫了）。
+6. **停損**：模型載入後 10 分鐘內第一張圖沒出來，就 `colab stop -s portraits` 並回報原因。**單次預算上限 6 運算單元**（開始前、過程中用 `colab usage` 看），快到就停，交出已完成的。
+7. 做完（或停損）**一定** `colab stop -s portraits`，再跑 `colab sessions` 確認沒有機器開著，並回報 `colab usage` 餘額。
 
 ## 交付
 1. 用 python3（PIL）轉成 **640×960 JPG、品質 85、≤200KB**（比例不是 2:3 就置中裁切，臉留在上方 1/4～1/3），存到 json 的 `file` 路徑。
-2. 重做預覽拼圖 `docs/art/previews/003-batch-01.jpg`：批次 20 位全部，5 欄網格，每張下方標 id 與名字；沒畫成的格子標「待補畫」。
+2. 本次清單涉及的每個批次都重做預覽拼圖 `docs/art/previews/003-batch-NN.jpg`：該批 20 位全部，5 欄網格，每張下方標 id 與名字；沒畫成的格子標「待補畫」。
 3. 逐張自查：尺寸、大小、髮色眼色武器是否符合、手指武器有無崩壞、有沒有跟參考圖或彼此太像、無文字浮水印裸露；不合格就重畫（在預算內）。
 
 ## 回報
