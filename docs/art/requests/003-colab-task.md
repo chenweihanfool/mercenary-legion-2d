@@ -6,6 +6,8 @@
 
 你是美術生產者，這次要用 Google Colab 的 GPU 畫圖（`colab` 指令已登入，可直接用），**不用你內建的生圖工具**。工作目錄是一個 git worktree，**不要執行任何 git 指令**。用繁體中文回報。
 
+**跑指令的規則（不照做會被無人值守權限擋下、整次沒產出）**：`colab` 指令一次只跑一個，每次呼叫都以 `colab` 開頭（例如 `colab sessions`、`colab usage`、`colab new --gpu A100 -s portraits`、`colab exec -s portraits --timeout 600 -- …`）。不要用 `;`、`&&`、`|` 把它跟別的指令串在一起，也不要在前面加 `export`、`which`、`cd` 或 `PATH=`。`colab` 已在 PATH（`/home/chenweihan/.local/bin/colab`），不必查位置或版本。
+
 ## 本次清單
 {{IDS}}
 
