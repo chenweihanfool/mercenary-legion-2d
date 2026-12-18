@@ -97,6 +97,35 @@ select,input[type=range]{background:#1a1222;color:#f1e4c8;border:1px solid rgba(
 #tip{position:fixed;pointer-events:none;z-index:8;background:rgba(10,7,14,.92);border:1px solid rgba(243,211,138,.4);border-radius:3px;padding:6px 8px;font-size:12px;line-height:1.5;display:none}
 .legend{position:fixed;left:12px;top:58px;font-size:12px;background:rgba(10,7,14,.75);border:1px solid rgba(243,211,138,.25);border-radius:3px;padding:6px 8px;z-index:3;line-height:1.6}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+
+/* 英雄名鑑 */
+#codex{position:fixed;inset:0;z-index:11;background:rgba(6,4,10,.96);display:none;flex-direction:column}
+#codex.on{display:flex}
+#codex .cxh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid rgba(243,211,138,.3);background:linear-gradient(180deg,#24121c,#140c14)}
+#codex .cxh h2{font-size:22px;letter-spacing:.3em;color:#ffe2a8;margin-right:10px}
+#codex .cxh input{background:#1a1222;color:#f1e4c8;border:1px solid rgba(243,211,138,.35);border-radius:3px;padding:4px 8px;width:130px}
+#codex .cxh .cnt{font-size:13px;color:#b9a07a}
+#codex .cxb{flex:1;display:flex;min-height:0}
+#codex .cxg{flex:1;overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-content:start;grid-auto-rows:max-content}
+.cxc{border:1px solid rgba(243,211,138,.18);border-top:3px solid var(--c);border-radius:3px;background:#14101c;cursor:pointer;min-width:0;transition:transform .12s}
+.cxc:hover{transform:translateY(-3px);border-color:var(--c)}
+.cxc.sel{outline:2px solid #e9c46a;outline-offset:1px}
+.cxc img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;object-position:50% 15%;background:#221a28}
+.cxc .cn{font-size:14px;padding:4px 6px 0;color:#ffe9c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cxc .ct{font-size:11px;color:#b9a07a;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cxc .cs{font-size:11px;color:#d8c7a8;padding:0 6px 5px}.cxc .cs b{color:#ffd77a}
+#codex .cxd{width:400px;flex:0 0 auto;overflow:auto;border-left:1px solid rgba(243,211,138,.3);background:linear-gradient(180deg,#1c0f18,#0c0910);padding:14px 16px}
+.cxd .big{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border:1px solid rgba(243,211,138,.35);border-radius:3px;background:#221a28}
+.cxd .nm{font-size:26px;letter-spacing:.2em;color:#ffe2a8;margin-top:10px}
+.cxd .tt{font-size:14px;color:#d8c7a8;margin-bottom:6px}
+.cxd .tags{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+.cxd .tag{font-size:12px;padding:2px 7px;border-radius:3px;border:1px solid currentColor}
+.cxd .sb{display:grid;grid-template-columns:44px 1fr 30px;align-items:center;gap:6px;font-size:13px;margin:4px 0}
+.cxd .sb .bar{height:9px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden}
+.cxd .sb .bar i{display:block;height:100%;border-radius:5px}
+.cxd .sb b{text-align:right;color:#ffd77a}
+.cxd .nav{display:flex;justify-content:space-between;margin-top:12px}
+@media (max-width:900px){#codex .cxb{flex-direction:column}#codex .cxd{width:auto;max-height:55vh;border-left:0;border-top:1px solid rgba(243,211,138,.3)}.cxd .big{width:46%;float:left;margin-right:12px}}
 </style>
 </head>
 <body>
@@ -106,6 +135,7 @@ select,input[type=range]{background:#1a1222;color:#f1e4c8;border:1px solid rgba(
   <span class="chip" id="tFac"></span>
   <span class="chip" id="tDom"></span>
   <button class="sbtn" id="bCab" title="檢視與任命六席內閣大臣">內閣（<b id="tCabCnt">0/6</b>）</button>
+  <button class="sbtn" id="bCodex" title="瀏覽全部英雄的立繪與屬性">英雄名鑑</button>
   <span class="sp"></span>
   <button class="sbtn" id="bAutoT" title="連續推進回合（你只負責被攻打時的佈陣選擇；勢力內政全自動）">自動推進：關</button>
   <button class="btn" id="bEnd">結束回合 ▶</button>
@@ -116,9 +146,14 @@ select,input[type=range]{background:#1a1222;color:#f1e4c8;border:1px solid rgba(
 <div id="log"></div>
 <div id="tip"></div>
 <div id="dlg"><div class="box" id="dlgBox"></div></div>
+<div id="codex"><div class="cxh"><h2 class="serif">英雄名鑑</h2>
+  <select id="cxFac"></select><select id="cxCls"></select><select id="cxPers"></select><select id="cxSort"></select>
+  <input id="cxQ" placeholder="搜尋名字／稱號"><span class="cnt" id="cxCnt"></span><span style="flex:1"></span>
+  <button class="sbtn" id="cxClose" title="Esc">關閉 ✕</button></div>
+ <div class="cxb"><div class="cxg" id="cxGrid"></div><div class="cxd" id="cxDet"></div></div></div>
 <div id="start" class="screen">
   <h2 class="serif">群雄割據</h2>
-  <div class="tip">大陸分裂成十個勢力，一百五十位女英雄各為其主。選擇你要率領的勢力——內政與補兵自動進行，你負責任命六席內閣大臣、分封封臣、決定出征、調兵與登用；開戰後只能佈陣，英雄依性格作戰。<br><small style="color:#b9a07a">內閣：首席宰相（直轄上限與稅收）、軍務大元帥（募兵與軍費）、征討騎士長（戰力與減損）、密探總管（情報維穩）、宮廷大禮官（登用與歸順）、築城總監（城防成長與封臣稅繳）。大臣出征當回合加成折半，唯征討騎士長親征滿額、留守僅七成。</small><br><small style="color:#b9a07a">分封：主君直轄城有上限（2＋⌊主君政/35⌋＋⌊宰相政/40⌋），每超 1 城直轄稅收與募兵各減 15%（底線 25%）且全體封臣每月忠誠 -1。可將非首都城分封給麾下英雄成為封臣，封地由封臣依五維與性格自主經營守土並每月向首都上繳稅金（基礎 30%）與兵源（20%）；持有封地越多自動晉爵（騎士→男爵→伯爵→侯爵→公爵），單人出征帶兵上限同步提高。</small><br><small style="color:#b9a07a">忠誠與叛離：受封（+18，首封再 +7）、晉爵（+10）與入閣（+15）可提升忠誠；削藩（-35，其餘封臣 -6）、罷免內閣（-15）、封賞不均引發嫉妒、大藩野心、公爵未入閣（-2/月）與直轄超限會扣忠誠。忠誠 40～59 怠政（上繳減半、不協防），20～39 抗命（停繳、不出兵），低於 20 每月檢定叛離（投機／鄰近強敵舉城投敵，遠謀／其餘自立建國）；宮廷大禮官可每月回復全體封臣忠誠，密探總管能壓低叛變率並提前預警密謀。</small><br><span id="sResume"></span></div>
+  <div class="tip">大陸分裂成十個勢力，一百五十位女英雄各為其主。選擇你要率領的勢力——內政與補兵自動進行，你負責任命六席內閣大臣、分封封臣、決定出征、調兵與登用；開戰後只能佈陣，英雄依性格作戰。<br><small style="color:#b9a07a">內閣：首席宰相（直轄上限與稅收）、軍務大元帥（募兵與軍費）、征討騎士長（戰力與減損）、密探總管（情報維穩）、宮廷大禮官（登用與歸順）、築城總監（城防成長與封臣稅繳）。大臣出征當回合加成折半，唯征討騎士長親征滿額、留守僅七成。</small><br><small style="color:#b9a07a">分封：主君直轄城有上限（2＋⌊主君政/35⌋＋⌊宰相政/40⌋），每超 1 城直轄稅收與募兵各減 15%（底線 25%）且全體封臣每月忠誠 -1。可將非首都城分封給麾下英雄成為封臣，封地由封臣依五維與性格自主經營守土並每月向首都上繳稅金（基礎 30%）與兵源（20%）；持有封地越多自動晉爵（騎士→男爵→伯爵→侯爵→公爵），單人出征帶兵上限同步提高。</small><br><small style="color:#b9a07a">忠誠與叛離：受封（+18，首封再 +7）、晉爵（+10）與入閣（+15）可提升忠誠；削藩（-35，其餘封臣 -6）、罷免內閣（-15）、封賞不均引發嫉妒、大藩野心、公爵未入閣（-2/月）與直轄超限會扣忠誠。忠誠 40～59 怠政（上繳減半、不協防），20～39 抗命（停繳、不出兵），低於 20 每月檢定叛離（投機／鄰近強敵舉城投敵，遠謀／其餘自立建國）；宮廷大禮官可每月回復全體封臣忠誠，密探總管能壓低叛變率並提前預警密謀。</small><br><span id="sResume"></span> <button class="sbtn" id="bCodexS" style="margin-top:10px">英雄名鑑</button></div>
   <div class="fgrid" id="fgrid"></div>
 </div>
 <script>
@@ -1008,8 +1043,88 @@ $('#bCab').onclick=()=>{if(S&&!S.over&&!S.midTurn)showCabinet()};
 $('#bAutoT').onclick=()=>{S.auto=!S.auto;save();render();if(S.auto)endTurn()};
 $('#dlg').addEventListener('click',e=>{if(e.target===$('#dlg')&&($('#dCabClose')||$('#dFiefClose')))closeDlg()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&($('#dCabClose')||$('#dFiefClose'))){closeDlg();return}
- if(e.key==='Enter'&&!$('#dlg').classList.contains('on')&&S&&!$('#start').classList.contains('on'))endTurn()});
+ if(e.key==='Enter'&&!$('#dlg').classList.contains('on')&&!$('#codex').classList.contains('on')&&S&&!$('#start').classList.contains('on'))endTurn()});
 addEventListener('resize',layout);
+
+/* ============ 英雄名鑑：全部英雄的立繪與屬性 ============ */
+const STATK=['lea','str','int','pol','cha'],STATC={lea:'#8fc8ff',str:'#ff8a5a',int:'#c9a0ff',pol:'#7fe0a8',cha:'#ffd77a'};
+const CX={fac:'all',cls:'all',pers:'all',sort:'id',q:'',sel:null,list:[]};
+const statSum=h=>STATK.reduce((a,k)=>a+h.stats[k],0);
+// 開戰後以目前所屬為準（會因叛離、登用而變），開局前用名冊的出身
+function cxFac(h){return S&&S.heroes&&S.heroes[h.id]?S.heroes[h.id].faction:h.faction}
+function cxFacName(fid){const f=fid?fac(fid):null;return f?f.name:'在野'}
+function cxFacCol(fid){const f=fid?fac(fid):null;return f&&f.color||'#9a8f80'}
+function cxImg(h,cls){return `<img class="${cls}" ${cls==='big'?'':'loading="lazy"'} src="${artUrl(h)}" data-fb="${h.id}" alt="${h.name}">`}
+function cxFallback(root){root.querySelectorAll('img[data-fb]').forEach(im=>{im.onerror=()=>{im.onerror=null;im.src=fakePortrait(H(im.dataset.fb))}})}
+function cxFilter(){const q=CX.q.trim();
+ let L=R.heroes.filter(h=>{const f=cxFac(h);
+  if(CX.fac==='none'?!!f:(CX.fac!=='all'&&f!==CX.fac))return false;
+  if(CX.cls!=='all'&&h.cls!==CX.cls)return false;
+  if(CX.pers!=='all'&&h.pers!==CX.pers)return false;
+  if(q&&!(h.name.includes(q)||h.title.includes(q)))return false;return true});
+ if(CX.sort==='sum')L=L.slice().sort((a,b)=>statSum(b)-statSum(a));
+ else if(CX.sort!=='id')L=L.slice().sort((a,b)=>b.stats[CX.sort]-a.stats[CX.sort]);
+ return L}
+function cxOptions(){
+ const fo=[['all','全部勢力'],...allFactions().filter(f=>R.heroes.some(h=>cxFac(h)===f.id)).map(f=>[f.id,f.name]),['none','在野']];
+ $('#cxFac').innerHTML=fo.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
+ if(!fo.some(o=>o[0]===CX.fac))CX.fac='all';$('#cxFac').value=CX.fac;
+ $('#cxCls').innerHTML=[['all','全部兵種'],...Object.entries(CLSN)].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#cxCls').value=CX.cls;
+ $('#cxPers').innerHTML=[['all','全部性格'],...Object.entries(PERS).map(([k,p])=>[k,p.name])].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#cxPers').value=CX.pers;
+ $('#cxSort').innerHTML=[['id','名冊順序'],['sum','五維總和'],...STATK.map(k=>[k,R.statNames[k]])].map(([v,n])=>`<option value="${v}">排序：${n}</option>`).join('');$('#cxSort').value=CX.sort;
+ $('#cxQ').value=CX.q}
+function cxDrawGrid(){CX.list=cxFilter();
+ if(CX.list.length&&!CX.list.some(h=>h.id===CX.sel))CX.sel=CX.list[0].id;
+ $('#cxCnt').textContent=`${CX.list.length}／${R.heroes.length} 位`;
+ const g=$('#cxGrid');
+ g.innerHTML=CX.list.map(h=>{const k=CX.sort,v=k==='id'||k==='sum'?`總 <b>${statSum(h)}</b>`:`${R.statNames[k]} <b>${h.stats[k]}</b>`;
+  return `<div class="cxc ${h.id===CX.sel?'sel':''}" data-cx="${h.id}" style="--c:${cxFacCol(cxFac(h))}">${cxImg(h,'')}<div class="cn">${h.name}</div><div class="ct">${h.title}</div><div class="cs">${CLSN[h.cls]}・${v}</div></div>`}).join('')||'<div class="kv">沒有符合條件的英雄</div>';
+ cxFallback(g);
+ g.querySelectorAll('[data-cx]').forEach(e=>e.onclick=()=>cxSelect(e.dataset.cx));
+ cxDrawDetail()}
+function cxSelect(id,scroll){CX.sel=id;
+ $('#cxGrid').querySelectorAll('.cxc').forEach(e=>e.classList.toggle('sel',e.dataset.cx===id));
+ if(scroll){const e=$('#cxGrid').querySelector(`[data-cx="${id}"]`);if(e)e.scrollIntoView({block:'nearest'})}
+ cxDrawDetail()}
+function cxDrawDetail(){const el=$('#cxDet'),h=CX.sel&&H(CX.sel);
+ if(!h){el.innerHTML='<div class="kv">點左邊的英雄看詳情</div>';return}
+ const fid=cxFac(h),P=PERS[h.pers],sum=statSum(h),rank=1+R.heroes.filter(o=>statSum(o)>sum).length;
+ const tag=(t,c)=>`<span class="tag" style="color:${c}">${t}</span>`;
+ let tags=tag(cxFacName(fid),cxFacCol(fid));
+ if(S&&h.faction!==fid)tags+=tag(`出身 ${cxFacName(h.faction)}`,'#b9a07a');
+ tags+=tag(CLSN[h.cls],'#f4e2bd')+tag(P.name,P.col);
+ if(allFactions().some(f=>f.ruler===h.id&&(!S||cxFac(h)===f.id)))tags+=tag('主君','#ffe2a8');
+ const bars=STATK.map(k=>`<div class="sb"><span>${R.statNames[k]}</span><span class="bar"><i style="width:${h.stats[k]}%;background:${STATC[k]}"></i></span><b>${h.stats[k]}</b></div>`).join('');
+ let camp='';
+ const x=S&&S.heroes&&S.heroes[h.id];
+ if(x){const rk=heroRank(h.id),seat=heroCabinetSeat(h.id),c=x.loc!=null?city(x.loc):null;
+  camp=`<div class="sec">戰局現況</div><div class="kv">所在 <b>${c?c.name:'—'}</b>　身分 <b>${fid?rk.title:'在野'}</b>${rk.fiefs?`（封地 ${rk.fiefs} 城）`:''}`+
+   (fid&&!rk.isRuler?`<br>忠誠 ${loyalBadge(x.loyal)}`:'')+(seat?`<br>內閣 <b>${seat.name}</b>`:'')+(x.acted?'<br><span style="color:#ff9a62">本月已行動</span>':'')+`</div>`}
+ const desc=(h.prompt||'').replace(/^[^：]*：/,'');
+ const i=CX.list.findIndex(o=>o.id===h.id);
+ el.innerHTML=`${cxImg(h,'big')}<div class="nm serif">${h.name}</div><div class="tt">${h.title}</div><div class="tags">${tags}</div>
+ <div class="sec">能力</div>${bars}<div class="kv">五維總和 <b>${sum}</b>（全 ${R.heroes.length} 位中第 ${rank} 名）</div>
+ ${camp}<div class="sec">外貌</div><div class="kv">${h.look.hairName}${h.look.style}・${h.look.eyeName}色眼睛<br><small style="color:#bfae92">${desc}</small></div>
+ <div class="nav"><button class="sbtn" id="cxPrev" ${i>0?'':'disabled'}>◀ 上一位</button><button class="sbtn" id="cxNext" ${i>=0&&i<CX.list.length-1?'':'disabled'}>下一位 ▶</button></div>`;
+ cxFallback(el);
+ $('#cxPrev').onclick=()=>cxStep(-1);$('#cxNext').onclick=()=>cxStep(1)}
+function cxStep(d){const i=CX.list.findIndex(o=>o.id===CX.sel),j=i+d;if(j>=0&&j<CX.list.length)cxSelect(CX.list[j].id,true)}
+function openCodex(hid){if(!R)return;if(hid)CX.sel=hid;cxOptions();cxDrawGrid();$('#codex').classList.add('on');if(hid)cxSelect(hid,true)}
+function closeCodex(){$('#codex').classList.remove('on')}
+const codexOpen=()=>$('#codex').classList.contains('on');
+$('#cxFac').onchange=e=>{CX.fac=e.target.value;cxDrawGrid()};
+$('#cxCls').onchange=e=>{CX.cls=e.target.value;cxDrawGrid()};
+$('#cxPers').onchange=e=>{CX.pers=e.target.value;cxDrawGrid()};
+$('#cxSort').onchange=e=>{CX.sort=e.target.value;cxDrawGrid()};
+$('#cxQ').oninput=e=>{CX.q=e.target.value;cxDrawGrid()};
+$('#cxClose').onclick=closeCodex;
+$('#bCodex').onclick=()=>openCodex();
+$('#bCodexS').onclick=()=>openCodex();
+addEventListener('keydown',e=>{if(!codexOpen())return;
+ if(e.key==='Escape'){closeCodex();e.stopImmediatePropagation();return}
+ if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+ if(e.key==='ArrowRight'||e.key==='ArrowDown'){cxStep(1);e.preventDefault()}
+ else if(e.key==='ArrowLeft'||e.key==='ArrowUp'){cxStep(-1);e.preventDefault()}},true);
 
 /* ============ 開始 ============ */
 function showStart(){const el=$('#fgrid');el.innerHTML='';
@@ -1024,7 +1139,7 @@ fetch('data/roster.json').then(r=>r.json()).then(d=>{R=d;
  // 從戰場回來：直接接回存檔並套用戰果
  if(sv&&localStorage.getItem(RESULT)){S=JSON.parse(sv);ensureLoyalty();ensureCabinet();ensureFiefs();layout();drawLog();takeResult();return}
  showStart()});
-window.__S=()=>S;window.__R=()=>R;window.__endTurn=endTurn;window.__cabinetBonus=(fid)=>cabinetBonus(fid||S&&S.player);window.__fiefInfo=(fid)=>fiefInfo(fid||S&&S.player);window.__enfeoff=enfeoffCity;window.__revokeFief=revokeFief;window.__heroRank=heroRank;window.__loyalty=loyaltyInfo;window.__forceLoyalty=forceLoyalty;window.__setCabinetSeat=setCabinetSeat;
+window.__S=()=>S;window.__R=()=>R;window.__endTurn=endTurn;window.__cabinetBonus=(fid)=>cabinetBonus(fid||S&&S.player);window.__fiefInfo=(fid)=>fiefInfo(fid||S&&S.player);window.__enfeoff=enfeoffCity;window.__revokeFief=revokeFief;window.__heroRank=heroRank;window.__loyalty=loyaltyInfo;window.__forceLoyalty=forceLoyalty;window.__setCabinetSeat=setCabinetSeat;window.__openCodex=openCodex;
 </script>
 </body>
 </html>
