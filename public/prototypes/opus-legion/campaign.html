@@ -1074,7 +1074,7 @@ function cxOptions(){
  $('#cxSort').innerHTML=[['id','名冊順序'],['sum','五維總和'],...STATK.map(k=>[k,R.statNames[k]])].map(([v,n])=>`<option value="${v}">排序：${n}</option>`).join('');$('#cxSort').value=CX.sort;
  $('#cxQ').value=CX.q}
 function cxDrawGrid(){CX.list=cxFilter();
- if(CX.list.length&&!CX.list.some(h=>h.id===CX.sel))CX.sel=CX.list[0].id;
+ if(!CX.list.some(h=>h.id===CX.sel))CX.sel=CX.list.length?CX.list[0].id:null;
  $('#cxCnt').textContent=`${CX.list.length}／${R.heroes.length} 位`;
  const g=$('#cxGrid');
  g.innerHTML=CX.list.map(h=>{const k=CX.sort,v=k==='id'||k==='sum'?`總 <b>${statSum(h)}</b>`:`${R.statNames[k]} <b>${h.stats[k]}</b>`;
@@ -1087,7 +1087,7 @@ function cxSelect(id,scroll){CX.sel=id;
  if(scroll){const e=$('#cxGrid').querySelector(`[data-cx="${id}"]`);if(e)e.scrollIntoView({block:'nearest'})}
  cxDrawDetail()}
 function cxDrawDetail(){const el=$('#cxDet'),h=CX.sel&&H(CX.sel);
- if(!h){el.innerHTML='<div class="kv">點左邊的英雄看詳情</div>';return}
+ if(!h){el.innerHTML=`<div class="kv">${CX.list.length?'點左邊的英雄看詳情':'沒有符合條件的英雄'}</div>`;return}
  const fid=cxFac(h),P=PERS[h.pers],sum=statSum(h),rank=1+R.heroes.filter(o=>statSum(o)>sum).length;
  const tag=(t,c)=>`<span class="tag" style="color:${c}">${t}</span>`;
  let tags=tag(cxFacName(fid),cxFacCol(fid));
@@ -1109,7 +1109,7 @@ function cxDrawDetail(){const el=$('#cxDet'),h=CX.sel&&H(CX.sel);
  cxFallback(el);
  $('#cxPrev').onclick=()=>cxStep(-1);$('#cxNext').onclick=()=>cxStep(1)}
 function cxStep(d){const i=CX.list.findIndex(o=>o.id===CX.sel),j=i+d;if(j>=0&&j<CX.list.length)cxSelect(CX.list[j].id,true)}
-function openCodex(hid){if(!R)return;if(hid)CX.sel=hid;cxOptions();cxDrawGrid();$('#codex').classList.add('on');if(hid)cxSelect(hid,true)}
+function openCodex(hid){if(!R)return;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(hid)CX.sel=hid;cxOptions();cxDrawGrid();$('#codex').classList.add('on');if(hid)cxSelect(hid,true)}
 function closeCodex(){$('#codex').classList.remove('on')}
 const codexOpen=()=>$('#codex').classList.contains('on');
 $('#cxFac').onchange=e=>{CX.fac=e.target.value;cxDrawGrid()};
