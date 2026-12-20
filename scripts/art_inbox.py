@@ -5,6 +5,7 @@
 
   todo [數量]        列出還沒畫的英雄，產生可以直接貼進網頁版 Gemini 的提示詞
                      （同時寫到 <收件匣>/prompts.md）
+  prompt <id> [--next]  印出某位英雄的提示詞（--next 是同一串接著畫的版本）
   ingest             把收件匣裡的圖轉成規格（640×960 JPG、≤200KB）放到名冊路徑，
                      原檔移到 <收件匣>/done/，並重做受影響批次的預覽拼圖
   preview NN [NN…]   重做指定批次的預覽拼圖 docs/art/previews/003-batch-NN.jpg
@@ -14,7 +15,9 @@
 from __future__ import annotations
 
 import argparse
+import colorsys
 import glob
+import hashlib
 import io
 import json
 import os
@@ -40,7 +43,167 @@ STYLE_REFS = [
     "public/assets/heroes/hero_samurai.jpg",
     "public/assets/heroes/hero_dancer.jpg",
 ]
+ROSTER = os.path.join(ROOT, "public", "prototypes", "opus-legion", "data", "roster.json")
 
+# ---------- 差異化提示詞 ----------
+# 使用者 2026-12-20：「感覺立繪都太像了」「起碼衣服換一下」。同勢力的描述原本只差髮色眼色，
+# 這裡用名冊的職業、性格、能力值、個人配色，加上依英雄 id 固定挑選的細節，拉開衣服、臉、姿勢的差異。
+# 挑選用 id 的雜湊，同一位英雄每次產生的提示詞都一樣。
+
+# 款式只描述上半身與整體風格；下身、外層、武器、領口另外挑，避免互相矛盾
+OUTFIT_BY_CLASS = {
+    "lancer": ["全身板甲", "半身胸甲配護腰", "重型肩甲的騎士裝", "鱗甲戰袍", "儀仗式華麗鎧甲"],
+    "blade": ["輕胸甲", "緊身戰鬥服", "長大衣式戰袍", "單肩甲配護腰", "皮革背心的劍士裝", "長外套配護手"],
+    "archer": ["輕皮甲", "遊俠獵裝", "無袖背心式輕裝配長護臂", "獵裝短外套", "輕鏈甲"],
+    "mage": ["長袍", "短版法袍", "學者長袍", "披肩式魔導師禮服", "符文刺繡的旅行法師裝"],
+    "priest": ["祭司長袍", "輕甲聖袍", "披肩禮服式祭服", "修女式長袍配聖徽", "巡禮者長袍"],
+}
+WEAPON_BY_CLASS = {   # 只在批次描述寫「A或B」時才用
+    "lancer": ["長槍", "長戟", "騎槍", "斧槍"],
+    "blade": ["長劍", "雙刀", "雙劍", "細劍"],
+    "archer": ["長弓", "反曲弓", "十字弓", "短弓"],
+    "mage": ["法杖", "魔導書", "水晶法球", "短杖"],
+    "priest": ["聖杖", "聖典", "權杖", "鈴杖"],
+}
+NECK = ["高領", "立領", "圍巾", "V 領內襯", "毛皮領", "披肩領"]
+LOWER = ["長褲配長靴", "短裙甲配過膝長襪", "及膝戰裙配長靴", "寬褲綁腿", "開衩戰裙配長靴"]
+LOWER_ROBE = ["長袍下擺及地", "開衩長袍下擺配長靴", "及膝下擺配長靴", "下擺內搭長褲配長靴"]
+OUTER = ["長披風", "單肩短披風", "不披披風", "兜帽斗篷", "腰後垂掛的飄帶"]
+ACCESSORY = ["腰包與皮帶", "斜背肩帶", "護符項鍊", "耳飾與手環", "頭飾或髮簪", "手套與護腕"]
+ACCENTS = ["金色", "銀白", "黑色", "暖色撞色", "寶石紅", "翡翠綠", "紫晶色", "古銅色"]
+FACE = ["鵝蛋臉", "圓臉", "瓜子臉", "下顎線條分明的英氣臉", "略帶稚氣的臉"]
+EYES = ["杏眼", "鳳眼", "下垂眼", "上挑的貓眼", "大而圓的眼睛"]
+AGE = ["十八歲左右的少女", "二十出頭的年輕女性", "二十多歲的成熟女性", "三十歲左右的成熟大姐姐"]
+POSE = ["持武器備戰", "正面直視鏡頭", "回眸側身", "微仰角的英姿", "施展技能的動態瞬間",
+        "舉起武器", "手按胸前", "邁步向前"]
+VIEW = ["遠景開闊", "近處建築或景物的局部", "戰場一角", "有前景遮擋的景深構圖"]
+PERSONALITY = {
+    "brave": ("勇猛", ["自信的大笑", "咬牙的戰意", "爽朗的笑容"]),
+    "opport": ("機敏", ["狡黠的微笑", "挑眉的從容", "俏皮的眨眼"]),
+    "steady": ("沉穩", ["平靜堅定的眼神", "淡淡的微笑", "專注的表情"]),
+    "schemer": ("謀略", ["意味深長的淺笑", "銳利審視的眼神", "冷淡的神情"]),
+    "guard": ("守護", ["溫柔而堅毅的表情", "關切的眼神", "安心的微笑"]),
+}
+
+
+def _pick(hid, salt, options):
+    h = int(hashlib.md5(f"{hid}:{salt}".encode()).hexdigest(), 16)
+    return options[h % len(options)]
+
+
+def color_name(hexs):
+    """把 #rrggbb 轉成大略的中文色名。"""
+    if not isinstance(hexs, str):
+        return ""
+    hx = hexs.strip().lstrip("#")
+    if len(hx) != 6:
+        return ""
+    try:
+        r, g, b = (int(hx[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError:
+        return ""
+    h, l, sat = colorsys.rgb_to_hls(r, g, b)
+    if sat < 0.15 or l < 0.08 or l > 0.93:
+        return "黑" if l < 0.2 else "白" if l > 0.85 else "銀灰" if l > 0.5 else "深灰"
+    names = [(15, "紅"), (40, "橙"), (65, "金黃"), (90, "黃綠"), (150, "綠"), (190, "青"),
+             (235, "藍"), (265, "靛"), (300, "紫"), (340, "洋紅"), (361, "紅")]
+    deg = h * 360
+    base = next(n for d, n in names if deg < d)
+    return ("深" if l < 0.3 else "淺" if l > 0.7 else "") + base
+
+
+_roster_cache = None
+
+
+def load_roster():
+    global _roster_cache
+    if _roster_cache is None:
+        with open(ROSTER, encoding="utf-8") as f:
+            r = json.load(f)
+        _roster_cache = ({h["id"].lower(): h for h in r["heroes"]},
+                         {fx["id"]: fx for fx in r["factions"]}, r["classes"])
+    return _roster_cache
+
+
+def hero_traits(hid, role=""):
+    """回傳這位英雄的差異化描述（多行字串）；名冊裡找不到就回傳空字串。
+    role 是批次清單的原始描述：裡面已經寫明具體武器（不是「A或B」）時就不另外指定武器。"""
+    heroes, factions, classes = load_roster()
+    h = heroes.get(hid.lower())
+    if not h:
+        return ""
+    hid = h["id"]
+    cls = h.get("cls", "blade")
+    st = h.get("stats", {})
+    look = h.get("look", {})
+    title = h.get("title", "")
+    pers_name, exprs = PERSONALITY.get(h.get("pers"), ("", ["自然的表情"]))
+
+    outfit = _pick(hid, "outfit", OUTFIT_BY_CLASS.get(cls, OUTFIT_BY_CLASS["blade"]))
+    weapon = _pick(hid, "weapon", WEAPON_BY_CLASS.get(cls, WEAPON_BY_CLASS["blade"]))
+    if "雙" in title and cls == "blade":
+        weapon = _pick(hid, "dual", ["雙刀", "雙劍", "一長一短的雙刃"])
+    m = re.search(r"手持([^；;，,]*)", role)
+    if m and "或" not in m.group(1):
+        weapon = ""
+    body = []
+    if st.get("str", 0) >= 85:
+        body.append("身形結實、看得出鍛鍊過的肌肉線條")
+    elif st.get("str", 100) < 50:
+        body.append("身形纖細")
+    if st.get("int", 0) >= 85:
+        body.append("知性的氣質")
+    if st.get("cha", 0) >= 90:
+        body.append("華麗耀眼、存在感強")
+    if st.get("lea", 0) >= 88:
+        body.append("有統帥的威嚴")
+    colors = [c for c in (color_name(look.get("mail")), color_name(look.get("accent")),
+                          color_name(look.get("cape"))) if c]
+    if len(colors) == 3 and len(set(colors)) == 1:   # 同勢力常常三色一樣，補一個個人點綴色
+        colors[1] = _pick(hid, "accent", [c for c in ACCENTS if c.rstrip("色") not in colors[0]])
+    robe = cls in ("mage", "priest")
+    lower_opts = LOWER_ROBE if robe else LOWER
+    if outfit.startswith("短版"):   # 短版法袍不配及地下擺
+        lower_opts = [x for x in lower_opts if "及地" not in x and "開衩長袍" not in x]
+    lower = _pick(hid, "lower", lower_opts)
+    outer = _pick(hid, "outer", OUTER)
+    outer_label = "外層或飾布" if outer == "不披披風" else "披風或外層"
+    lines = [
+        f"稱號：{title}（造型要讓人看得出這個稱號）" if title else "",
+        f"服裝款式：{outfit}；{_pick(hid, 'neck', NECK)}、{lower}、{outer}、{_pick(hid, 'acc', ACCESSORY)}",
+        f"這位的配色：主色{colors[0]}、點綴{colors[1]}、{outer_label}{colors[2]}" if len(colors) == 3 else "",
+        f"武器：{weapon}" if weapon else "",
+        f"人物：{_pick(hid, 'age', AGE)}，{_pick(hid, 'face', FACE)}、{_pick(hid, 'eyes', EYES)}"
+        + (f"，{'、'.join(body)}" if body else ""),
+        f"性格{pers_name}，表情：{_pick(hid, 'expr', exprs)}" if pers_name else f"表情：{exprs[0]}",
+        f"姿勢：{_pick(hid, 'pose', POSE)}；背景取景：{_pick(hid, 'view', VIEW)}",
+    ]
+    return "\n".join(l for l in lines if l)
+
+
+def build_prompt(item, first=True):
+    """item 是批次清單的 {id, file, prompt}。first=True 給新對話（附參考圖），False 給同一串接著畫。"""
+    traits = hero_traits(item["id"], item["prompt"])
+    role = item["prompt"]
+    if first:
+        head = ["請照附上參考圖的「畫風」畫一張全新角色的遊戲英雄立繪。參考圖只看畫風，"
+                "不要照參考圖的臉、髮型、衣服和姿勢。",
+                "畫風：半寫實動漫厚塗、細緻服飾與金屬反光、主題背景與光粒子。"]
+    else:
+        head = ["下一位：同樣的畫風，但這是完全不同的人。臉型、服裝款式、配色、姿勢都要跟前面幾位明顯不同，"
+                "不要沿用前一張的衣服。"]
+    body = [
+        "構圖：直式 2:3，女性英雄，腰部以上到大腿，臉在畫面上方約 1/4～1/3 處，不要貼邊。",
+        f"角色與勢力：{role}",
+        "勢力的服裝描述是識別元素（主色調、紋章、材質），款式照下面這位自己的設定，不要每位都穿同一套。",
+    ]
+    if traits:
+        body.append(traits)
+    body.append("不要：文字、浮水印、簽名、邊框、裸露；不要跟既有遊戲或動畫角色一模一樣。")
+    return "\n".join(head + body)
+
+
+# 舊版固定樣板，留給外部腳本相容；新流程用 build_prompt
 PROMPT_TEMPLATE = """請照附上的參考圖的畫風畫一張全新角色的遊戲英雄立繪（不要畫參考圖裡的人）。
 畫風：半寫實動漫厚塗、細緻服飾與金屬反光、主題背景與光粒子，跟參考圖一致。
 構圖：直式 2:3，女性英雄，腰部以上到大腿的 3/4 側身立繪，臉在畫面上方約 1/4～1/3 處，不要貼邊。
@@ -92,15 +255,16 @@ def cmd_todo(args):
     lines = [
         "# 網頁版 Gemini 立繪提示詞",
         "",
-        "每位英雄開一則訊息：先上傳一兩張畫風參考圖，再貼該英雄的提示詞。",
-        "參考圖（任選）：" + "、".join(STYLE_REFS) + "，或 public/assets/heroes/roster/ 裡同勢力的圖。",
+        "每 3～5 位開一次新對話：新對話的第一位先上傳一兩張畫風參考圖，再貼提示詞；同一串後面幾位改貼「接著畫」版本。",
+        "參考圖（任選，只拿來定畫風）：" + "、".join(STYLE_REFS) + "。不要用同勢力已交的立繪當參考，會被照抄臉和衣服。",
         "下載後檔名改成英雄 id（例如 h105.png），放回這個資料夾，再跑：",
         "`python3 scripts/art_inbox.py ingest`",
         "",
     ]
     for nn, it in todo:
         lines += [f"## {it['id']}　{hero_name(it)}（批次 {nn}）", "",
-                  "```", PROMPT_TEMPLATE.format(prompt=it["prompt"]), "```", ""]
+                  "新對話版：", "```", build_prompt(it, first=True), "```", "",
+                  "接著畫版：", "```", build_prompt(it, first=False), "```", ""]
     text = "\n".join(lines)
     os.makedirs(args.inbox, exist_ok=True)
     out = os.path.join(args.inbox, "prompts.md")
@@ -309,6 +473,16 @@ def build_preview(nn):
     return os.path.relpath(out, ROOT)
 
 
+def cmd_prompt(args):
+    idx = hero_index(load_batches())
+    hid = args.id.lower()
+    if hid not in idx:
+        print(f"{args.id} 不在任何 003 批次清單裡")
+        return 1
+    print(build_prompt(idx[hid][1], first=not args.next))
+    return 0
+
+
 def cmd_preview(args):
     known = dict(load_batches())
     nns = [nn.zfill(2) for nn in args.batches]
@@ -339,6 +513,11 @@ def main(argv=None):
     g.add_argument("--dry-run", action="store_true", help="只列出會怎麼處理，不寫檔")
     g.add_argument("--no-preview", action="store_true", help="不重做預覽拼圖")
     g.set_defaults(func=cmd_ingest)
+
+    q = sub.add_parser("prompt", help="印出某位英雄的提示詞")
+    q.add_argument("id")
+    q.add_argument("--next", action="store_true", help="同一串對話接著畫的版本")
+    q.set_defaults(func=cmd_prompt)
 
     p = sub.add_parser("preview", help="重做批次預覽拼圖")
     p.add_argument("batches", nargs="+")
