@@ -30,3 +30,6 @@ __pycache__/
 *.njsproj
 *.sln
 *.sw?
+
+# 美術收件匣（網頁版 Gemini 下載的原圖，見 docs/art/inbox.md）
+art-inbox/
