@@ -4,7 +4,7 @@
 |---|---|
 | 編號 | 003 |
 | 開單 | Claude（2026-12-14） |
-| 負責 | AGY Gemini Neon（Claude 直接派，分批） |
+| 負責 | AGY Gemini Neon（Claude 直接派，分批）；2026-12-20 起使用者也可在網頁版 Gemini 生圖，用收件匣收進來（[docs/art/inbox.md](../inbox.md)） |
 | 狀態 | 待美術 |
 | 用途 | 大地圖勢力攻伐原型的英雄名冊、選將、戰鬥卡片（`public/prototypes/opus-legion/`） |
 | 名冊 | `public/prototypes/opus-legion/data/roster.json`（`scripts/gen-roster.mjs` 產生，id 固定） |
