@@ -6,8 +6,8 @@
 
 - **城池**：試作 004 已合併（PR #55，9／10 張，缺 `farm_1`）；使用者看過後「採用」，並要多加水池、水井等積木 → 需求單 [005-city-kit](art/requests/005-city-kit.md) 已合併（PR #56）：補 `farm_1`、重畫 `wall_2`（夯土）與底圖、5 種新建築×3 級、8 種擺件，共 26 張，交付 `public/assets/city/kit/`。
   - 尚未產圖：Gemini 週額度用完（剩約 1%），**2026-12-20 12:14Z（台北 20:14）重置**。
-  - 上一串留了一支等額度的派工腳本 `~/.local/state/city-kit/kit-dispatch.sh`（任務單 `kit-task.md`、紀錄 `dispatch.log` 同資料夾；工作目錄 worktree `../ml2d-city-kit`，分支 `claude/city-kit-005`）。額度恢復就自己派 Neon；16:00Z 前沒恢復會寫 `QUOTA_NOT_RESET` 結束。
-  - 下一手：先看 `dispatch.log`。有 `AGY_EXIT` → 照需求單 005「交付後 Claude 要做的」收件（試作 9 張中 `wall_2`、底圖以外複製進 `kit/`，拼 levels／props／before／after 預覽，派沒參與的測試員量圖，開 PR 合併）。是 `QUOTA_NOT_RESET` 或腳本不在 → 照需求單 005 重寫任務單後再派。
+  - 上一串留的等額度派工腳本 `~/.local/state/city-kit/kit-dispatch.sh` 已於 12-20 06:35Z 依使用者要求停掉，**不會自動派**。任務單 `~/.local/state/city-kit/kit-task.md` 還在（不在就照需求單 005 重寫），工作目錄 worktree `../ml2d-city-kit`，分支 `claude/city-kit-005`。
+  - 下一手：額度重置後手動派 Neon（`agy -p "$(cat ~/.local/state/city-kit/kit-task.md)" --model gemini-4-neon-medium --mode auto --print-timeout 3600s`，在 worktree 裡跑），收件照需求單 005「交付後 Claude 要做的」：試作 9 張中 `wall_2`、底圖以外複製進 `kit/`，拼 levels／props／before／after 預覽，派沒參與的測試員量圖，開 PR 合併。
 - **英雄立繪 003**：79／150（網頁版 Gemini 收件匣批次 04 交 h032 h033 h046 h058，PR #51）。`python3 scripts/art_inbox.py todo` 看缺誰（目前缺 71）。待重畫：h114（頭上一排羽毛）、h089（服裝像霜北鎧甲）、h004（刺客畫成騎士）、h117（小羽飾，非必要）。Neon 與城池共用額度池，重置後**先派城池 005**，立繪用 `003-neon-task.md` 換 `{{IDS}}` 續派；派前避開使用者在網頁版手上正在畫的 id。
 - **Colab 備援**：12-16、12-18 兩次 A100／G4／L4 全 503，0 單元（餘 187.24）。下一批待辦：`hero_mage` walk 六格改褲襪＋第 4 格換腳（分支 `claude/art-hero-mage`，資料在 `../ml-mage/.qa/`），照規則集中一批再派。
 - **程式**：個性標籤第一版已合併（PR #54）。`campaign.html` 一回合＝一個月與長期工程、五條內政→戰鬥連結仍待排。
