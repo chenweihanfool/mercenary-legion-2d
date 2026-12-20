@@ -50,32 +50,32 @@ ROSTER = os.path.join(ROOT, "public", "prototypes", "opus-legion", "data", "rost
 # 這裡用名冊的職業、性格、能力值、個人配色，加上依英雄 id 固定挑選的細節，拉開衣服、臉、姿勢的差異。
 # 挑選用 id 的雜湊，同一位英雄每次產生的提示詞都一樣。
 
+# 款式只描述上半身與整體風格；下身、外層、武器、領口另外挑，避免互相矛盾
 OUTFIT_BY_CLASS = {
-    "lancer": ["全身板甲配大盾", "半身胸甲配長裙甲、持長槍", "重型肩甲與護腿、輕量化的騎士裝",
-               "鱗甲戰袍配圓盾", "儀仗式華麗鎧甲配長戟"],
-    "blade": ["輕胸甲配短裙甲", "緊身戰鬥服配半身斗篷", "長大衣式戰袍、腰間掛劍", "單肩甲配高腰戰裙",
-              "皮革背心與綁帶長褲的劍士裝", "立領長外套配護手"],
-    "archer": ["輕皮甲配短披風", "兜帽斗篷的遊俠裝", "無袖背心式輕裝配長護臂", "獵裝外套配綁腿長靴",
-               "輕鏈甲配腰帶箭袋"],
-    "mage": ["拖地長袍配法器", "短版法袍配長靴", "帶兜帽的學者長袍", "披肩式魔導師禮服", "符文刺繡的旅行法師裝"],
-    "priest": ["祭司長袍", "輕甲聖袍", "披肩禮服式祭服", "修女式長袍配聖徽", "巡禮者斗篷配祭杖"],
+    "lancer": ["全身板甲", "半身胸甲配護腰", "重型肩甲的騎士裝", "鱗甲戰袍", "儀仗式華麗鎧甲"],
+    "blade": ["輕胸甲", "緊身戰鬥服", "長大衣式戰袍", "單肩甲配護腰", "皮革背心的劍士裝", "長外套配護手"],
+    "archer": ["輕皮甲", "遊俠獵裝", "無袖背心式輕裝配長護臂", "獵裝短外套", "輕鏈甲"],
+    "mage": ["長袍", "短版法袍", "學者長袍", "披肩式魔導師禮服", "符文刺繡的旅行法師裝"],
+    "priest": ["祭司長袍", "輕甲聖袍", "披肩禮服式祭服", "修女式長袍配聖徽", "巡禮者長袍"],
 }
-WEAPON_BY_CLASS = {
-    "lancer": ["長槍", "長戟", "騎槍與盾", "斧槍"],
-    "blade": ["長劍", "細劍", "大劍", "單刃彎刀", "短劍"],
-    "archer": ["長弓", "反曲弓", "十字弓", "短弓與匕首"],
-    "mage": ["法杖", "魔導書", "水晶法球", "短杖與魔法陣"],
-    "priest": ["聖杖", "聖典", "祈禱念珠與鈴杖", "權杖"],
+WEAPON_BY_CLASS = {   # 只在批次描述寫「A或B」時才用
+    "lancer": ["長槍", "長戟", "騎槍", "斧槍"],
+    "blade": ["長劍", "雙刀", "雙劍", "細劍"],
+    "archer": ["長弓", "反曲弓", "十字弓", "短弓"],
+    "mage": ["法杖", "魔導書", "水晶法球", "短杖"],
+    "priest": ["聖杖", "聖典", "權杖", "鈴杖"],
 }
 NECK = ["高領", "立領", "圍巾", "V 領內襯", "毛皮領", "披肩領"]
-LOWER = ["長褲配長靴", "短裙甲配過膝長襪", "長裙", "寬褲綁腿", "開衩戰裙配長靴"]
+LOWER = ["長褲配長靴", "短裙甲配過膝長襪", "及膝戰裙配長靴", "寬褲綁腿", "開衩戰裙配長靴"]
+LOWER_ROBE = ["長袍下擺及地", "開衩長袍下擺配長靴", "及膝下擺配長靴", "下擺內搭長褲配長靴"]
 OUTER = ["長披風", "單肩短披風", "不披披風", "兜帽斗篷", "腰後垂掛的飄帶"]
 ACCESSORY = ["腰包與皮帶", "斜背肩帶", "護符項鍊", "耳飾與手環", "頭飾或髮簪", "手套與護腕"]
+ACCENTS = ["金色", "銀白", "黑色", "暖色撞色", "寶石紅", "翡翠綠", "紫晶色", "古銅色"]
 FACE = ["鵝蛋臉", "圓臉", "瓜子臉", "下顎線條分明的英氣臉", "略帶稚氣的臉"]
 EYES = ["杏眼", "鳳眼", "下垂眼", "上挑的貓眼", "大而圓的眼睛"]
 AGE = ["十八歲左右的少女", "二十出頭的年輕女性", "二十多歲的成熟女性", "三十歲左右的成熟大姐姐"]
 POSE = ["持武器備戰", "正面直視鏡頭", "回眸側身", "微仰角的英姿", "施展技能的動態瞬間",
-        "舉起武器", "手按胸前", "倚著武器放鬆站立"]
+        "舉起武器", "手按胸前", "邁步向前"]
 VIEW = ["遠景開闊", "近處建築或景物的局部", "戰場一角", "有前景遮擋的景深構圖"]
 PERSONALITY = {
     "brave": ("勇猛", ["自信的大笑", "咬牙的戰意", "爽朗的笑容"]),
@@ -93,9 +93,14 @@ def _pick(hid, salt, options):
 
 def color_name(hexs):
     """把 #rrggbb 轉成大略的中文色名。"""
+    if not isinstance(hexs, str):
+        return ""
+    hx = hexs.strip().lstrip("#")
+    if len(hx) != 6:
+        return ""
     try:
-        r, g, b = (int(hexs.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
-    except (ValueError, AttributeError):
+        r, g, b = (int(hx[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError:
         return ""
     h, l, sat = colorsys.rgb_to_hls(r, g, b)
     if sat < 0.15 or l < 0.08 or l > 0.93:
@@ -155,12 +160,18 @@ def hero_traits(hid, role=""):
     colors = [c for c in (color_name(look.get("mail")), color_name(look.get("accent")),
                           color_name(look.get("cape"))) if c]
     if len(colors) == 3 and len(set(colors)) == 1:   # 同勢力常常三色一樣，補一個個人點綴色
-        colors[1] = _pick(hid, "accent", ["金色", "銀白", "黑色", "暖色撞色", "寶石紅", "翡翠綠"])
+        colors[1] = _pick(hid, "accent", [c for c in ACCENTS if c.rstrip("色") not in colors[0]])
+    robe = cls in ("mage", "priest")
+    lower_opts = LOWER_ROBE if robe else LOWER
+    if outfit.startswith("短版"):   # 短版法袍不配及地下擺
+        lower_opts = [x for x in lower_opts if "及地" not in x and "開衩長袍" not in x]
+    lower = _pick(hid, "lower", lower_opts)
+    outer = _pick(hid, "outer", OUTER)
+    outer_label = "外層或飾布" if outer == "不披披風" else "披風或外層"
     lines = [
         f"稱號：{title}（造型要讓人看得出這個稱號）" if title else "",
-        f"服裝款式：{outfit}；{_pick(hid, 'neck', NECK)}、{_pick(hid, 'lower', LOWER)}、"
-        f"{_pick(hid, 'outer', OUTER)}、{_pick(hid, 'acc', ACCESSORY)}",
-        f"這位的配色：主色{colors[0]}、點綴{colors[1]}、披風或外層{colors[2]}" if len(colors) == 3 else "",
+        f"服裝款式：{outfit}；{_pick(hid, 'neck', NECK)}、{lower}、{outer}、{_pick(hid, 'acc', ACCESSORY)}",
+        f"這位的配色：主色{colors[0]}、點綴{colors[1]}、{outer_label}{colors[2]}" if len(colors) == 3 else "",
         f"武器：{weapon}" if weapon else "",
         f"人物：{_pick(hid, 'age', AGE)}，{_pick(hid, 'face', FACE)}、{_pick(hid, 'eyes', EYES)}"
         + (f"，{'、'.join(body)}" if body else ""),
