@@ -105,7 +105,51 @@ F.forEach((f, fi) => {
   for (let i = 0; i < 12; i++) makeHero(fi);
 });
 for (let i = 0; i < 20; i++) makeHero(null);   // 在野武將
-const out = { version: 1, generated: 'scripts/gen-roster.mjs', statNames: { lea: '統率', str: '武力', int: '智力', pol: '政治', cha: '魅力' }, classes: Object.fromEntries(Object.entries(CLS).map(([k, c]) => [k, { name: c.name, tpl: c.tpl }])), factions, heroes };
+
+// 個性標籤（docs/design/core-gameplay.md 第 2.3 節）：主性格 pers 不變，另加 1 個專長＋0～1 個品格。
+// 用另一組亂數種子，加標籤不會改動上面已產生的名字、外貌與立繪對應。
+const TRAITS = {
+  finance: { name: '理財', kind: 'job', seat: 'chancellor', col: '#ffd36a', desc: '任首席宰相效果 +15%；封地稅收 +10%' },
+  drill: { name: '練兵', kind: 'job', seat: 'marshal', col: '#ff9a62', desc: '任軍務大元帥效果 +15%；封地募兵上限 +10%' },
+  vanguard: { name: '先鋒', kind: 'job', seat: 'champion', col: '#ff6b6b', desc: '任征討騎士長效果 +15%' },
+  intel: { name: '諜報', kind: 'job', seat: 'spymaster', col: '#a0a8ff', desc: '任密探總管效果 +15%' },
+  orator: { name: '辯才', kind: 'job', seat: 'envoy', col: '#ff9ad0', desc: '任宮廷大禮官效果 +15%' },
+  engineer: { name: '築城', kind: 'job', seat: 'steward', col: '#c8b48a', desc: '任築城總監效果 +15%；封地城防成長 +1/月' },
+  loyal: { name: '忠義', kind: 'char', conflict: 'ambitious', col: '#7fe0a8', desc: '所有忠誠下降減半；叛變機率減半' },
+  ambitious: { name: '野心', kind: 'char', conflict: 'loyal', col: '#ff7a5a', desc: '受封時忠誠額外 +5；身為封臣每月忠誠 -1' },
+  magnanimous: { name: '豁達', kind: 'char', conflict: 'jealous', col: '#9fe0ff', desc: '不會因封賞不均而嫉妒' },
+  jealous: { name: '善妒', kind: 'char', conflict: 'magnanimous', col: '#d0a0ff', desc: '封賞不均時的嫉妒扣忠加倍' },
+  honest: { name: '清廉', kind: 'char', conflict: 'greedy', col: '#e8f0ff', desc: '封地稅金上繳比例 +5 個百分點' },
+  greedy: { name: '貪財', kind: 'char', conflict: 'honest', col: '#e8b040', desc: '封地稅金上繳比例 -10 個百分點' },
+  proud: { name: '驕傲', kind: 'char', col: '#ffb0b0', desc: '入閣忠誠額外 +5；被罷免或收回封地時扣忠 ×1.5' },
+};
+// 品格依主性格加權：投機偏貪財善妒、護衛偏忠義、遠謀偏野心驕傲
+const CHAR_W = {
+  brave: { loyal: 2, ambitious: 1, magnanimous: 2, jealous: 1, honest: 1, greedy: 1, proud: 2 },
+  steady: { loyal: 2, ambitious: 0.5, magnanimous: 2, jealous: 0.5, honest: 3, greedy: 0.5, proud: 1 },
+  guard: { loyal: 4, ambitious: 0.3, magnanimous: 2, jealous: 0.5, honest: 2, greedy: 0.3, proud: 0.5 },
+  opport: { loyal: 0.3, ambitious: 2, magnanimous: 0.5, jealous: 3, honest: 0.5, greedy: 3, proud: 1 },
+  schemer: { loyal: 0.5, ambitious: 3, magnanimous: 1, jealous: 1, honest: 1, greedy: 1, proud: 2 },
+};
+const JOB_VAL = { finance: (s) => s.pol, drill: (s) => s.lea, vanguard: (s) => s.str, intel: (s) => s.int, orator: (s) => s.cha, engineer: (s) => (s.pol + s.int) / 2 };
+seed = 20261220;
+// 每項跟全名冊比（標準分數），看誰在哪一項相對突出；武力普遍偏高，直接比數值會讓先鋒過多
+const JOB_STAT = Object.fromEntries(Object.entries(JOB_VAL).map(([k, f]) => {
+  const v = heroes.map((h) => f(h.stats)), m = v.reduce((a, b) => a + b, 0) / v.length;
+  return [k, { m, sd: Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) || 1 }];
+}));
+for (const h of heroes) {
+  // 專長：相對最突出的席位為主，加一點亂數讓同類型的人不全拿同一個
+  const job = Object.entries(JOB_VAL).map(([k, f]) => [k, (f(h.stats) - JOB_STAT[k].m) / JOB_STAT[k].sd + rnd() * 0.8]).sort((a, b) => b[1] - a[1])[0][0];
+  h.traits = [job];
+  if (rnd() < 0.7) {
+    const w = Object.entries(CHAR_W[h.pers]), tot = w.reduce((a, [, v]) => a + v, 0);
+    let r = rnd() * tot;
+    for (const [k, v] of w) { r -= v; if (r <= 0) { h.traits.push(k); break; } }
+    if (h.traits.length === 1) h.traits.push(w[w.length - 1][0]);
+  }
+}
+const out = { version: 1, generated: 'scripts/gen-roster.mjs', statNames: { lea: '統率', str: '武力', int: '智力', pol: '政治', cha: '魅力' }, traitDefs: TRAITS, classes: Object.fromEntries(Object.entries(CLS).map(([k, c]) => [k, { name: c.name, tpl: c.tpl }])), factions, heroes };
 const file = join(dirname(fileURLToPath(import.meta.url)), '..', 'public/prototypes/opus-legion/data/roster.json');
 mkdirSync(dirname(file), { recursive: true });
 writeFileSync(file, JSON.stringify(out, null, 1));

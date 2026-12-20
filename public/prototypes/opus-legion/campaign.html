@@ -32,6 +32,8 @@ button{font:inherit;cursor:pointer}
 .hero .nm{font-size:14px}.hero .nm small{color:#b9a07a;font-size:11px}
 .hero .st{font-size:11px;color:#bfae92;letter-spacing:.02em}
 .hero .ps{font-size:11px}
+.ttag{display:inline-block;font-size:10px;padding:0 4px;margin-left:4px;border-radius:3px;border:1px solid currentColor;line-height:14px;opacity:.9}
+.cxd .tlist{font-size:12px;line-height:1.7}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 #log{position:fixed;left:12px;bottom:12px;width:420px;max-height:34vh;overflow:auto;font-size:12px;line-height:1.6;background:rgba(10,7,14,.82);border:1px solid rgba(243,211,138,.3);border-radius:4px;padding:8px 10px;z-index:4}
 #log b{color:#ffd77a}
@@ -162,6 +164,10 @@ const $=s=>document.querySelector(s);
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 let seed=1;const srnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
 const PERS={brave:{name:'勇猛',col:'#ff8a5a'},steady:{name:'穩重',col:'#8fc8ff'},guard:{name:'護衛',col:'#ffe08a'},opport:{name:'投機',col:'#d0a0ff'},schemer:{name:'遠謀',col:'#7fffd0'}};
+let TRAIT={};            // 個性標籤定義（名冊 traitDefs；docs/design/core-gameplay.md 第 2.3 節）
+const hasT=(h,t)=>!!(h&&h.traits&&h.traits.includes(t));
+function jobFit(h,seatId){return h&&h.traits&&h.traits.some(t=>TRAIT[t]&&TRAIT[t].seat===seatId)?1.15:1}
+function traitTags(h){return (h&&h.traits||[]).filter(t=>TRAIT[t]).map(t=>`<span class="ttag" style="color:${TRAIT[t].col}" title="${TRAIT[t].name}：${TRAIT[t].desc}">${TRAIT[t].name}</span>`).join('')}
 const CLSN={lancer:'槍盾',mage:'魔導',archer:'弓術',priest:'祭禮',blade:'劍技'};
 const SAVE='ml_campaign',BATTLE='ml_cbattle',RESULT='ml_cbattle_result';
 const MAXH=5;            // 一支出征軍最多帶幾位英雄（>3 位時戰場自動用大軍團）
@@ -201,8 +207,9 @@ function setCabinetSeat(fid,seatId,newHid,silent){
  if(old===val)return true;
  cab[seatId]=val;
  // 2.3 / 4.1 入閣 +15，罷免 -15
- if(old&&S.heroes[old]&&S.heroes[old].faction===fid)changeLoyalty(old,-15,'罷免內閣');
- if(val)changeLoyalty(val,15,'任命入閣');
+ // 驕傲：罷免扣忠 ×1.5、入閣額外 +5
+ if(old&&S.heroes[old]&&S.heroes[old].faction===fid)changeLoyalty(old,hasT(H(old),'proud')?-23:-15,hasT(H(old),'proud')?'罷免內閣・驕傲':'罷免內閣');
+ if(val){changeLoyalty(val,15,'任命入閣');if(hasT(H(val),'proud'))changeLoyalty(val,5,'驕傲・入閣')}
  if(!silent&&fid===S.player){
   const s=CAB_SEATS.find(k=>k.id===seatId);
   if(old&&H(old))log(`<span class="me">罷免 <b>${H(old).name}</b> 的${s.name}職務（忠誠 -15）</span>`);
@@ -214,16 +221,16 @@ function autoFillCabinet(fid,isInit){if(!S||!R)return;ensureCabinet();sanitizeCa
  const used=new Set(Object.values(cab).filter(Boolean));
  const pool=Object.values(S.heroes).filter(x=>x.faction===fid&&x.id!==f.ruler&&!used.has(x.id)).map(x=>H(x.id));
  for(const s of CAB_SEATS){if(cab[s.id])continue;
-  const cand=pool.filter(h=>!used.has(h.id)).sort((a,b)=>s.val(b)-s.val(a)||heroPow(b)-heroPow(a))[0];
+  const cand=pool.filter(h=>!used.has(h.id)).sort((a,b)=>s.val(b)*jobFit(b,s.id)-s.val(a)*jobFit(a,s.id)||heroPow(b)-heroPow(a))[0];
   if(cand){if(isInit){cab[s.id]=cand.id}else{setCabinetSeat(fid,s.id,cand.id,true)}used.add(cand.id)}}}
 function seatInfo(fid,seat,battleHeroIds){
  const cab=S&&S.cabinet&&fid?S.cabinet[fid]:null,hid=cab?cab[seat.id]:null,x=hid&&S.heroes[hid];
- if(!hid||!x||x.faction!==fid)return {heroId:null,name:null,stat:0,mult:1,effective:0,acted:false};
- const h=H(hid),stat=seat.val(h),acted=!!x.acted;
+ if(!hid||!x||x.faction!==fid)return {heroId:null,name:null,stat:0,mult:1,fit:1,effective:0,acted:false};
+ const h=H(hid),stat=seat.val(h),acted=!!x.acted,fit=jobFit(h,seat.id);   // 專長對口 ×1.15
  const inBattle=!!(battleHeroIds&&battleHeroIds.includes(hid));
  // 3.3 出征規則：非騎士長大臣本回合出征則加成折半；征討騎士長親征 100%、留守 70%
  const mult=seat.id==='champion'?((acted||inBattle)?1:0.7):(acted?0.5:1);
- return {heroId:hid,name:h.name,stat,mult,effective:stat*mult,acted:acted||inBattle}}
+ return {heroId:hid,name:h.name,stat,mult,fit,effective:stat*mult*fit,acted:acted||inBattle}}
 function cabinetBonus(fid,battleHeroIds){
  if(!S||!R||!fid){return {faction:fid||null,domainCapBonus:0,taxMult:1,recruitMult:1,recruitCost:0.5,powMult:1,winLossReduce:0,rebelSuppress:0,recruitBonus:0,loyaltyRecovery:0,defGrowthBonus:0,tributeBonus:0,
   chancellor:{heroId:null,name:null,stat:0,mult:1,effective:0,domainCapBonus:0,taxMult:1,taxBonusPct:0},
@@ -298,7 +305,9 @@ function domainInfo(fid){
 function fiefTributeRates(fid,vassalId){
  const cb=cabinetBonus(fid);
  // 2.2 基礎上繳：稅金 30%（＋築城總監 V/1000）、兵源 20%
- const baseTax=Math.min(0.6,0.3+cb.tributeBonus);
+ const vh0=vassalId?H(vassalId):null;
+ // 清廉 +5 個百分點、貪財 -10 個百分點
+ const baseTax=clamp(0.3+cb.tributeBonus+(hasT(vh0,'honest')?0.05:0)-(hasT(vh0,'greedy')?0.1:0),0,0.6);
  const baseTroops=0.2;
  // 2.4 忠誠三段後果：>=60 效忠全額；40~59 怠政減半；<40 抗命停繳
  const x=vassalId&&S&&S.heroes?S.heroes[vassalId]:null;
@@ -319,14 +328,16 @@ function enfeoffCity(cid,hid,silent){
  changeLoyalty(hid,18,'受封城池');
  if(oldRk.fiefs===0)changeLoyalty(hid,7,'首封加賞');
  if(newRk.tier>oldRk.tier)changeLoyalty(hid,10,'晉升爵位');
+ if(hasT(H(hid),'ambitious'))changeLoyalty(hid,5,'野心・受封');
  // 2.3 嫉妒：勢力內無封地且 heroPow 高於受封者達 15 點以上的部下 -5（投機性格 -10）
  const aPow=heroPow(H(hid)),jealous=[];
  for(const ox of Object.values(S.heroes)){
   if(ox.faction!==c.owner||ox.id===hid||(f&&ox.id===f.ruler))continue;
   if(vassalCities(ox.id).length>0)continue;
   const oh=H(ox.id);if(!oh)continue;
+  if(hasT(oh,'magnanimous'))continue;   // 豁達：不嫉妒
   if(heroPow(oh)-aPow>=15){
-   const d=oh.pers==='opport'?-10:-5;
+   const d=(oh.pers==='opport'?-10:-5)*(hasT(oh,'jealous')?2:1);   // 善妒加倍
    changeLoyalty(ox.id,d,'嫉妒不平');
    jealous.push(oh.name)}}
  if(!silent&&c.owner===S.player){
@@ -340,7 +351,8 @@ function revokeFief(cid,silent){
  const otherVassals=[...new Set(fiefCities(fid).map(k=>k.vassal))].filter(id=>id&&id!==oldV);
  c.vassal=null;
  // 2.3 收回封地（削藩）：被收回者忠誠 -35，勢力內其他所有封臣同步 -6（guard 減半由 changeLoyalty 處理）
- changeLoyalty(oldV,-35,'收回封地');
+ const oProud=hasT(H(oldV),'proud');
+ changeLoyalty(oldV,oProud?-53:-35,oProud?'收回封地・驕傲':'收回封地');   // 驕傲 ×1.5
  for(const ov of otherVassals)changeLoyalty(ov,-6,'兔死狐悲');
  if(!silent&&fid===S.player&&H(oldV)){
   const oTxt=otherVassals.length?`，其餘 ${otherVassals.length} 位封臣兔死狐悲`:'';
@@ -416,6 +428,8 @@ function changeLoyalty(hid,delta,reason,opts){
  let d=delta;
  // 2.3 性格修正：guard（護衛）所有負面忠誠變動減半
  if(d<0&&h&&h.pers==='guard'&&!(opts&&opts.raw))d=Math.round(d*0.5);
+ // 忠義：所有負面忠誠變動減半（與護衛相乘）
+ if(d<0&&hasT(h,'loyal')&&!(opts&&opts.raw))d=Math.round(d*0.5);
  if(d===0)return 0;
  const before=x.loyal;
  x.loyal=clamp(Math.round(x.loyal+d),0,100);
@@ -450,6 +464,7 @@ function applyMonthlyLoyalty(){
    if(fiefCnt>=5&&!inCab)items.push({reason:'公爵未入閣',delta:-2});
    if(dom.excess>0)items.push({reason:`直轄超限(×${dom.excess})`,delta:-dom.excess});
    if(inCab)items.push({reason:'內閣大臣',delta:2});
+   if(hasT(h,'ambitious'))items.push({reason:'野心',delta:-1});
    if(cb.loyaltyRecovery>0)items.push({reason:'宮廷大禮官',delta:cb.loyaltyRecovery});
   }
   // 2.3 性格修正（主君戰果）
@@ -462,6 +477,10 @@ function applyMonthlyLoyalty(){
     const halved=Math.round(negSum*0.5);
     const saved=halved-negSum;
     if(saved>0)items.push({reason:'護衛減半',delta:saved})}}
+  // 忠義：負面變動（含護衛減半後）再減半
+  if(hasT(h,'loyal')){
+   const negSum=items.reduce((a,it)=>a+it.delta,0)-items.filter(it=>it.delta>0&&it.reason!=='護衛減半').reduce((a,it)=>a+it.delta,0);
+   if(negSum<0){const saved=Math.round(negSum*0.5)-negSum;if(saved>0)items.push({reason:'忠義減半',delta:saved})}}
   let total=0;
   for(const it of items){total+=it.delta;recordLoyalty(x.id,it.reason,it.delta)}
   if(total!==0)x.loyal=clamp(Math.round(x.loyal+total),0,100)}}
@@ -472,7 +491,7 @@ function rebelChance(fid,hid){
  // 2.4 / 3.1 基礎率 = 20% + (20 - loyal) × 2%；密探總管壓制 × (1 - V / 150)
  const base=(20+(20-x.loyal)*2)/100;
  const suppress=clamp(cabinetBonus(fid).rebelSuppress,0,0.9);
- const final=clamp(base*(1-suppress),0,1);
+ const final=clamp(base*(1-suppress)*(hasT(H(hid),'loyal')?0.5:1),0,1);   // 忠義：叛變機率減半
  return {base:+base.toFixed(4),suppress:+suppress.toFixed(4),final:+final.toFixed(4)}}
 function facStrength(fid){const cs=facCities(fid);return cs.reduce((a,c)=>a+c.troops,0)+cs.length*2000}
 function predictRebellionMode(fid,vid){
@@ -767,15 +786,15 @@ function finishTurn(){S.midTurn=false;
   const cb=cabinetBonus(c.owner);
   if(c.vassal){
    const vh=H(c.vassal),rk=heroRank(c.vassal),rates=fiefTributeRates(c.owner,c.vassal),cap=capitalCity(c.owner);
-   const grossTax=80+(vh?vh.stats.pol*2.5:0);
+   const grossTax=(80+(vh?vh.stats.pol*2.5:0))*(hasT(vh,'finance')?1.1:1);   // 理財 +10%
    const taxTrib=Math.round(grossTax*rates.tax);
    if(cap)cap.gold+=taxTrib;
    c.gold+=Math.max(0,grossTax-taxTrib);
    // 2.2 性格影響封地募兵支出與城防成長
    const pers=vh?vh.pers:'steady';
    const goldRatio=pers==='brave'?0.75:pers==='opport'?0.4:pers==='guard'?0.55:0.6;
-   const defGain=pers==='guard'?(S.turn%2?2:1):pers==='brave'?(S.turn%2?1:0):1;
-   const maxRec=200+(vh?(vh.stats.cha+vh.stats.lea)*2.5:0);
+   const defGain=(pers==='guard'?(S.turn%2?2:1):pers==='brave'?(S.turn%2?1:0):1)+(hasT(vh,'engineer')?1:0);   // 築城 +1
+   const maxRec=(200+(vh?(vh.stats.cha+vh.stats.lea)*2.5:0))*(hasT(vh,'drill')?1.1:1);   // 練兵 +10%
    const recRaw=Math.min(c.gold*goldRatio,maxRec);
    const troopTrib=cap?Math.min(15000-cap.troops,Math.round(recRaw*rates.troops)):0;
    const fiefKeep=Math.min(15000-c.troops,Math.max(0,Math.round(recRaw)-troopTrib));
@@ -884,7 +903,7 @@ function drawTop(){const f=fac(S.player),my=facCities(S.player);
  $('#bAutoT').textContent=`自動推進：${S.auto?'開':'關'}`;$('#bAutoT').classList.toggle('on',!!S.auto)}
 function drawLegend(){$('#legend').innerHTML=S.alive.map(fid=>{const f=fac(fid),n=facCities(fid).length,hs=Object.values(S.heroes).filter(x=>x.faction===fid).length;return `<div${fid===S.player?' style="color:#fff;font-weight:700"':''}><i style="background:${f.color}"></i>${f.name}　${n} 城・${hs} 將</div>`}).join('')+`<div style="color:#bfae92">在野 ${Object.values(S.heroes).filter(x=>!x.faction).length} 人</div>`}
 function heroRow(h,o={}){const s=h.stats,P=PERS[h.pers];return `<div class="hero ${o.sel?'sel':''} ${o.used?'used':''} ${o.defiant?'defiant':''}" ${o.attr||''}>${portrait(h)}<div><div class="nm">${h.name} <small>${h.title}・${CLSN[h.cls]}</small></div>
- <div class="st">統${s.lea} 武${s.str} 智${s.int} 政${s.pol} 魅${s.cha}</div><div class="ps" style="color:${P.col}">${P.name}${o.extra||''}</div></div></div>`}
+ <div class="st">統${s.lea} 武${s.str} 智${s.int} 政${s.pol} 魅${s.cha}</div><div class="ps"><span style="color:${P.col}">${P.name}</span>${traitTags(h)}${o.extra||''}</div></div></div>`}
 let pick=[];   // 出征勾選的英雄
 function drawSide(){const el=$('#side');if(S.sel==null){
   const cab=S.cabinet&&S.cabinet[S.player]||emptyCabinet(),dom=domainInfo(S.player),penPct=Math.round((1-dom.penaltyMult)*100);
@@ -957,10 +976,11 @@ function showCabinet(){if(!S)return;ensureCabinet();sanitizeCabinet(S.player,tru
   const info=cb[s.id],hid=info.heroId,h=hid?H(hid):null;
   let badge='';
   if(h){
-   if(s.id==='champion')badge=info.acted?'<span class="cbadge full">親征中・全額</span>':'<span class="cbadge stay">留守・70%</span>';
-   else if(info.acted)badge='<span class="cbadge half">出征中・折半</span>';
+   if(info.fit>1)badge+='<span class="cbadge full">專長 +15%</span>';
+   if(s.id==='champion')badge+=info.acted?'<span class="cbadge full">親征中・全額</span>':'<span class="cbadge stay">留守・70%</span>';
+   else if(info.acted)badge+='<span class="cbadge half">出征中・折半</span>';
   }
-  const sorted=myHeroes.slice().sort((a,b)=>s.val(b)-s.val(a)||heroPow(b)-heroPow(a));
+  const sorted=myHeroes.slice().sort((a,b)=>s.val(b)*jobFit(b,s.id)-s.val(a)*jobFit(a,s.id)||heroPow(b)-heroPow(a));
   const opts=['<option value="">（空缺／撤換）</option>',...sorted.map(cand=>{
    const held=seatOf[cand.id],other=held&&held.id!==s.id;
    const v=Number.isInteger(s.val(cand))?s.val(cand):s.val(cand).toFixed(1);
@@ -969,7 +989,8 @@ function showCabinet(){if(!S)return;ensureCabinet();sanitizeCabinet(S.player,tru
    const seekTag=(rk.tier>=5&&!held)?'・公爵求官':(rk.fiefs&&cloy<50&&!held)?'・不滿':'';
    const actTag=S.heroes[cand.id].acted?'・出征中':'';
    const lockTag=other?`（現任：${held.name}）`:'';
-   return `<option value="${cand.id}" ${cand.id===hid?'selected':''} ${other?'disabled':''}>${cand.name}（${s.attr} ${v}・忠${cloy}${fTag}${seekTag}${actTag}）${lockTag}</option>`
+   const fitTag=jobFit(cand,s.id)>1?'・專長':'';
+   return `<option value="${cand.id}" ${cand.id===hid?'selected':''} ${other?'disabled':''}>${cand.name}（${s.attr} ${v}${fitTag}・忠${cloy}${fTag}${seekTag}${actTag}）${lockTag}</option>`
   })].join('');
   const statDisp=h?(Number.isInteger(info.stat)?info.stat:info.stat.toFixed(1)):'—';
   return `<div class="ccard ${h?'':'empty'}">
@@ -1060,7 +1081,7 @@ function cxFilter(){const q=CX.q.trim();
  let L=R.heroes.filter(h=>{const f=cxFac(h);
   if(CX.fac==='none'?!!f:(CX.fac!=='all'&&f!==CX.fac))return false;
   if(CX.cls!=='all'&&h.cls!==CX.cls)return false;
-  if(CX.pers!=='all'&&h.pers!==CX.pers)return false;
+  if(CX.pers!=='all'&&(CX.pers.startsWith('t:')?!hasT(h,CX.pers.slice(2)):h.pers!==CX.pers))return false;
   if(q&&!(h.name.includes(q)||h.title.includes(q)))return false;return true});
  if(CX.sort==='sum')L=L.slice().sort((a,b)=>statSum(b)-statSum(a));
  else if(CX.sort!=='id')L=L.slice().sort((a,b)=>b.stats[CX.sort]-a.stats[CX.sort]);
@@ -1070,7 +1091,7 @@ function cxOptions(){
  $('#cxFac').innerHTML=fo.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
  if(!fo.some(o=>o[0]===CX.fac))CX.fac='all';$('#cxFac').value=CX.fac;
  $('#cxCls').innerHTML=[['all','全部兵種'],...Object.entries(CLSN)].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#cxCls').value=CX.cls;
- $('#cxPers').innerHTML=[['all','全部性格'],...Object.entries(PERS).map(([k,p])=>[k,p.name])].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#cxPers').value=CX.pers;
+ $('#cxPers').innerHTML=[['all','全部性格／標籤'],...Object.entries(PERS).map(([k,p])=>[k,p.name]),...Object.entries(TRAIT).map(([k,t])=>['t:'+k,`標籤：${t.name}`])].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#cxPers').value=CX.pers;
  $('#cxSort').innerHTML=[['id','名冊順序'],['sum','五維總和'],...STATK.map(k=>[k,R.statNames[k]])].map(([v,n])=>`<option value="${v}">排序：${n}</option>`).join('');$('#cxSort').value=CX.sort;
  $('#cxQ').value=CX.q}
 function cxDrawGrid(){CX.list=cxFilter();
@@ -1092,7 +1113,7 @@ function cxDrawDetail(){const el=$('#cxDet'),h=CX.sel&&H(CX.sel);
  const tag=(t,c)=>`<span class="tag" style="color:${c}">${t}</span>`;
  let tags=tag(cxFacName(fid),cxFacCol(fid));
  if(S&&h.faction!==fid)tags+=tag(`出身 ${cxFacName(h.faction)}`,'#b9a07a');
- tags+=tag(CLSN[h.cls],'#f4e2bd')+tag(P.name,P.col);
+ tags+=tag(CLSN[h.cls],'#f4e2bd')+tag(P.name,P.col)+(h.traits||[]).filter(t=>TRAIT[t]).map(t=>tag(TRAIT[t].name,TRAIT[t].col)).join('');
  if(allFactions().some(f=>f.ruler===h.id&&(!S||cxFac(h)===f.id)))tags+=tag('主君','#ffe2a8');
  const bars=STATK.map(k=>`<div class="sb"><span>${R.statNames[k]}</span><span class="bar"><i style="width:${h.stats[k]}%;background:${STATC[k]}"></i></span><b>${h.stats[k]}</b></div>`).join('');
  let camp='';
@@ -1103,6 +1124,7 @@ function cxDrawDetail(){const el=$('#cxDet'),h=CX.sel&&H(CX.sel);
  const desc=(h.prompt||'').replace(/^[^：]*：/,'');
  const i=CX.list.findIndex(o=>o.id===h.id);
  el.innerHTML=`${cxImg(h,'big')}<div class="nm serif">${h.name}</div><div class="tt">${h.title}</div><div class="tags">${tags}</div>
+ ${(h.traits||[]).some(t=>TRAIT[t])?`<div class="sec">個性標籤</div><div class="tlist">${h.traits.filter(t=>TRAIT[t]).map(t=>`<b style="color:${TRAIT[t].col}">${TRAIT[t].name}</b>（${TRAIT[t].kind==='job'?'專長':'品格'}）${TRAIT[t].desc}`).join('<br>')}</div>`:''}
  <div class="sec">能力</div>${bars}<div class="kv">五維總和 <b>${sum}</b>（全 ${R.heroes.length} 位中第 ${rank} 名）</div>
  ${camp}<div class="sec">外貌</div><div class="kv">${h.look.hairName}${h.look.style}・${h.look.eyeName}色眼睛<br><small style="color:#bfae92">${desc}</small></div>
  <div class="nav"><button class="sbtn" id="cxPrev" ${i>0?'':'disabled'}>◀ 上一位</button><button class="sbtn" id="cxNext" ${i>=0&&i<CX.list.length-1?'':'disabled'}>下一位 ▶</button></div>`;
@@ -1134,7 +1156,7 @@ function showStart(){const el=$('#fgrid');el.innerHTML='';
  const sv=localStorage.getItem(SAVE);$('#sResume').innerHTML=sv?`<button class="btn" id="bResume" style="margin-top:10px">繼續上次的戰局</button>`:'';
  if(sv)$('#bResume').onclick=()=>{S=JSON.parse(sv);ensureLoyalty();ensureCabinet();ensureFiefs();$('#start').classList.remove('on');layout();drawLog();takeResult()};
  $('#start').classList.add('on')}
-fetch('data/roster.json').then(r=>r.json()).then(d=>{R=d;
+fetch('data/roster.json').then(r=>r.json()).then(d=>{R=d;TRAIT=d.traitDefs||{};
  const sv=localStorage.getItem(SAVE);
  // 從戰場回來：直接接回存檔並套用戰果
  if(sv&&localStorage.getItem(RESULT)){S=JSON.parse(sv);ensureLoyalty();ensureCabinet();ensureFiefs();layout();drawLog();takeResult();return}
