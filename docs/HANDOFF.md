@@ -2,6 +2,12 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-20 Claude（核心玩法設計文件）
+
+- 新增 [docs/design/core-gameplay.md](design/core-gameplay.md)：種田、養人、等時機；名將＋群眾兩層人物、不做血脈；內政交給英雄主持且要看得見；內政影響戰鬥五條連結；模組化 2.5D 城池美術。
+- 第 8 節 6 項待使用者拍板，拍板前不改既有文件與原型。其中第 2 項會修改 feudal-cabinet 的「零內政微操」原則，第 4 項會修改方向文件的「城池用 3D」。
+- 下一步候選：城池美術試作（一座城、3 種建築各 3 級，派 AGY・Gemini Neon）。
+
 ## 2026-12-17 Claude（大地圖加入分封制＋內閣制；擴城／援軍／45 度戰場定案）
 
 - 設計：`docs/design/feudal-cabinet.md`（使用者「全照推薦」）、`docs/design/map-scale-and-battle-plane.md`（第 6 節定案）。兩份皆由 AGY・Gemini Neon 起草。
