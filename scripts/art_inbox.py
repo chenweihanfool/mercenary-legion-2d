@@ -33,6 +33,7 @@ W, H = 640, 960
 MAX_BYTES = 200 * 1024
 IMG_EXT = (".png", ".jpg", ".jpeg", ".webp")
 ID_RE = re.compile(r"(?<![0-9a-z])(h\d{3})(?![0-9])", re.I)
+BG = (24, 24, 28)  # 透明圖合成用的底色
 
 STYLE_REFS = [
     "public/assets/heroes/hero_valkyrie.jpg",
@@ -114,7 +115,12 @@ def cmd_todo(args):
 
 def fit_portrait(im, bottom_trim):
     """裁成 2:3 再縮到 640×960。太寬就左右置中裁；太高就偏上裁，保住臉。"""
-    im = ImageOps.exif_transpose(im).convert("RGB")
+    im = ImageOps.exif_transpose(im)
+    if im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info):
+        rgba = im.convert("RGBA")
+        base = Image.new("RGBA", rgba.size, BG + (255,))
+        im = Image.alpha_composite(base, rgba)
+    im = im.convert("RGB")
     if bottom_trim > 0:
         im = im.crop((0, 0, im.width, max(1, round(im.height * (1 - bottom_trim)))))
     w, h = im.size
@@ -158,11 +164,16 @@ def cmd_ingest(args):
 
     assign = [s.strip().lower() for s in args.assign.split(",") if s.strip()] if args.assign else []
     named, unnamed = [], []
-    for p in files:
-        m = ID_RE.search(os.path.basename(p))
-        (named if m else unnamed).append((p, m.group(1).lower() if m else None))
-
     errors = []
+    for p in files:
+        found = sorted({x.lower() for x in ID_RE.findall(os.path.basename(p))})
+        if len(found) > 1:
+            errors.append(f"{os.path.basename(p)}：檔名裡有好幾個 id（{'、'.join(found)}），請只留一個")
+        elif found:
+            named.append((p, found[0]))
+        else:
+            unnamed.append((p, None))
+
     if unnamed:
         if len(assign) != len(unnamed):
             errors.append(
@@ -172,6 +183,8 @@ def cmd_ingest(args):
                 "（照檔案修改時間由舊到新對應），或把檔名改成 id。")
         else:
             unnamed = [(p, assign[i]) for i, (p, _) in enumerate(unnamed)]
+    elif assign:
+        errors.append(f"給了 --assign，但收件匣裡沒有檔名缺 id 的圖（--assign 的 id 沒用到）")
 
     jobs = named + (unnamed if not errors else [])
     seen = {}
@@ -189,25 +202,44 @@ def cmd_ingest(args):
             print("  - " + e)
         return 1
 
-    done_dir = os.path.join(args.inbox, "done")
-    touched = set()
+    # 第一階段：全部先在記憶體裡轉好，任何一張失敗就整批不寫
+    ready = []
     for p, hid in jobs:
         nn, it = idx[hid]
-        with Image.open(p) as src:
-            src_size = src.size
-            im, small = fit_portrait(src, args.bottom_trim)
-        data, q = encode_jpg(im)
-        dest = os.path.join(ROOT, it["file"])
-        note = "（原圖寬度不足 640，有放大，畫質可能偏糊）" if small else ""
+        try:
+            with Image.open(p) as src:
+                im, small = fit_portrait(src, args.bottom_trim)
+                src_size = ImageOps.exif_transpose(src).size
+            data, q = encode_jpg(im)
+        except Exception as e:  # noqa: BLE001 — 壞檔、壓不下 200KB 都在這裡擋
+            errors.append(f"{os.path.basename(p)}：{e}")
+            continue
+        ready.append((p, hid, nn, it, src_size, small, data, q))
+    if errors:
+        print("沒有處理任何檔案，請先修正：")
+        for e in errors:
+            print("  - " + e)
+        return 1
+
+    # 第二階段：寫檔、搬原檔
+    done_dir = os.path.join(args.inbox, "done")
+    touched = set()
+    for p, hid, nn, it, src_size, small, data, q in ready:
+        note = "（裁切後寬度不足 640，有放大，畫質可能偏糊）" if small else ""
         if args.dry_run:
             print(f"[試跑] {os.path.basename(p)} {src_size[0]}×{src_size[1]} → {it['file']}  "
                   f"q{q} {len(data)//1024}KB {note}")
             continue
+        dest = os.path.join(ROOT, it["file"])
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         with open(dest, "wb") as f:
             f.write(data)
         os.makedirs(done_dir, exist_ok=True)
-        shutil.move(p, os.path.join(done_dir, f"{hid}_{os.path.basename(p)}"))
+        base, ext = os.path.splitext(f"{hid}_{os.path.basename(p)}")
+        target, n = os.path.join(done_dir, base + ext), 2
+        while os.path.exists(target):
+            target, n = os.path.join(done_dir, f"{base}_{n}{ext}"), n + 1
+        shutil.move(p, target)
         touched.add(nn)
         print(f"{hid} {hero_name(it)}：{src_size[0]}×{src_size[1]} → {it['file']}  "
               f"q{q} {len(data)//1024}KB {note}")
@@ -230,11 +262,20 @@ def find_font(size):
         "/System/Library/Fonts/PingFang.ttc",
     ]
     for c in cands:
-        if os.path.exists(c):
+        if not os.path.exists(c):
+            continue
+        # .ttc 內含多個字型，優先挑繁中（TC）那個
+        fallback = None
+        for i in range(8):
             try:
-                return ImageFont.truetype(c, size), True
+                f = ImageFont.truetype(c, size, index=i)
             except OSError:
-                pass
+                break
+            fallback = fallback or f
+            if "TC" in " ".join(f.getname()) or "TW" in " ".join(f.getname()):
+                return f, True
+        if fallback:
+            return fallback, True
     return ImageFont.load_default(), False
 
 
@@ -269,8 +310,14 @@ def build_preview(nn):
 
 
 def cmd_preview(args):
-    for nn in args.batches:
-        print(build_preview(nn.zfill(2)))
+    known = dict(load_batches())
+    nns = [nn.zfill(2) for nn in args.batches]
+    bad = [nn for nn in nns if nn not in known]
+    if bad:
+        print("找不到批次：" + "、".join(bad))
+        return 1
+    for nn in nns:
+        print(build_preview(nn))
     return 0
 
 
@@ -298,6 +345,10 @@ def main(argv=None):
     p.set_defaults(func=cmd_preview)
 
     args = ap.parse_args(argv)
+    if args.cmd == "todo" and args.count < 1:
+        ap.error("todo 的數量要 ≥ 1")
+    if args.cmd == "ingest" and not (0 <= args.bottom_trim < 0.5):
+        ap.error("--bottom-trim 要在 0 到 0.5 之間（0 表示不切）")
     if args.cmd == "todo" and args.batch:
         args.batch = [b.zfill(2) for b in args.batch]
     args.inbox = os.path.abspath(os.path.expanduser(args.inbox))
