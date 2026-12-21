@@ -2,6 +2,15 @@
 
 > 每次收工更新這份：最新狀態寫最上面，舊的往下移。進度看板在 [COLLAB.md](../COLLAB.md#6-進度看板)。
 
+## 2026-12-21 Claude（城池積木第一批合併；Colab 503 查明）
+
+- **城池 005**：Neon 交 13／26（`farm_1`、`wall_2` 夯土、`ground`、`barracks_1`／`barracks_3`、擺件 8 張），試作 7 張複製進 `public/assets/city/kit/`（共 20 張），預覽 `docs/art/previews/city-kit/`（levels／props／before／after，拼圖腳本 `make_preview.py`）。AGY・Opus 量圖 PASS，**PR #58 已合併**。
+  - 剩 B 組 13 張：`barracks_2`、`granary`／`market`／`academy`／`beacon` 1～3 級。生圖 429，約 **2026-12-21 18:03Z（台北 12-22 02:03）重置**；沒有排背景派工。
+  - 下一手：在 worktree `../ml2d-city-kit`（分支 `claude/city-kit-005`，先 merge main）派 Neon，任務單改寫 `~/.local/state/city-kit/kit-task.md` 只留 B 組 13 張，註明 barracks 沿用縮放比例 0.3903；收件後重跑 `docs/art/previews/city-kit/make_preview.py`、派測試員、PR。測試員備註：底圖上的樹約跟 house_1 同高，比規格 0.7 倍略大，之後可調。
+- **瑟琳娜 walk（Colab）**：12-21 第四次派，A100／G4／L4 全 503，0 單元（餘 187.24）。使用者「先放著」。新版任務單 `../ml-mage/.qa/brief_neon_colab_v2.txt`（A100→G4→L4）。
+- **Colab 503 原因**：Google 後端高階 GPU 分配逾時，CLI（0.8.1 最新）與帳號都正常；CPU／T4 秒開。官方 issue googlecolab/google-colab-cli#273、#292 同症狀。探測加 `COLAB_CLI_ASSIGN_RETRIES=0`；繞道是網頁版開機後 CLI 接手，或改用 T4（皆未實測）。
+- 英雄立繪 003、程式待辦不變（見下一段）。
+
 ## 2026-12-20 Claude（城池積木採用；美術待額度重置續派）
 
 - **城池**：試作 004 已合併（PR #55，9／10 張，缺 `farm_1`）；使用者看過後「採用」，並要多加水池、水井等積木 → 需求單 [005-city-kit](art/requests/005-city-kit.md) 已合併（PR #56）：補 `farm_1`、重畫 `wall_2`（夯土）與底圖、5 種新建築×3 級、8 種擺件，共 26 張，交付 `public/assets/city/kit/`。
