@@ -75,4 +75,4 @@
 
 | 日期 | 內容 | 結果 |
 |---|---|---|
-| | | |
+| 2026-12-21 | 第一批 13 張（AGY・Gemini Neon）：A 組 `farm_1`、`wall_2`、`ground`；C 組擺件 8 張；B 組 `barracks_1`、`barracks_3`。試作 7 張複製進 `kit/`，預覽 `docs/art/previews/city-kit/`。 | 交付檢查 2～5 項 PASS（第 1 項待補 13 張）；剩 `barracks_2`、`granary`／`market`／`academy`／`beacon` 1～3 級，生圖 429 待續派 |
